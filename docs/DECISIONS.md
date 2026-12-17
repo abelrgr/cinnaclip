@@ -33,7 +33,7 @@ Sin dependencia del sistema; WAL; esquema versionado con `user_version` (`MIGRAT
 ### ADR-007 · Foco con `_NET_ACTIVE_WINDOW` (fuente = pager)
 **Contexto:** Muffin puede bloquear el foco de ventanas que aparecen sin interacción directa.
 **Decisión:** `present_with_time(hora del servidor X)` + mensaje `_NET_ACTIVE_WINDOW` con fuente 2.
-**Estado:** verificado en Openbox; **pendiente de verificar en Muffin** (Fase 1.1).
+**Estado:** verificado en Openbox; en Muffin (Mint 22, 2026-12-17) 60/60 aperturas con foco y sin "pedir atención" desde Nemo, gnome-terminal y xed, invocando `canela --clipboard` sin interacción previa (el caso más difícil para la prevención de robo de foco). Pendiente: con los atajos reales (Fase 1.1).
 
 ### ADR-008 · Datos de emoji de emojibase embebidos, filtrados por versión
 **Decisión:** `data/emoji.tsv` generado desde emojibase (CLDR es + en + shortcodes de GitHub), embebido con `include_str!`; `emoji_max_version` (15.1 en Mint 22) oculta los que la fuente no dibuja.

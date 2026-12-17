@@ -5,11 +5,21 @@
 ## Estado actual
 
 - **Fase activa:** 1 — Validación en Cinnamon real (ver `PHASES.md`)
-- **Siguiente tarea:** 1.1 Foco con Muffin
+- **Siguiente tarea:** 1.1 Foco con Muffin — falta la prueba a mano con atajos (ver registro); luego 1.2
 - **Versión:** 0.1.0
 - `make check`: ✅ (26 tests) · `make e2e`: ✅ (10 comprobaciones, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — 1.1 Foco con Muffin (parcial)
+**Hecho**
+- `scripts/focus-test.sh` / `make focus`: en la sesión real, con la instancia dev, activa cada app abierta, abre Canela y comprueba ventana activa (`_NET_ACTIVE_WINDOW`), foco de teclado y que no tenga `_NET_WM_STATE_DEMANDS_ATTENTION` (la notificación "está lista"). No envía teclas.
+- Resultado: **60/60 con foco** (20 × Nemo, gnome-terminal, xed). Control negativo: al activar otra ventana, Canela se oculta y el detector lo ve (además confirma `hide_on_focus_out` en Muffin).
+- No hizo falta cambiar código: ADR-007 (`present_with_time` + `_NET_ACTIVE_WINDOW` con fuente pager) funciona en Muffin.
+
+**Falta para cerrar 1.1 (a mano, Abel)**
+- Probar con los **atajos reales** (Super+Shift+V, Super+Ctrl+V, Super+Ctrl+C) desde Firefox, LibreOffice, Nemo y una terminal: ~20 veces, que se pueda escribir de inmediato en el buscador y no aparezca "Canela está lista". La Canela instalada (0.1.0) tiene el mismo código de foco, así que sirve sin reinstalar.
+- `make focus` con Firefox y LibreOffice abiertos (aquí no lo estaban).
 
 ### 2026-12-17 — Paso 0: reconstruir el kit de desarrollo
 El commit inicial (`0864da9`) mezclaba código de **antes** del kit con docs de **después**: no compilaba

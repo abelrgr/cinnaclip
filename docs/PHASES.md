@@ -21,6 +21,7 @@ Objetivo: confirmar en el escritorio real lo que en Xvfb no se puede probar, y c
 
 - [ ] **1.1 Foco con Muffin.** Abrir con cada atajo desde Firefox, Nemo, terminal y LibreOffice: la ventana debe recibir el foco y el teclado de inmediato (sin notificación "está lista").
   *Criterio:* 20 aperturas seguidas, 0 fallos de foco. Si falla, documentar en DECISIONS y probar alternativas (`set_type_hint(Utility)`, `set_urgency_hint`, `gdk_window_focus`).
+  *Estado (2026-12-17):* `make focus` → 60/60 con foco (Nemo, gnome-terminal, xed) abriendo por línea de comandos. **Falta (a mano):** con los atajos reales y desde Firefox y LibreOffice.
 - [ ] **1.2 Pegado real.** Pegar en: Firefox, Chrome, LibreOffice Writer, gedit/xed, gnome-terminal, Tilix, VS Code, Nemo (archivos).
   *Criterio:* tabla en PROGRESS con ✓/✗ por app; `paste_delay_ms` ajustado si hace falta; clases de terminal faltantes agregadas a `terminal_classes`.
 - [ ] **1.3 Captura real.** Imágenes desde Firefox y capturas de pantalla (gnome-screenshot / Flameshot), archivos desde Nemo, texto enriquecido desde LibreOffice, KeePassXC (no debe guardarse).
