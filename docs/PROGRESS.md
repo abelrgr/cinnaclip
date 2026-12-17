@@ -5,11 +5,27 @@
 ## Estado actual
 
 - **Fase activa:** 1 — Validación en Cinnamon real (ver `PHASES.md`)
-- **Siguiente tarea:** 1.6 Uso prolongado. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
+- **Siguiente tarea:** 1.6 — falta el día real con `make memlog`; luego Fase 2. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
 - **Versión:** 0.1.0
 - `make check`: ✅ (36 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — 1.6 Uso prolongado (parcial)
+**Hecho**
+- `scripts/soak-test.sh` / `make soak` (Xvfb): 30 rondas de 20 textos + 2 imágenes nuevas, con abrir, buscar y cerrar, menú de clic derecho, emoji y caracteres. Mide la RAM y revisa `images/` contra la BD.
+  - **RAM propia (anónima):** 28 → 35 MB mientras se llena el historial (filas y miniaturas). Desde la ronda 14 (300 elementos, el límite) queda estable: +0,4 MB entre las rondas 15 y 30. El menú de clic derecho, que crea un `Popover` por apertura, no pierde memoria.
+  - **`images/`:** el borrado de los más antiguos elimina también sus PNG, que se quedan en 28. 0 PNG huérfanos y 0 filas sin PNG en las 30 rondas.
+  - La RSS en Xvfb llega a 124 MB porque cuenta enteras las bibliotecas y fuentes compartidas, ya que casi no hay otros procesos. No se usa como criterio.
+- Medida de memoria aclarada: en la sesión real la Canela instalada tiene RSS 57 MB, pero su costo real (PSS) es ≈ 20 MB y su memoria propia 13 MB. Lo demás son GTK, librsvg y fuentes, compartidas con el escritorio. El criterio "< 80 MB" de NF-02 se mide como PSS.
+- `scripts/mem-log.sh` / `make memlog`: registra cada 5 min el RSS, PSS y RAM propia de la Canela instalada, más la cantidad de elementos e imágenes y el tamaño de `images/`, en `target/mem/real.csv`. Resumen con `scripts/mem-log.sh --report`. Solo lee `/proc` y cuenta filas (BD en solo lectura).
+- Sin cambios en el código de la app.
+
+**Falta para cerrar 1.6 (Abel)**
+- Dejar `make memlog` corriendo un día de uso normal y luego `scripts/mem-log.sh --report`: PSS < 80 MB y sin crecimiento sostenido.
+
+**Nota**
+- El tamaño de `images/` está acotado por `max_history` (300), salvo las imágenes fijadas o etiquetadas, que no se borran nunca. Con capturas de pantalla grandes (1–3 MB cada una) puede ocupar varios cientos de MB: es lo esperado.
 
 ### 2026-12-17 — 1.5 Tema oscuro ✅
 **Hecho**

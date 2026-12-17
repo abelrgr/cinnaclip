@@ -69,7 +69,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 | ID | Requisito | Estado |
 |---|---|---|
 | NF-01 | Abrir la ventana en < 100 ms | ✅ ~35 ms |
-| NF-02 | RAM residente < 80 MB | ✅ ~45 MB |
+| NF-02 | RAM < 80 MB (PSS: costo real, sin contar enteras las bibliotecas compartidas) | ✅ ~20 MB PSS en sesión real; 35 MB de RAM propia con el historial lleno (`make soak`) |
 | NF-03 | Usa el tema del sistema (Mint-Y/X, claro/oscuro) | ✅ GTK3 |
 | NF-04 | Interfaz en español | ✅ |
 | NF-05 | Interfaz traducible (gettext) | ⬜ Fase 7 |

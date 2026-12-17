@@ -102,6 +102,8 @@ make focus    # comprueba en tu sesión que la ventana recibe el foco (instancia
 make paste    # pega en las apps reales instaladas (Firefox, Chrome, VS Code…) dentro de un X virtual
 make screens  # en tu sesión: la ventana se abre entera en el monitor del puntero (instancia dev)
 make themes   # contraste y capturas con cada tema de Mint instalado (claros y oscuros)
+make soak     # uso intensivo acelerado: la RAM no crece y no quedan imágenes huérfanas
+make memlog   # registra la RAM de tu Canela durante el día (resumen: scripts/mem-log.sh --report)
 make capture  # comprueba qué guarda Canela al copiar desde apps reales, dentro de un X virtual
 make dev      # instancia de desarrollo con logs; en otra terminal: make open-clip
 ```

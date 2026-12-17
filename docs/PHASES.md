@@ -32,6 +32,7 @@ Objetivo: confirmar en el escritorio real lo que en Xvfb no se puede probar, y c
 - [x] **1.5 Tema oscuro.** Mint-Y-Dark y Mint-X: contraste correcto de filas, etiquetas y barra de estado (ajustar `CSS` en `ui/mod.rs`).
   *Estado (2026-12-17):* `make themes` → contraste WCAG AA en 7 temas (Mint-Y, Mint-Y-Dark, Mint-Y-Dark-Aqua, Mint-X, Mint-L-Dark, Mint-L-Darker, Adwaita-dark) y capturas revisadas. Etiquetas con paleta clara/oscura según el tema (ADR-015). Falta a mano: cambiar de tema con Canela abierta.
 - [ ] **1.6 Uso prolongado.** 1 día de uso: RAM estable (< 80 MB), sin crecimiento de `images/` fuera de lo esperado.
+  *Estado (2026-12-17):* `make soak` (660 textos + 60 imágenes, 30 rondas en Xvfb) → RAM propia estable en 35 MB una vez lleno el historial, 0 PNG huérfanos. **Falta:** un día real con `make memlog` (ahora PSS ≈ 20 MB).
 
 ---
 
