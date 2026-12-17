@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tarea 1.2: pegado automático en apps reales, en un X virtual (Xvfb + Openbox) con bus D-Bus propio.
 #   scripts/paste-test.sh [ruta-al-binario] [app ...]
-#   apps: xed gnome-terminal code firefox chrome nemo firefox-img chrome-img (por defecto, las instaladas)
+#   apps: xed gnome-terminal code firefox chrome nemo firefox-img chrome-img onlyoffice onlyoffice-img
+#         (por defecto, las instaladas)
 # No toca tu sesión, tu historial ni tus perfiles: HOME temporal, perfiles nuevos y sin red
 # (proxy a 127.0.0.1:9). Lee el resultado real: archivo guardado, título de la página o lo que
 # recibe la terminal. Deja la tabla en target/paste/resultados.md.
@@ -39,6 +40,7 @@ if [ ${#APPS[@]} -eq 0 ]; then
   command -v firefox >/dev/null && APPS+=(firefox firefox-img)
   command -v google-chrome >/dev/null && APPS+=(chrome chrome-img)
   command -v nemo >/dev/null && APPS+=(nemo)
+  flatpak info org.onlyoffice.desktopeditors >/dev/null 2>&1 && APPS+=(onlyoffice onlyoffice-img)
 fi
 
 openbox >/dev/null 2>&1 &
@@ -194,6 +196,53 @@ test_nemo() {
   close_win "$w"; pkill -f "nemo --no-desktop $dst" 2>/dev/null
 }
 
+# Cierra solo las instancias de OnlyOffice que no estaban en $1 (las tuyas no se tocan).
+kill_new_flatpaks() {
+  local inst
+  for inst in $(flatpak ps --columns=instance,application 2>/dev/null | awk '$2 == "org.onlyoffice.desktopeditors" {print $1}'); do
+    grep -qx "$inst" <<<"$1" || flatpak kill "$inst" 2>/dev/null
+  done
+}
+
+# OnlyOffice (Flatpak), documento nuevo de texto, sin red. El resultado se lee copiando todo
+# (Ctrl+A, Ctrl+C) dentro del X virtual y mirando el portapapeles.
+test_onlyoffice() { # texto|imagen
+  local kind=$1 name="onlyoffice"; [ "$kind" = imagen ] && name="onlyoffice-img"
+  local before; before=$(flatpak ps --columns=instance 2>/dev/null)
+  flatpak run --unshare=network org.onlyoffice.desktopeditors --new:word >"$OUT/$name.log" 2>&1 &
+  local w=""
+  for _ in $(seq 1 300); do
+    w=$(xdotool search --onlyvisible --name 'Document' 2>/dev/null | tail -1)
+    [ -n "$w" ] && break; sleep 0.2
+  done
+  if [ -z "$w" ]; then
+    record onlyoffice "$kind" fail "no abrió"; import -window root "$OUT/$name.png" 2>/dev/null
+    kill_new_flatpaks "$before"; return
+  fi
+  sleep 6; xdotool windowactivate --sync "$w"; sleep 0.5
+  local t=""
+  if [ "$kind" = texto ]; then
+    t=$(token onlyoffice); copy_text "$t"
+  else
+    convert -size 120x80 "gradient:#e01b24-#3584e4" "$SB/g-oo.png"
+    xclip -selection clipboard -t image/png -i "$SB/g-oo.png"; sleep 0.8
+  fi
+  paste_latest; sleep 1
+  import -window root "$OUT/$name.png" 2>/dev/null
+  xdotool key ctrl+a; sleep 0.3; xdotool key ctrl+c; sleep 1
+  if [ "$kind" = texto ]; then
+    local got; got=$(xclip -selection clipboard -o 2>/dev/null | tr -d '\r' | sed -e 's/[[:space:]]*$//')
+    if [ "$got" = "$t" ]; then record onlyoffice texto ok "en lugar de LibreOffice"; else record onlyoffice texto fail "documento: [$got]"; fi
+  else
+    local tg html
+    tg=$(xclip -selection clipboard -t TARGETS -o 2>/dev/null | tr '\n' ' ')
+    html=$(xclip -selection clipboard -t text/html -o 2>/dev/null)
+    if [[ "$tg" == *image/* ]] || [[ "$html" == *"<img"* ]]; then record onlyoffice imagen ok ""; else
+      record onlyoffice imagen fail "portapapeles: [$tg]"; fi
+  fi
+  kill_new_flatpaks "$before"; sleep 1
+}
+
 echo "Pegado en apps reales (Xvfb + Openbox)"
 for app in "${APPS[@]}"; do
   case "$app" in
@@ -211,6 +260,8 @@ JSON
     firefox-img) test_browser_img firefox ;;
     chrome-img) test_browser_img chrome ;;
     nemo) test_nemo ;;
+    onlyoffice) test_onlyoffice texto ;;
+    onlyoffice-img) test_onlyoffice imagen ;;
     *) echo "  ? app desconocida: $app" ;;
   esac
 done

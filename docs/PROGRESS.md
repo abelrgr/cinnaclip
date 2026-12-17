@@ -14,11 +14,11 @@
 ### 2026-12-17 — 1.2 Pegado real (parcial)
 **Hecho**
 - `scripts/paste-test.sh` / `make paste`: en Xvfb + Openbox con bus propio, abre las apps reales instaladas con HOME y perfiles temporales y sin red (proxy a 127.0.0.1:9), copia un texto con ñ, tildes y emoji (o una imagen, o un archivo), lo elige en Canela con Enter y lee el resultado real: archivo guardado (xed, VS Code), título de la página (Firefox, Chrome), bytes recibidos (gnome-terminal) o archivo copiado (Nemo).
-- Resultado: **8/8**, estable en 2 corridas seguidas. No hizo falta cambiar `paste_delay_ms` (120 ms) ni `terminal_classes`. Tabla abajo.
+- Resultado: **8/8**, estable en 2 corridas seguidas. Luego se agregó OnlyOffice (Flatpak, `--unshare=network`; se lee con Ctrl+A/Ctrl+C dentro del X virtual): texto e imagen ✓. El script solo cierra la instancia de OnlyOffice que abrió, nunca las tuyas. No hizo falta cambiar `paste_delay_ms` (120 ms) ni `terminal_classes`. Tabla abajo.
 - No corre en CI (necesita esas apps instaladas).
 
 **Falta para cerrar 1.2**
-- LibreOffice Writer y Tilix: no están instalados en esta máquina.
+- LibreOffice Writer y Tilix: no están instalados en esta máquina (OnlyOffice cubre el caso de un procesador de textos). `paste-test.sh` no tiene prueba para ellos todavía.
 - A mano en Cinnamon real (Abel): pegar con Super+Shift+V → Enter en Firefox, LibreOffice, una terminal y VS Code (editor y terminal integrada). Es lo único que el X virtual no cubre: que Muffin devuelva el foco a la app antes de los 120 ms.
 
 ### 2026-12-17 — 1.1 Foco con Muffin (parcial)
@@ -85,7 +85,8 @@ Automático = `make paste` (Xvfb + Openbox, apps reales con perfil temporal). A 
 |---|---|---|---|---|
 | Firefox | ✓ auto | ✓ auto | — | textarea / contenteditable |
 | Chrome | ✓ auto | ✓ auto | — | |
-| LibreOffice Writer | sin probar | sin probar | — | no instalado aquí |
+| LibreOffice Writer | sin probar | sin probar | — | no instalado aquí; se probó OnlyOffice en su lugar |
+| OnlyOffice (Flatpak) | ✓ auto | ✓ auto | — | documento de texto; el 🌮 se pega bien pero la fuente del Flatpak lo dibuja como cuadro |
 | xed | ✓ auto | — | — | |
 | gnome-terminal | ✓ auto | — | — | Ctrl+Shift+V (clase `gnome-terminal-server`) |
 | Tilix | sin probar | — | — | no instalado; la clase `tilix` ya está en `terminal_classes` |
