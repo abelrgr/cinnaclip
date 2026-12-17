@@ -39,7 +39,7 @@ Un solo binario, dos papeles:
 - `present_with_time(server_time)` + `_NET_ACTIVE_WINDOW` con fuente = pager, para que Muffin no bloquee el foco.
 
 ### Elegir un elemento
-`activate_clip / activate_emoji / activate_char` → poner el contenido en el portapapeles (la app pasa a ser dueña; el contenido sigue disponible mientras corra) → `finish(paste)`: oculta la ventana y, si `auto_paste`, tras `paste_delay_ms` llama a `x11::send_paste`, que mira la `WM_CLASS` de la ventana activa y manda Ctrl+V o Ctrl+Shift+V (terminales).
+`activate_clip / activate_emoji / activate_char` → poner el contenido en el portapapeles (la app pasa a ser dueña; el contenido sigue disponible mientras corra) → `finish(paste)`: oculta la ventana y, si `auto_paste`, tras `paste_delay_ms` llama a `x11::send_paste`, que mira la `WM_CLASS` de la ventana activa y manda Ctrl+V o, en las terminales, la combinación de `terminal_paste` (con Shift+Insert antes copia el texto a la selección primaria).
 
 Archivos: se publican con `x-special/gnome-copied-files` + `text/uri-list` + texto, para que Nemo los pegue como archivos.
 

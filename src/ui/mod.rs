@@ -891,8 +891,18 @@ impl App {
         let cfg = self.cfg.borrow();
         if paste && cfg.auto_paste {
             let classes = cfg.terminal_classes.clone();
+            let key = cfg.terminal_paste.clone();
             glib::timeout_add_local_once(Duration::from_millis(cfg.paste_delay_ms), move || {
-                if let Err(e) = x11::send_paste(&classes) {
+                let terminal = x11::active_is_terminal(&classes);
+                // Muchas terminales (xterm, urxvt, kitty) pegan con Shift+Insert la selección
+                // primaria, no el portapapeles: se pone el mismo texto en las dos.
+                if terminal
+                    && key == "shift+insert"
+                    && let Some(text) = Self::clipboard().wait_for_text()
+                {
+                    gtk::Clipboard::get(&gdk::SELECTION_PRIMARY).set_text(&text);
+                }
+                if let Err(e) = x11::send_paste(terminal, &key) {
                     eprintln!("no se pudo pegar: {e}");
                 }
             });

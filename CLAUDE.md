@@ -52,7 +52,7 @@ make emoji-data   # regenera data/emoji.tsv desde emojibase
 | `src/chars.rs` | bloques Unicode, índice de nombres (perezoso), búsqueda por nombre/código |
 | `src/x11.rs` | XTest (Ctrl+V simulado), clase de la ventana activa, `_NET_ACTIVE_WINDOW` |
 | `src/actions.rs` | acciones personalizadas (puro): `[[actions]]`, variables, si aplican; se ejecutan sin shell en `ui/clipboard.rs::run_action` |
-| `src/fuzzy.rs` | búsqueda difusa del historial (`nucleo-matcher`) |
+| `src/fuzzy.rs` | búsqueda del historial: por letras (`nucleo-matcher`) o por palabras (`search_mode`) |
 | `src/i18n.rs` | idioma de la interfaz: `tr("texto en español")`, `trf!`, tabla `EN`; un test exige traducción para cada texto marcado |
 | `src/caret.rs` | posición del cursor de texto de la app activa por AT-SPI (`open_at = "caret"`) |
 | `src/shortcuts.rs` | atajos globales de Cinnamon con `gio::Settings` (`--setup-shortcuts`, `--remove-shortcuts`, primer arranque), detección de conflictos |

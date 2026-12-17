@@ -7,7 +7,7 @@
 - **Fase activa:** 7 — Distribución (Fase 1 con pruebas a mano pendientes; Fases 2 a 6 hechas)
 - **Siguiente tarea:** 7.1 Release en GitHub con .deb. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3; ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (83 tests) · `make e2e`: ✅ (69 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (85 tests) · `make e2e`: ✅ (74 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
 
@@ -22,7 +22,12 @@
 
 - **Últimos caracteres usados**: fila fija bajo la lista de bloques con los 5 últimos (en cualquier bloque y al buscar). Clic o Ctrl+1…5 los copia y pega; el tooltip da el código y el nombre. Check en e2e.
 
+- **Combinación para pegar en terminales**: `terminal_paste` (`ctrl+shift+v` por defecto, `shift+insert`, `ctrl+v`), desplegable en Preferencias → Pegado. Con Shift+Insert también se pone el texto en la selección primaria, porque xterm, urxvt o kitty pegan esa con Shift+Insert. e2e: zenity como «terminal» con Shift+Insert.
+
+- **Búsqueda por letras o por palabras**: `search_mode` (`fuzzy` por defecto, `words`), desplegable en Preferencias → Portapapeles. Por palabras, cada palabra tiene que estar en el texto (sin mayúsculas ni tildes) y se conserva el orden del historial. No usa nucleo: su búsqueda por subcadena (0.3.1) no encontraba palabras después de una tilde («leche» en «Un Café con Leche»). e2e: «glphus» no encuentra nada por palabras y «glyph» sí.
+
 **Falta a mano**
+- Probar Shift+Insert en tu terminal real.
 - Con el sistema en inglés (`LANG=en_US`), `language = "auto"` pone Canela en inglés: elegir «Español» en Preferencias → General si se prefiere.
 
 

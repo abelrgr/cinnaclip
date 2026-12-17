@@ -115,6 +115,16 @@ check "Enter copia el resultado" "$(clip)" "https://github.com/supSugam/glyphous
 "$BIN" --clipboard; sleep 0.6
 xdotool type --delay 20 "glphus"; sleep 0.5; xdotool key Return; sleep 0.5
 check "búsqueda difusa: «glphus» encuentra «glyphous» (6.5)" "$(clip)" "https://github.com/supSugam/glyphous"
+sed -i 's/^search_mode = .*/search_mode = "words"/' "$CFG"; sleep 1.2
+copy "marca"
+"$BIN" --clipboard; sleep 0.6
+xdotool type --delay 20 "glphus"; sleep 0.5; xdotool key Return; sleep 0.5
+check "search_mode = words: «glphus» ya no encuentra nada" "$(clip)" "marca"
+xdotool key Escape Escape; sleep 0.3
+"$BIN" --clipboard; sleep 0.6
+xdotool type --delay 20 "glyph"; sleep 0.5; xdotool key Return; sleep 0.5
+check "y «glyph» sí (la palabra tal cual)" "$(clip)" "https://github.com/supSugam/glyphous"
+sed -i 's/^search_mode = .*/search_mode = "fuzzy"/' "$CFG"; sleep 1.2
 
 "$BIN" --clipboard; sleep 0.6
 xdotool key Down ctrl+s; sleep 0.3
@@ -181,6 +191,19 @@ sleep 1.5
 "$BIN" --clipboard; sleep 0.6; xdotool key Return; sleep 0.8
 xdotool key Return; sleep 0.5
 check "pega en la ventana anterior" "$(cat "$SANDBOX/zenity.out")" "pegado ok"
+# Terminal con Shift+Insert: zenity hace de "terminal" (sus entradas GTK pegan con Shift+Insert).
+cp "$CFG" "$SANDBOX/config.bak"
+sed -i '/^terminal_classes = \[/,/^\]/c terminal_classes = ["zenity"]' "$CFG"
+sed -i 's/^terminal_paste = .*/terminal_paste = "shift+insert"/' "$CFG"; sleep 1.2
+copy "pegado con shift insert"
+zenity --entry --title=Terminal --text=Terminal >"$SANDBOX/zenity.out" 2>/dev/null &
+sleep 1.5
+"$BIN" --clipboard; sleep 0.6; xdotool key Return; sleep 0.8
+xdotool key Return; sleep 0.5
+check "terminal_paste = shift+insert: pega en una «terminal»" "$(cat "$SANDBOX/zenity.out")" "pegado con shift insert"
+check "y llena también la selección primaria" "$(xclip -selection primary -o 2>/dev/null)" "pegado con shift insert"
+check "con las teclas Shift+Insert" "$(grep -c 'terminal=true (shift+insert)' "$OUT/daemon.log")" "1"
+cp "$SANDBOX/config.bak" "$CFG"; sleep 1.2
 
 echo "Conservar lo copiado al cerrar la app (6.1)"
 # xclip en primer plano (-quiet): su PID es exacto y se puede cerrar como si fuera la app de origen.

@@ -19,7 +19,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 | CB-09 | Búsqueda en el historial | ✅ | 0 |
 | CB-10 | Filtrar por tipo (Ctrl+Tab) y solo fijados (Alt) | ✅ | 0 |
 | CB-11 | Borrar elemento; los fijados/etiquetados piden Shift | ✅ | 0 |
-| CB-12 | Pegar automáticamente en la app anterior (Ctrl+Shift+V en terminales) | ✅ | 0 |
+| CB-12 | Pegar automáticamente en la app anterior (en terminales, Ctrl+Shift+V, Shift+Insert o Ctrl+V, configurable) | ✅ | 0 |
 | CB-13 | Ignorar contenido marcado como secreto por gestores de contraseñas | ✅ | 0 |
 | CB-14 | Límite de historial configurable (fijados/etiquetados no cuentan) | ✅ | 0 |
 | CB-15 | Limpiar historial (todo / conservar fijados y etiquetados) | ✅ | 0 |

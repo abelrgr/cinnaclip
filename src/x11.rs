@@ -11,6 +11,24 @@ use x11rb::wrapper::ConnectionExt as _;
 const XK_CONTROL_L: u32 = 0xffe3;
 const XK_SHIFT_L: u32 = 0xffe1;
 const XK_V: u32 = 0x0076;
+const XK_INSERT: u32 = 0xff63;
+
+/// Combinaciones para pegar en terminales (`terminal_paste` en config.toml): (valor, nombre).
+pub const TERMINAL_PASTE_KEYS: [(&str, &str); 3] = [
+    ("ctrl+shift+v", "Ctrl+Shift+V"),
+    ("shift+insert", "Shift+Insert"),
+    ("ctrl+v", "Ctrl+V"),
+];
+
+/// Teclas a pulsar en orden (y a soltar al revés): Ctrl+V en las apps normales; en las
+/// terminales, la combinación elegida.
+pub fn paste_keysyms(terminal: bool, terminal_key: &str) -> Vec<u32> {
+    match (terminal, terminal_key) {
+        (true, "shift+insert") => vec![XK_SHIFT_L, XK_INSERT],
+        (true, "ctrl+v") | (false, _) => vec![XK_CONTROL_L, XK_V],
+        (true, _) => vec![XK_CONTROL_L, XK_SHIFT_L, XK_V],
+    }
+}
 
 fn connect() -> Option<(RustConnection, u32)> {
     let (conn, screen) = x11rb::connect(None).ok()?;
@@ -85,30 +103,27 @@ pub fn active_window_pid() -> Option<u32> {
         .next()
 }
 
-/// Simula Ctrl+V (o Ctrl+Shift+V en terminales) en la ventana activa.
-pub fn send_paste(terminal_classes: &[String]) -> Result<(), String> {
-    let is_terminal = active_window_class()
+/// ¿La ventana activa es una de las terminales de la configuración?
+pub fn active_is_terminal(terminal_classes: &[String]) -> bool {
+    active_window_class()
         .map(|c| {
             terminal_classes
                 .iter()
                 .any(|t| c.contains(&t.to_lowercase()))
         })
-        .unwrap_or(false);
+        .unwrap_or(false)
+}
+
+/// Simula la combinación de pegar (ver `paste_keysyms`) en la ventana activa.
+pub fn send_paste(terminal: bool, terminal_key: &str) -> Result<(), String> {
     let (conn, root) = connect().ok_or("no hay conexión con X11")?;
-    let ctrl = keycode(&conn, XK_CONTROL_L).ok_or("sin keycode Control")?;
-    let shift = keycode(&conn, XK_SHIFT_L).ok_or("sin keycode Shift")?;
-    let v = keycode(&conn, XK_V).ok_or("sin keycode V")?;
-    crate::debug!("pegar: keycodes ctrl={ctrl} shift={shift} v={v} terminal={is_terminal}");
-    let mut seq: Vec<(u8, u8)> = vec![(KEY_PRESS_EVENT, ctrl)];
-    if is_terminal {
-        seq.push((KEY_PRESS_EVENT, shift));
-    }
-    seq.push((KEY_PRESS_EVENT, v));
-    seq.push((KEY_RELEASE_EVENT, v));
-    if is_terminal {
-        seq.push((KEY_RELEASE_EVENT, shift));
-    }
-    seq.push((KEY_RELEASE_EVENT, ctrl));
+    let codes = paste_keysyms(terminal, terminal_key)
+        .into_iter()
+        .map(|k| keycode(&conn, k).ok_or(format!("sin keycode para {k:#x}")))
+        .collect::<Result<Vec<u8>, String>>()?;
+    crate::debug!("pegar: keycodes {codes:?} terminal={terminal} ({terminal_key})");
+    let mut seq: Vec<(u8, u8)> = codes.iter().map(|&c| (KEY_PRESS_EVENT, c)).collect();
+    seq.extend(codes.iter().rev().map(|&c| (KEY_RELEASE_EVENT, c)));
     // Pequeñas pausas entre eventos: algunas apps (GTK/XI2) ignoran ráfagas instantáneas.
     for (kind, code) in seq {
         conn.xtest_fake_input(kind, code, 0, root, 0, 0, 0)
@@ -137,4 +152,27 @@ pub fn activate_window(xid: u32, time: u32) {
         ev,
     );
     let _ = conn.flush();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn teclas_para_pegar() {
+        assert_eq!(paste_keysyms(false, "shift+insert"), [XK_CONTROL_L, XK_V]);
+        assert_eq!(
+            paste_keysyms(true, "ctrl+shift+v"),
+            [XK_CONTROL_L, XK_SHIFT_L, XK_V]
+        );
+        assert_eq!(paste_keysyms(true, "shift+insert"), [XK_SHIFT_L, XK_INSERT]);
+        assert_eq!(paste_keysyms(true, "ctrl+v"), [XK_CONTROL_L, XK_V]);
+        assert_eq!(
+            paste_keysyms(true, "otra"),
+            [XK_CONTROL_L, XK_SHIFT_L, XK_V]
+        );
+        for (v, _) in TERMINAL_PASTE_KEYS {
+            assert!(!paste_keysyms(true, v).is_empty());
+        }
+    }
 }

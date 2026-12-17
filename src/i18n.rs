@@ -407,6 +407,13 @@ const EN: &[(&str, &str)] = &[
     ),
     ("Reiniciar Canela", "Restart Canela"),
     ("Elementos en el historial", "Items in the history"),
+    ("Búsqueda", "Search"),
+    ("Por letras", "By letters"),
+    ("Por palabras", "By words"),
+    (
+        "Por letras: basta con las letras en orden («glphus» encuentra «glyphous»). Por palabras: cada palabra tiene que estar tal cual, en cualquier orden. En las dos da igual usar mayúsculas o tildes.",
+        "By letters: the letters in order are enough (“glphus” finds “glyphous”). By words: each word has to appear as written, in any order. Either way, case and accents don't matter.",
+    ),
     (
         "Los fijados y etiquetados no cuentan ni se borran.",
         "Pinned and tagged items don't count and are never deleted.",
@@ -466,8 +473,16 @@ const EN: &[(&str, &str)] = &[
     ),
     ("Terminales", "Terminals"),
     (
-        "En estas apps se pega con Ctrl+Shift+V. Una clase de ventana por línea.",
-        "These apps get Ctrl+Shift+V to paste. One window class per line.",
+        "En estas apps se pega con la combinación de arriba. Una clase de ventana por línea.",
+        "These apps get the combination above to paste. One window class per line.",
+    ),
+    (
+        "Combinación para pegar en terminales",
+        "Key combination to paste in terminals",
+    ),
+    (
+        "La que usa tu terminal. Con Shift+Insert, Canela también llena la selección primaria (la del clic central), que es la que pegan xterm o kitty.",
+        "The one your terminal uses. With Shift+Insert, Canela also fills the primary selection (the middle-click one), which is what xterm or kitty paste.",
     ),
     ("Atajos", "Shortcuts"),
     ("Acciones", "Actions"),

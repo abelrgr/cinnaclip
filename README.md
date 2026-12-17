@@ -30,13 +30,13 @@ Desinstalar: `./uninstall.sh` (o `./uninstall.sh --purge` para borrar también e
 **Portapapeles**
 - Guarda texto, código, enlaces, colores, imágenes y archivos (los copiados desde Nemo).
 - Se abre junto al puntero del mouse, centrado o **junto al cursor de texto** de la app donde escribes (`open_at = "caret"`, en las apps que exponen accesibilidad).
-- Búsqueda difusa ("glphus" encuentra "glyphous") y vista previa grande manteniendo Espacio.
+- Búsqueda por letras ("glphus" encuentra "glyphous") o por palabras, a elegir en Preferencias → Portapapeles; sin importar mayúsculas ni tildes. Vista previa grande manteniendo Espacio.
 - Si cierras la app de la que copiaste, lo copiado sigue disponible para pegar.
 - Sonido opcional al copiar.
 - Fijar elementos, 9 etiquetas de color, filtro por tipo, por etiqueta y solo fijados.
 - Acción por defecto: abrir enlace, abrir archivo o convertir color hex ↔ rgb.
 - Modo incógnito: lo que copies no se guarda.
-- Pega automáticamente en la ventana anterior (Ctrl+V, o Ctrl+Shift+V si es una terminal).
+- Pega automáticamente en la ventana anterior (Ctrl+V; en las terminales, la combinación que elijas: Ctrl+Shift+V, Shift+Insert o Ctrl+V).
 - Ignora lo que los gestores de contraseñas marcan como secreto.
 
 **Emoji**: todo el set Unicode con nombres y búsqueda **en español e inglés** (sin tildes también: "corazon" → ❤️; los que más usas suben), tono de piel, recientes y **favoritos** (Ctrl+S).
@@ -124,7 +124,7 @@ gdbus call --session --dest io.github.canela.Canela --object-path /io/github/can
 
 Menú ☰ → **Preferencias…** (o `canela --preferences`): General (incluye el **idioma** y si las pestañas muestran su nombre o solo el icono), Portapapeles, Emoji, Pegado, **Atajos** (cambiar los atajos globales: clic en el atajo y pulsa la combinación nueva), Acciones (qué son, cuáles hay y cómo se usan) y Avanzado. Todo se aplica al momento, salvo el idioma (al reiniciar).
 
-Todo vive en `~/.config/canela/config.toml` (se crea solo): tamaño del historial, pegado automático y su demora, posición (`pointer`/`center`), tamaño de ventana, ocultar al perder el foco, tono de piel, versión máxima de emoji (según la fuente instalada), guardar imágenes, `language` (`auto`, `es`, `en`), `show_tab_labels` (nombres en las pestañas), la lista de terminales, las **apps excluidas** (`excluded_apps`: lo que copies desde ellas no se guarda, por clase de ventana; míralas con `xprop WM_CLASS`) y los atajos elegidos (`[shortcuts]`). Si lo editas a mano, Canela lo recarga solo; si queda con un error, conserva la configuración anterior.
+Todo vive en `~/.config/canela/config.toml` (se crea solo): tamaño del historial, pegado automático y su demora, posición (`pointer`/`center`), tamaño de ventana, ocultar al perder el foco, tono de piel, versión máxima de emoji (según la fuente instalada), guardar imágenes, `language` (`auto`, `es`, `en`), `show_tab_labels` (nombres en las pestañas), `search_mode` (`fuzzy` por letras o `words` por palabras), la lista de terminales y cómo se pega en ellas (`terminal_paste`: `ctrl+shift+v`, `shift+insert` o `ctrl+v`; con Shift+Insert también se llena la selección primaria), las **apps excluidas** (`excluded_apps`: lo que copies desde ellas no se guarda, por clase de ventana; míralas con `xprop WM_CLASS`) y los atajos elegidos (`[shortcuts]`). Si lo editas a mano, Canela lo recarga solo; si queda con un error, conserva la configuración anterior.
 
 Datos: `~/.local/share/canela/` (`history.db` en SQLite e `images/`).
 

@@ -107,7 +107,8 @@ impl App {
                     crate::actions::variable("{text}", i.kind, &i.content, None).unwrap_or_default()
                 })
                 .collect();
-            let order = crate::fuzzy::rank(&query, &texts);
+            let by_words = self.cfg.borrow().search_mode == "words";
+            let order = crate::fuzzy::rank(&query, &texts, by_words);
             let mut slots: Vec<Option<Item>> = items.into_iter().map(Some).collect();
             items = order.into_iter().filter_map(|i| slots[i].take()).collect();
         }

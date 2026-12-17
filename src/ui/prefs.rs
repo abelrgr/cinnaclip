@@ -359,6 +359,24 @@ impl App {
             Some(tr("Los fijados y etiquetados no cuentan ni se borran.")),
             &max,
         );
+        let search = gtk::ComboBoxText::new();
+        search.append(Some("fuzzy"), tr("Por letras"));
+        search.append(Some("words"), tr("Por palabras"));
+        search.set_active_id(Some(&cfg.search_mode));
+        search.connect_changed(weak!(self, app, |c| {
+            let v = c.active_id().map(|s| s.to_string()).unwrap_or_default();
+            app.update_cfg(|cfg| cfg.search_mode = v);
+        }));
+        row(
+            &g,
+            tr("Búsqueda"),
+            Some(tr(
+                "Por letras: basta con las letras en orden («glphus» encuentra «glyphous»). Por \
+                 palabras: cada palabra tiene que estar tal cual, en cualquier orden. En las dos \
+                 da igual usar mayúsculas o tildes.",
+            )),
+            &search,
+        );
         let keep = switch(cfg.keep_clipboard);
         keep.connect_active_notify(weak!(self, app, |s| {
             let v = s.is_active();
@@ -496,6 +514,24 @@ impl App {
             Some(tr("Súbela si alguna app no recibe lo pegado.")),
             &delay,
         );
+        let term_key = gtk::ComboBoxText::new();
+        for (v, name) in crate::x11::TERMINAL_PASTE_KEYS {
+            term_key.append(Some(v), name);
+        }
+        term_key.set_active_id(Some(&cfg.terminal_paste));
+        term_key.connect_changed(weak!(self, app, |c| {
+            let v = c.active_id().map(|s| s.to_string()).unwrap_or_default();
+            app.update_cfg(|cfg| cfg.terminal_paste = v);
+        }));
+        row(
+            &g,
+            tr("Combinación para pegar en terminales"),
+            Some(tr(
+                "La que usa tu terminal. Con Shift+Insert, Canela también llena la selección \
+                 primaria (la del clic central), que es la que pegan xterm o kitty.",
+            )),
+            &term_key,
+        );
         let (terms, terms_buf) = list_editor(&cfg.terminal_classes);
         terms_buf.connect_changed(weak!(self, app, |b| {
             let v = crate::config::parse_list(&buffer_text(b));
@@ -504,7 +540,9 @@ impl App {
         block(
             &g,
             tr("Terminales"),
-            tr("En estas apps se pega con Ctrl+Shift+V. Una clase de ventana por línea."),
+            tr(
+                "En estas apps se pega con la combinación de arriba. Una clase de ventana por línea.",
+            ),
             &terms,
         );
         add(&g, "pegado", tr("Pegado"), auto.upcast_ref());

@@ -29,8 +29,14 @@ pub struct Config {
     pub max_text_bytes: usize,
     /// Guardar imágenes copiadas.
     pub save_images: bool,
-    /// Clases de ventana (WM_CLASS) que pegan con Ctrl+Shift+V.
+    /// Búsqueda en el historial: "fuzzy" (por letras, en orden aunque falten otras) o "words"
+    /// (cada palabra tal cual).
+    pub search_mode: String,
+    /// Clases de ventana (WM_CLASS) que pegan con `terminal_paste`.
     pub terminal_classes: Vec<String>,
+    /// Combinación para pegar en esas terminales: "ctrl+shift+v", "shift+insert" o "ctrl+v"
+    /// (`x11::TERMINAL_PASTE_KEYS`). Con Shift+Insert también se llena la selección primaria.
+    pub terminal_paste: String,
     /// No guardar lo que se copie mientras la ventana activa sea de estas apps (WM_CLASS, sin
     /// distinguir mayúsculas; basta con que la contenga). Ej.: ["keepassxc", "bitwarden"].
     pub excluded_apps: Vec<String>,
@@ -67,6 +73,8 @@ impl Default for Config {
             ignore_secrets: true,
             max_text_bytes: 1_000_000,
             save_images: true,
+            terminal_paste: "ctrl+shift+v".into(),
+            search_mode: "fuzzy".into(),
             terminal_classes: [
                 "terminal",
                 "tilix",
@@ -159,6 +167,15 @@ impl Config {
         if !matches!(self.open_at.as_str(), "center" | "caret") {
             self.open_at = "pointer".into();
         }
+        if !crate::x11::TERMINAL_PASTE_KEYS
+            .iter()
+            .any(|(v, _)| *v == self.terminal_paste)
+        {
+            self.terminal_paste = "ctrl+shift+v".into();
+        }
+        if self.search_mode != "words" {
+            self.search_mode = "fuzzy".into();
+        }
         if !matches!(self.language.as_str(), "es" | "en") {
             self.language = "auto".into();
         }
@@ -209,6 +226,26 @@ mod tests {
         assert_eq!(c.language, "en");
         assert!(!c.show_tab_labels);
         assert_eq!(Config::parse("language = \"fr\"").unwrap().language, "auto");
+        assert_eq!(c.terminal_paste, "ctrl+shift+v");
+        assert_eq!(c.search_mode, "fuzzy");
+        assert_eq!(
+            Config::parse("search_mode = \"words\"")
+                .unwrap()
+                .search_mode,
+            "words"
+        );
+        assert_eq!(
+            Config::parse("search_mode = \"x\"").unwrap().search_mode,
+            "fuzzy"
+        );
+        let c = Config::parse("terminal_paste = \"shift+insert\"").unwrap();
+        assert_eq!(c.terminal_paste, "shift+insert");
+        assert_eq!(
+            Config::parse("terminal_paste = \"alt+v\"")
+                .unwrap()
+                .terminal_paste,
+            "ctrl+shift+v"
+        );
     }
 
     #[test]

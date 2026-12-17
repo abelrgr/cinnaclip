@@ -100,3 +100,8 @@ Ver receta 10 de `EXTENDING.md` para renombrar.
 **Contexto:** la lista desplegable de bloques (GtkComboBox) abre su propia ventana y toma el teclado; para la ventana emergente eso es una pérdida de foco y se ocultaba al hacer clic en la lista.
 **Decisión:** al perder el foco se espera 120 ms y se oculta solo si la ventana sigue sin foco, no hay un menú abierto y la lista de bloques no está desplegada (`popup-shown`).
 **Consecuencias:** ocultarse al hacer clic en otra ventana tarda 120 ms más. Cualquier otro control con ventana propia que se agregue debe entrar en esa comprobación.
+
+### ADR-023 · Pegar en terminales: combinación configurable; con Shift+Insert, también la selección primaria
+**Contexto:** no todas las terminales pegan con Ctrl+Shift+V; algunas usan Shift+Insert, y en xterm, urxvt o kitty Shift+Insert pega la selección primaria, no el portapapeles.
+**Decisión:** opción `terminal_paste` (`ctrl+shift+v`, `shift+insert`, `ctrl+v`) para las ventanas de `terminal_classes`. Con `shift+insert`, justo antes de pegar se copia el texto del portapapeles a la selección primaria.
+**Consecuencias:** una sola combinación para todas las terminales de la lista. Con Shift+Insert se pierde la selección primaria anterior (lo último que se seleccionó con el mouse), y no sirve para imágenes ni archivos, que no son texto.
