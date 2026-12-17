@@ -25,7 +25,7 @@ THEMES=("$@")
 ICONS="${CANELA_ICONS:-Mint-Y-Sand}"
 OUT="$PWD/target/themes"; mkdir -p "$OUT"; rm -f "$OUT"/*.png
 SB="$(mktemp -d /tmp/canela-themes.XXXXXX)"
-export NO_AT_BRIDGE=1 HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config"
+export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME/gtk-3.0"
 case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db" ;; *) DB="$XDG_DATA_HOME/canela/history.db" ;; esac
 

@@ -24,7 +24,7 @@ fi
 BIN="$(realpath "${1:-target/release/canela}")"
 OUT="$PWD/target/e2e"
 SANDBOX="$(mktemp -d /tmp/canela-e2e.XXXXXX)"
-export NO_AT_BRIDGE=1  # sin bus de accesibilidad (el bus de prueba no activa servicios)
+export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile  # sin bus de accesibilidad (el bus de prueba no activa servicios)
 export HOME="$SANDBOX" XDG_DATA_HOME="$SANDBOX/data" XDG_CONFIG_HOME="$SANDBOX/config"
 mkdir -p "$OUT" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
 case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db" ;; *) DB="$XDG_DATA_HOME/canela/history.db" ;; esac
@@ -45,6 +45,42 @@ for _ in $(seq 1 300); do [ -f "$DB" ] && break; sleep 0.1; done
 [ -f "$DB" ] || { echo "La instancia no arrancó en 30 s; ver $OUT/daemon.log"; exit 3; }
 echo "Instancia lista en $(( ($(date +%s%N) - t0) / 1000000 )) ms"
 sleep 0.5
+
+# ---- Atajos de Cinnamon (Fase 2), en GSettings de prueba: GSETTINGS_BACKEND=keyfile en el HOME
+# temporal, nunca el dconf real. Se omite si el sistema no tiene los esquemas de Cinnamon.
+KB=org.cinnamon.desktop.keybindings
+# (sin grep -q: con pipefail, cortar la tubería mataría a gsettings con SIGPIPE y contaría como fallo)
+if gsettings list-schemas 2>/dev/null | grep -x "$KB" >/dev/null; then
+  echo "Atajos (GSettings de prueba)"
+  entry() { echo "$KB.custom-keybinding:/org/cinnamon/desktop/keybindings/custom-keybindings/$1/"; }
+  ids() { gsettings get "$KB" custom-list | sed "s/^@as //; s/[][',]//g"; }
+  ours() { local n=0 id; for id in $(ids); do gsettings get "$(entry "$id")" command | grep canela >/dev/null && n=$((n + 1)); done; echo $n; }
+  case "$BIN" in
+    */debug/*) check "primer arranque en dev no registra atajos" "$(ours)" "0" ;;
+    *) check "primer arranque registra los 4 atajos" "$(ours)" "4"
+       check "portapapeles en Super+V" "$(for id in $(ids); do gsettings get "$(entry "$id")" command | grep -- '--clipboard' >/dev/null && gsettings get "$(entry "$id")" binding; done)" "['<Super>v']" ;;
+  esac
+  # Un atajo ajeno que ocupa Super+Ctrl+C (el del mapa de caracteres).
+  gsettings set "$(entry custom9)" name "Notas"
+  gsettings set "$(entry custom9)" command "xed"
+  gsettings set "$(entry custom9)" binding "['<Super><Control>c']"
+  gsettings set "$KB" custom-list "[$(for id in $(ids); do printf "'%s', " "$id"; done)'custom9']"
+  out=$("$BIN" --setup-shortcuts /opt/canela/canela)
+  check "no pisa un atajo ajeno y avisa" "$(grep -c 'NO registrado' <<<"$out")" "1"
+  check "registra los otros 3" "$(ours)" "3"
+  "$BIN" --setup-shortcuts /opt/canela/canela >/dev/null
+  check "volver a registrar no duplica" "$(ours)" "3"
+  check "el ajeno sigue intacto" "$(gsettings get "$(entry custom9)" command)" "'xed'"
+  "$BIN" --remove-shortcuts >/dev/null
+  check "--remove-shortcuts deja solo el ajeno" "$(ids | xargs)" "custom9"
+  # Conflicto con un atajo del propio Cinnamon: "mostrar escritorio" en Super+V.
+  gsettings set "$KB.wm" show-desktop "['<Super>v']"
+  out=$("$BIN" --setup-shortcuts /opt/canela/canela)
+  check "no pisa un atajo de Cinnamon y avisa" "$(grep -c 'NO registrado, ya lo usa «show-desktop»' <<<"$out")" "1"
+  gsettings reset "$KB.wm" show-desktop; "$BIN" --remove-shortcuts >/dev/null
+else
+  echo "Atajos: sin esquemas de Cinnamon, se omite"
+fi
 
 echo "Historial"
 copy "Texto normal con acentos: café, ñandú."

@@ -7,6 +7,7 @@ mod clip;
 mod config;
 mod db;
 mod emoji;
+mod shortcuts;
 mod ui;
 mod x11;
 
@@ -59,6 +60,11 @@ Uso: canela [OPCIÓN]
       --clear-all    Borrar todo el historial
       --config       Abrir el archivo de configuración
   -q, --quit         Cerrar Canela
+      --setup-shortcuts [RUTA]
+                     Registrar los atajos globales en Cinnamon (apuntan a RUTA o a este
+                     binario). No pisa atajos que ya existen: avisa del conflicto.
+      --remove-shortcuts
+                     Quitar los atajos globales de Canela (los demás no se tocan)
   -h, --help         Mostrar esta ayuda
   -v, --version      Mostrar la versión
 
@@ -138,6 +144,78 @@ fn add_actions(app: &Rc<App>) {
     gapp.add_action(&quit);
 }
 
+/// Primer arranque: registrar los atajos (si es Cinnamon) y dar la bienvenida con el atajo
+/// principal. Así el .deb funciona sin pasos manuales. Nunca en dev: los atajos apuntarían a
+/// target/debug y reemplazarían a los de la Canela instalada.
+fn welcome(app: &Rc<App>) {
+    if cfg!(debug_assertions) {
+        debug!("primer arranque (dev): no se registran atajos");
+        return;
+    }
+    let body = match current_exe()
+        .ok_or_else(|| "sin ruta".to_string())
+        .and_then(|e| shortcuts::install(&e))
+    {
+        Ok(p) if p.conflicts.is_empty() => {
+            "Super+V abre el historial del portapapeles, Super+Ctrl+V los emoji y Super+Ctrl+C \
+             los caracteres."
+                .to_string()
+        }
+        Ok(p) => {
+            let names: Vec<String> = p
+                .conflicts
+                .iter()
+                .map(|(t, b, _)| format!("{t} ({b})"))
+                .collect();
+            format!(
+                "Algunos atajos ya estaban ocupados y no se tocaron: {}. Asígnalos en \
+                 Configuración del sistema → Teclado → Atajos → Personalizados.",
+                names.join(", ")
+            )
+        }
+        Err(e) => {
+            debug!("primer arranque: atajos no registrados ({e})");
+            "Crea un atajo de teclado que ejecute «canela --clipboard» para abrir el historial."
+                .to_string()
+        }
+    };
+    debug!("primer arranque: {body}");
+    let n = gio::Notification::new("Canela está lista");
+    n.set_body(Some(&body));
+    app.gtk_app.send_notification(Some("bienvenida"), &n);
+}
+
+fn current_exe() -> Option<String> {
+    std::env::current_exe()
+        .ok()
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Imprime el resultado de registrar o quitar los atajos (mismo formato que el viejo shortcuts.py).
+fn report(r: Result<shortcuts::Plan, String>) -> glib::ExitCode {
+    match r {
+        Err(e) => {
+            eprintln!("{e}. Crea los atajos a mano con los comandos del README.");
+            glib::ExitCode::FAILURE
+        }
+        Ok(p) => {
+            if p.add.is_empty() && p.conflicts.is_empty() {
+                println!("  Atajos de Canela quitados: {}", p.reset.len());
+            }
+            for (_, title, _, binding) in &p.add {
+                println!("  {binding:<28} {title}");
+            }
+            for (title, binding, who) in &p.conflicts {
+                println!("  {binding:<28} {title}: NO registrado, ya lo usa {who}");
+            }
+            if !p.conflicts.is_empty() {
+                println!("  Cambia esos atajos en Configuración del sistema → Teclado → Atajos.");
+            }
+            glib::ExitCode::SUCCESS
+        }
+    }
+}
+
 fn main() -> glib::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -149,6 +227,16 @@ fn main() -> glib::ExitCode {
             println!("{APP_NAME} {}", env!("CARGO_PKG_VERSION"));
             return glib::ExitCode::SUCCESS;
         }
+        // Atajos: no necesitan la instancia ni la pantalla, solo GSettings.
+        Some("--setup-shortcuts") => {
+            let exe = args.get(1).cloned().or_else(current_exe);
+            let Some(exe) = exe else {
+                eprintln!("No se pudo saber la ruta de canela; pásala: --setup-shortcuts RUTA");
+                return glib::ExitCode::FAILURE;
+            };
+            return report(shortcuts::install(&exe));
+        }
+        Some("--remove-shortcuts") => return report(shortcuts::remove()),
         _ => {}
     }
     // Cinnamon usa X11; en sesiones Wayland experimentales se usa XWayland.
@@ -160,7 +248,12 @@ fn main() -> glib::ExitCode {
     let s = state.clone();
     gapp.connect_startup(move |gapp| {
         debug!("arranque: {APP_ID}, datos en {}", db::data_dir().display());
+        // Primer arranque = todavía no hay config.toml (Config::load lo crea dentro de App::new).
+        let first_run = !config::path().exists();
         let app = App::new(gapp);
+        if first_run {
+            welcome(&app);
+        }
         clip::start(&app);
         add_actions(&app);
         chars::warm_up();

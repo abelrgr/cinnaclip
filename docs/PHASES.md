@@ -36,12 +36,12 @@ Objetivo: confirmar en el escritorio real lo que en Xvfb no se puede probar, y c
 
 ---
 
-## Fase 2 — Primer arranque y atajos nativos
+## Fase 2 — Primer arranque y atajos nativos ✅ (2026-12-17; falta ver la notificación de bienvenida en Cinnamon real)
 
-- [ ] **2.1 `canela --setup-shortcuts` en Rust** con `gio::Settings` (comprobar antes con `SettingsSchemaSource::default().lookup("org.cinnamon.desktop.keybindings", true)`, porque `Settings::new` aborta si el esquema no existe). Reemplaza a `shortcuts.py` en install.sh y en el .deb.
+- [x] **2.1 `canela --setup-shortcuts` en Rust** con `gio::Settings` (comprobar antes con `SettingsSchemaSource::default().lookup("org.cinnamon.desktop.keybindings", true)`, porque `Settings::new` aborta si el esquema no existe). Reemplaza a `shortcuts.py` en install.sh y en el .deb.
   *Criterio:* mismo resultado que `shortcuts.py` (idempotente, no duplica, `--remove-shortcuts` limpia); test e2e con `GSETTINGS_BACKEND=keyfile`.
-- [ ] **2.2 Detección de conflictos.** Antes de registrar, buscar el binding en `org.cinnamon.desktop.keybindings.*` y en los custom existentes; avisar y no pisar.
-- [ ] **2.3 Primer arranque.** Si no hay config, registrar atajos (si es Cinnamon) y mostrar una notificación de bienvenida con el atajo principal. Así el .deb funciona sin pasos manuales.
+- [x] **2.2 Detección de conflictos.** Antes de registrar, buscar el binding en `org.cinnamon.desktop.keybindings.*` y en los custom existentes; avisar y no pisar.
+- [x] **2.3 Primer arranque.** Si no hay config, registrar atajos (si es Cinnamon) y mostrar una notificación de bienvenida con el atajo principal. Así el .deb funciona sin pasos manuales.
 
 ---
 

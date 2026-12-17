@@ -51,7 +51,9 @@ make emoji-data   # regenera data/emoji.tsv desde emojibase
 | `src/emoji.rs` | datos embebidos `data/emoji.tsv`, búsqueda es/en sin tildes, tonos |
 | `src/chars.rs` | bloques Unicode, índice de nombres (perezoso), búsqueda por nombre/código |
 | `src/x11.rs` | XTest (Ctrl+V simulado), clase de la ventana activa, `_NET_ACTIVE_WINDOW` |
-| `packaging/` | plantillas `.desktop.in` (`@BIN@`) y `shortcuts.py` (atajos de Cinnamon vía gsettings) |
+| `src/shortcuts.rs` | atajos globales de Cinnamon con `gio::Settings` (`--setup-shortcuts`, `--remove-shortcuts`, primer arranque), detección de conflictos |
+| `src/ui/theme.rs` | contraste WCAG, paleta de etiquetas clara/oscura según el tema, CSS de la ventana |
+| `packaging/` | plantillas `.desktop.in` (`@BIN@`) |
 | `scripts/e2e.sh` | prueba de punta a punta con asserts (bus D-Bus propio sin activación: `scripts/e2e/session-bus.conf`, ADR-013) |
 
 ## Reglas y trampas conocidas
@@ -66,5 +68,5 @@ make emoji-data   # regenera data/emoji.tsv desde emojibase
 - **BD:** nunca edites una migración publicada en `MIGRATIONS`; agrega una nueva al final.
 - **Config:** toda clave nueva necesita valor en `impl Default`; con `#[serde(default)]` los archivos viejos siguen funcionando.
 - **Datos de emoji:** `data/emoji.tsv` es generado; no editarlo a mano (usa `make emoji-data` / `tools/gen_emoji.py`).
-- No ejecutes `./install.sh`, `make install`, `./uninstall.sh` ni `shortcuts.py` sin pedir confirmación: modifican la sesión real del usuario.
+- No ejecutes `./install.sh`, `make install`, `./uninstall.sh`, `canela --setup-shortcuts` ni `canela --remove-shortcuts` sin pedir confirmación: modifican la sesión real del usuario. Para probar atajos usa `GSETTINGS_BACKEND=keyfile` con un HOME temporal (como `scripts/e2e.sh`).
 - Wayland: fuera de alcance salvo fase específica. Todo asume X11 (`gdk::set_allowed_backends("x11")`).

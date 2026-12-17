@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 "$HOME/.local/bin/canela" --quit 2>/dev/null || pkill -x canela 2>/dev/null || true
-python3 ./packaging/shortcuts.py remove || true
+[ -x "$HOME/.local/bin/canela" ] && "$HOME/.local/bin/canela" --remove-shortcuts || true
 rm -f "$HOME/.local/bin/canela" \
       "$HOME/.local/share/applications/io.github.canela.Canela.desktop" \
       "$HOME/.config/autostart/canela.desktop"

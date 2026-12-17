@@ -21,7 +21,7 @@ fi
 BIN="$(realpath "${1:-target/release/canela}")"
 OUT="$PWD/target/hidpi"; mkdir -p "$OUT"
 SB="$(mktemp -d /tmp/canela-hidpi.XXXXXX)"
-export NO_AT_BRIDGE=1 GDK_SCALE=2 HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config"
+export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile GDK_SCALE=2 HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
 case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db" ;; *) DB="$XDG_DATA_HOME/canela/history.db" ;; esac
 

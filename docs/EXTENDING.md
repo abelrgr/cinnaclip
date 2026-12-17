@@ -44,9 +44,9 @@ Ejemplo: `Email`, `Path`, `Number`, `Json`.
 
 ## 5. Nuevo atajo global (Cinnamon)
 
-1. `packaging/shortcuts.py` → lista `SHORTCUTS` (`título, flag, binding`). Formato de binding: `<Super><Primary><Shift>tecla`.
+1. `src/shortcuts.rs` → `SHORTCUTS` (`título, flag, binding`). Formato de binding: `<Super><Primary><Shift>tecla`. Si choca con un atajo de Cinnamon o con uno personalizado ajeno, `--setup-shortcuts` no lo registra y lo avisa.
 2. Comprueba que no choque con atajos de Cinnamon: `gsettings list-recursively org.cinnamon.desktop.keybindings | grep -i <tecla>`.
-3. README → tabla de atajos globales. El usuario tiene que volver a ejecutar `./install.sh` (o `python3 packaging/shortcuts.py install ~/.local/bin/canela`).
+3. README → tabla de atajos globales. El usuario tiene que volver a ejecutar `./install.sh` (o `canela --setup-shortcuts`).
 
 ## 6. Nueva pestaña (`Mode`)
 
@@ -84,4 +84,4 @@ Si agregas un archivo que se instala (icono, `.desktop`, servicio, etc.):
 
 ## 10. Renombrar la app
 
-`src/main.rs` (`APP_ID`, `APP_NAME`, `BIN`, `HELP`), `Cargo.toml` (`name`, assets del deb), `install.sh` / `uninstall.sh` (`APP_ID`, rutas), `packaging/*.desktop.in` (nombre del archivo y `Name=`), `packaging/shortcuts.py` (`MARK`, títulos), `Makefile` (`BIN_*`), `scripts/e2e.sh` (rutas de la BD), README y estas docs. Luego `grep -ri canela .` para lo que falte. Los datos de usuarios existentes quedan en las carpetas viejas: decide si migrarlos.
+`src/main.rs` (`APP_ID`, `APP_NAME`, `BIN`, `HELP`), `Cargo.toml` (`name`, assets del deb), `install.sh` / `uninstall.sh` (`APP_ID`, rutas), `packaging/*.desktop.in` (nombre del archivo y `Name=`), `src/shortcuts.rs` (títulos de `SHORTCUTS`, `is_ours`), `Makefile` (`BIN_*`), `scripts/e2e.sh` (rutas de la BD), README y estas docs. Luego `grep -ri canela .` para lo que falte. Los datos de usuarios existentes quedan en las carpetas viejas: decide si migrarlos.

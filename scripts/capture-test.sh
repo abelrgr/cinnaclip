@@ -28,7 +28,7 @@ fi
 BIN="$(realpath "${1:-target/release/canela}")"; shift || true
 OUT="$PWD/target/capture"; mkdir -p "$OUT"; rm -f "$OUT"/*.png
 SB="$(mktemp -d /tmp/canela-capture.XXXXXX)"
-export NO_AT_BRIDGE=1 LANG=C.UTF-8 HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config" XDG_CACHE_HOME="$SB/cache"
+export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile LANG=C.UTF-8 HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config" XDG_CACHE_HOME="$SB/cache"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
 case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db" ;; *) DB="$XDG_DATA_HOME/canela/history.db" ;; esac
 

@@ -18,7 +18,7 @@ El instalador (sin root, todo en tu usuario):
 - instala `build-essential pkg-config libgtk-3-dev` si faltan (pide sudo) y compila con `cargo build --release`
 - copia el binario a `~/.local/bin/canela`
 - crea la entrada de menú y el arranque automático al iniciar sesión
-- registra los atajos en Cinnamon (Configuración → Teclado → Atajos → Personalizados)
+- registra los atajos en Cinnamon (Configuración → Teclado → Atajos → Personalizados). Si alguna combinación ya la usa otro atajo, no la pisa: avisa para que elijas otra
 - lo deja corriendo en segundo plano
 
 Para compilar a mano: `sudo apt install build-essential pkg-config libgtk-3-dev` + [Rust](https://rustup.rs), luego `cargo build --release`.
@@ -77,7 +77,11 @@ canela --clear         limpia (conserva fijados/etiquetados)
 canela --clear-all     borra todo
 canela --config        abre la configuración
 canela --quit
+canela --setup-shortcuts     registra los atajos globales en Cinnamon (no pisa los que ya existen)
+canela --remove-shortcuts    quita los atajos de Canela
 ```
+
+La primera vez que arranca (sin `~/.config/canela/config.toml`), Canela registra sola los atajos y muestra una notificación de bienvenida: con el `.deb` no hace falta ningún paso manual.
 
 Las mismas acciones están en D-Bus (`io.github.canela.Canela`, interfaz `org.gtk.Actions`): `toggle(s)`, `hide`, `incognito`, `clear-history(b)`, `quit`. Ejemplo:
 
@@ -134,7 +138,7 @@ Decisiones: GTK3 porque es el toolkit de Cinnamon (toma el tema Mint-Y/Mint-X y 
 
 ## Renombrar la app
 
-Cambia `APP_ID`, `APP_NAME` y `BIN` en `src/main.rs`, `name` en `Cargo.toml`, `APP_ID`/rutas en `install.sh` y `uninstall.sh`, y `MARK` en `packaging/shortcuts.py`.
+Cambia `APP_ID`, `APP_NAME` y `BIN` en `src/main.rs`, `name` en `Cargo.toml`, `APP_ID`/rutas en `install.sh` y `uninstall.sh`, y los títulos de `SHORTCUTS` en `src/shortcuts.rs`.
 
 ## Licencia de datos
 

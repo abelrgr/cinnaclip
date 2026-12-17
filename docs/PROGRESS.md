@@ -4,12 +4,25 @@
 
 ## Estado actual
 
-- **Fase activa:** 1 — Validación en Cinnamon real (ver `PHASES.md`)
-- **Siguiente tarea:** 1.6 — falta el día real con `make memlog`; luego Fase 2. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
+- **Fase activa:** 3 — Preferencias (Fase 1 con pruebas a mano pendientes; Fase 2 hecha)
+- **Siguiente tarea:** 3.1 Ventana de preferencias. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
 - **Versión:** 0.1.0
 - `make check`: ✅ (36 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — Fase 2: atajos nativos, conflictos y primer arranque ✅
+**Hecho**
+- **2.1** `src/shortcuts.rs`: registra y quita los atajos personalizados de Cinnamon con `gio::Settings`, sin Python. Antes de abrir nada comprueba que existan los esquemas (`SettingsSchemaSource::lookup`), porque `Settings::new` aborta el proceso si falta. Lo puro va aparte con tests (`plan`, `normalize`, `is_ours`, `valid_id`): qué entradas viejas borrar, qué `customN` libres usar, el `custom-list` final y la desinstalación.
+  - CLI: `canela --setup-shortcuts [RUTA]` y `canela --remove-shortcuts`. Corren antes de crear la `gtk::Application`, así que no necesitan la instancia ni la pantalla.
+  - `install.sh` y `uninstall.sh` usan el binario. `packaging/shortcuts.py` se borró. `is_ours` también reconoce las entradas que creó el viejo script.
+  - Robustez: un id inválido en `custom-list` (vacío o con `/`) hacía abortar a GLib al abrir la ruta. Ahora se conserva en la lista sin abrirlo. Se encontró con el e2e.
+- **2.2** Conflictos: antes de registrar se leen todos los atajos de tipo `as` de `org.cinnamon.desktop.keybindings`, `.wm`, `.media-keys` y `org.cinnamon.muffin.keybindings`, más los personalizados ajenos. Se comparan normalizados (`<Primary><Super>V` = `<Super><Control>v`). Si choca, ese atajo no se registra y se avisa con quién choca; los demás sí se registran.
+- **2.3** Primer arranque (no existe `config.toml`): una compilación **release** registra los atajos con la ruta del propio binario y muestra la notificación "Canela está lista", con los atajos o con los que quedaron en conflicto. En dev nunca se registran atajos, porque apuntarían a `target/debug` y reemplazarían a los de la instalada.
+- e2e: sección "Atajos" (8 comprobaciones en release, 7 en dev) en **GSettings de prueba**: `GSETTINGS_BACKEND=keyfile` en el HOME temporal, nunca el dconf real. Cubre el primer arranque, Super+V, el conflicto con un atajo personalizado ajeno y con uno de Cinnamon (`show-desktop`), la idempotencia, que el ajeno no se toque y `--remove-shortcuts`. Todos los scripts en Xvfb fijan ahora `GSETTINGS_BACKEND=keyfile`. La CI instala `cinnamon-desktop-data` (los esquemas) para correr esta parte.
+
+**Falta a mano**
+- Ver la notificación de bienvenida en Cinnamon real: con el `.deb`, o moviendo temporalmente `~/.config/canela/config.toml`.
 
 ### 2026-12-17 — 1.6 Uso prolongado (parcial)
 **Hecho**
@@ -59,7 +72,7 @@
 ### 2026-12-17 — Atajo del portapapeles: Super+V
 - Pedido de Abel: el portapapeles pasa de Super+Shift+V a **Super+V** (como Win+V en Windows). Antes se comprobó que Super+V no estaba asignado en Cinnamon (`gsettings list-recursively`) ni en los atajos personalizados.
 - Cambiado en `packaging/shortcuts.py`, `install.sh`, README, ARCHITECTURE y REQUIREMENTS. Emoji, caracteres e incógnito siguen igual.
-- Quien ya tenga Canela instalada debe volver a registrar los atajos: `python3 packaging/shortcuts.py install ~/.local/bin/canela` (o `./install.sh`).
+- Quien ya tenga Canela instalada debe volver a registrar los atajos: `canela --setup-shortcuts` (o `./install.sh`).
 
 ### 2026-12-17 — 1.3 Captura real ✅
 **Hecho**

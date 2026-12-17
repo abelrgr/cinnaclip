@@ -69,7 +69,7 @@ DESK
 
 # 4) Atajos de teclado de Cinnamon.
 echo "==> Atajos de teclado:"
-python3 ./packaging/shortcuts.py install "$BIN"
+"$BIN" --setup-shortcuts "$BIN" || true   # no pisa atajos que ya existan: avisa
 
 # 5) Arrancar ahora.
 nohup "$BIN" >/dev/null 2>&1 &

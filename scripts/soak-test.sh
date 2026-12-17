@@ -25,7 +25,7 @@ ROUNDS="${1:-30}"
 BIN="$(realpath "${2:-target/release/canela}")"
 OUT="$PWD/target/soak"; mkdir -p "$OUT"
 SB="$(mktemp -d /tmp/canela-soak.XXXXXX)"
-export NO_AT_BRIDGE=1 HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config"
+export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
 case "$BIN" in */debug/*) D="$XDG_DATA_HOME/canela-dev" ;; *) D="$XDG_DATA_HOME/canela" ;; esac
 DB="$D/history.db"
