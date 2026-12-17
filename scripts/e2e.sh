@@ -29,6 +29,8 @@ export HOME="$SANDBOX" XDG_DATA_HOME="$SANDBOX/data" XDG_CONFIG_HOME="$SANDBOX/c
 # Directorio de ejecución propio: ahí van los archivos temporales de las acciones ({file}).
 export XDG_RUNTIME_DIR="$SANDBOX/run"
 export CANBERRA_DRIVER=null  # los sonidos de prueba (6.6) nunca llegan a los altavoces
+# Idioma "auto" → español, aunque la sesión esté en inglés: los checks buscan textos en español.
+export LANGUAGE=es
 mkdir -p "$OUT" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
 case "$BIN" in
   */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db"; CFG="$XDG_CONFIG_HOME/canela-dev/config.toml" ;;
@@ -159,6 +161,18 @@ echo "Caracteres"
 "$BIN" --chars; sleep 0.7; shot 05-caracteres
 xdotool type --delay 20 "u+2192"; sleep 0.5; xdotool key ctrl+Return; sleep 0.5
 check "Ctrl+Enter copia el código" "$(clip)" "U+2192"
+# Abrir la lista de bloques no debe cerrar la ventana (la lista toma el teclado: pérdida de foco).
+"$BIN" --chars; sleep 0.7
+CW=$(xdotool search --onlyvisible --name '^Canela$' | head -1)
+eval "$(xdotool getwindowgeometry --shell "$CW")"
+xdotool mousemove $((X + 100)) $((Y + 100)) click 1; sleep 0.8; shot 05b-bloques
+check "clic en la lista de bloques: la ventana sigue abierta" "$(xdotool search --onlyvisible --name '^Canela$' | grep -c "^$CW$")" "1"
+xdotool key Escape; sleep 0.5
+check "y al cerrar la lista también" "$(xdotool search --onlyvisible --name '^Canela$' | grep -c "^$CW$")" "1"
+xdotool key Escape; sleep 0.3
+# Fila fija con los últimos 5 caracteres usados: Ctrl+1 es el último (→, de U+2192).
+"$BIN" --chars; sleep 0.7; xdotool key ctrl+1; sleep 0.5
+check "Ctrl+1 copia el último carácter usado" "$(clip)" "→"
 
 echo "Pegado automático"
 copy "pegado ok"
@@ -234,6 +248,9 @@ sed -i 's/^sounds = .*/sounds = true/' "$CFG"; sleep 1.2
 copy "suena al copiar algo nuevo"; copy "suena al copiar algo nuevo"
 check "sonido al guardar algo nuevo, una sola vez (6.6)" "$(grep -c 'sonido: message (ok)' "$OUT/daemon.log")" "1"
 sed -i 's/^sounds = .*/sounds = false/' "$CFG"; sleep 1.2
+sed -i 's/^show_tab_labels = .*/show_tab_labels = false/' "$CFG"; sleep 1.2
+check "show_tab_labels = false: pestañas solo con icono (en caliente)" "$(grep -c 'pestañas: solo iconos' "$OUT/daemon.log")" "1"
+sed -i 's/^show_tab_labels = .*/show_tab_labels = true/' "$CFG"; sleep 1.2
 printf 'max_history = "muchos"\n' >"$CFG"; sleep 1.2
 copy "tras config rota"
 check "config con error: se conserva la anterior" \
@@ -343,6 +360,18 @@ if [ -n "$PW" ] && [ -n "${KB:-}" ] && gsettings list-schemas 2>/dev/null | grep
 fi
 [ -n "$PW" ] && { xdotool windowactivate --sync "$PW"; xdotool key alt+F4; sleep 0.5; }
 check "la ventana de preferencias se cierra" "$(xdotool search --onlyvisible --name 'Preferencias de Canela' | head -1)" ""
+
+echo "Idioma"
+# language = "en" y --restart: la instancia nueva (el panel muestra su menú) está en inglés.
+sed -i 's/^language = .*/language = "en"/' "$CFG"; sleep 1.2
+OLD=$(pgrep -f "^$BIN\$" | head -1)
+"$BIN" --restart; sleep 3
+check "--restart: la instancia anterior se cerró" "$(kill -0 "$OLD" 2>/dev/null && echo viva || echo cerrada)" "cerrada"
+check "language = en: menú del panel en inglés" "$(sni menu | grep -cE '^(\[x\] )?(Clipboard|Emoji|Characters|Incognito mode|Clear|Preferences|Quit)')" "7"
+check "y la ayuda también" "$("$BIN" --help | head -1)" "Canela — clipboard, emoji and characters for Cinnamon"
+sed -i 's/^language = .*/language = "es"/' "$CFG"; sleep 1.2
+"$BIN" --restart; sleep 3
+check "language = es: de vuelta en español" "$(sni menu | grep -c '^Portapapeles$')" "1"
 
 echo "Limpiar"
 "$BIN" --clear; sleep 0.3

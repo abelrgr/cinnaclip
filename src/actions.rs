@@ -45,11 +45,21 @@ fn act(
     }
 }
 
+/// Nombres de las acciones de ejemplo, en español (se traducen al crearlas).
+pub const DEFAULT_NAMES: [&str; 4] = [
+    "Buscar en la web",
+    "Abrir en el editor de texto",
+    "Formatear JSON",
+    "Código QR (pegarlo como imagen)",
+];
+
 /// Acciones de ejemplo (5.3). Las que necesitan un programa que no está instalado no se muestran.
+/// Sus nombres quedan en config.toml en el idioma activo al crearlas.
 pub fn defaults() -> Vec<Action> {
+    let name = |i: usize| crate::i18n::tr(DEFAULT_NAMES[i]);
     vec![
         act(
-            "Buscar en la web",
+            name(0),
             &["text", "code"],
             "",
             &["xdg-open", "https://www.google.com/search?q={text_url}"],
@@ -57,7 +67,7 @@ pub fn defaults() -> Vec<Action> {
             "",
         ),
         act(
-            "Abrir en el editor de texto",
+            name(1),
             &["text", "code"],
             "",
             &["xdg-open", "{file}"],
@@ -65,7 +75,7 @@ pub fn defaults() -> Vec<Action> {
             "",
         ),
         act(
-            "Formatear JSON",
+            name(2),
             &["text", "code"],
             r"^\s*[\[{]",
             &[
@@ -78,7 +88,7 @@ pub fn defaults() -> Vec<Action> {
         ),
         // El texto va por stdin: así un contenido que empiece por "-" no se lee como una opción.
         act(
-            "Código QR (pegarlo como imagen)",
+            name(3),
             &["text", "link"],
             "",
             &["qrencode", "-t", "PNG", "-s", "6", "-o", "-"],
@@ -217,7 +227,7 @@ impl Action {
                 for v in VARIABLES {
                     if a.contains(v) {
                         let val = variable(v, kind, content, file).ok_or_else(|| {
-                            format!("{v} no aplica a un elemento de tipo {}", kind.label())
+                            crate::trf!("{} no aplica a un elemento de tipo {}", v, kind.label())
                         })?;
                         a = a.replace(v, &val);
                     }

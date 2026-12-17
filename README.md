@@ -41,7 +41,9 @@ Desinstalar: `./uninstall.sh` (o `./uninstall.sh --purge` para borrar también e
 
 **Emoji**: todo el set Unicode con nombres y búsqueda **en español e inglés** (sin tildes también: "corazon" → ❤️; los que más usas suben), tono de piel, recientes y **favoritos** (Ctrl+S).
 
-**Caracteres**: bloques Unicode, búsqueda por nombre (`arrow`, `euro`) o código (`U+2192`, `0x20AC`), recientes, copiar el carácter o su código.
+**Caracteres**: bloques Unicode, búsqueda por nombre (`arrow`, `euro`) o código (`U+2192`, `0x20AC`), copiar el carácter o su código. Los **5 últimos usados** quedan siempre a mano en una fila arriba (clic o Ctrl+1…5); la lista completa de recientes está en «Recientes».
+
+**Idioma**: español o inglés (`language = "auto"` sigue el idioma del sistema). Se cambia en Preferencias → General y se aplica al reiniciar Canela (botón «Reiniciar Canela» o `canela --restart`).
 
 ## Icono en el panel
 
@@ -101,8 +103,9 @@ canela --chars         abre/cierra caracteres        (-u)
 canela --incognito     alterna incógnito             (-i)
 canela --clear         limpia (conserva fijados/etiquetados)
 canela --clear-all     borra todo
-canela --preferences   abre las preferencias (opcional: general, portapapeles, emoji, pegado, atajos, avanzado)
+canela --preferences   abre las preferencias (opcional: general, portapapeles, emoji, pegado, atajos, acciones, avanzado)
 canela --config        abre la configuración
+canela --restart       reinicia Canela (p. ej. para aplicar el idioma)
 canela --quit
 canela --setup-shortcuts     registra los atajos globales en Cinnamon (no pisa los que ya existen)
 canela --remove-shortcuts    quita los atajos de Canela
@@ -119,9 +122,9 @@ gdbus call --session --dest io.github.canela.Canela --object-path /io/github/can
 
 ## Configuración
 
-Menú ☰ → **Preferencias…** (o `canela --preferences`): General, Portapapeles, Emoji, Pegado, **Atajos** (cambiar los atajos globales: clic en el atajo y pulsa la combinación nueva) y Avanzado. Todo se aplica al momento.
+Menú ☰ → **Preferencias…** (o `canela --preferences`): General (incluye el **idioma** y si las pestañas muestran su nombre o solo el icono), Portapapeles, Emoji, Pegado, **Atajos** (cambiar los atajos globales: clic en el atajo y pulsa la combinación nueva), Acciones (qué son, cuáles hay y cómo se usan) y Avanzado. Todo se aplica al momento, salvo el idioma (al reiniciar).
 
-Todo vive en `~/.config/canela/config.toml` (se crea solo): tamaño del historial, pegado automático y su demora, posición (`pointer`/`center`), tamaño de ventana, ocultar al perder el foco, tono de piel, versión máxima de emoji (según la fuente instalada), guardar imágenes, la lista de terminales, las **apps excluidas** (`excluded_apps`: lo que copies desde ellas no se guarda, por clase de ventana; míralas con `xprop WM_CLASS`) y los atajos elegidos (`[shortcuts]`). Si lo editas a mano, Canela lo recarga solo; si queda con un error, conserva la configuración anterior.
+Todo vive en `~/.config/canela/config.toml` (se crea solo): tamaño del historial, pegado automático y su demora, posición (`pointer`/`center`), tamaño de ventana, ocultar al perder el foco, tono de piel, versión máxima de emoji (según la fuente instalada), guardar imágenes, `language` (`auto`, `es`, `en`), `show_tab_labels` (nombres en las pestañas), la lista de terminales, las **apps excluidas** (`excluded_apps`: lo que copies desde ellas no se guarda, por clase de ventana; míralas con `xprop WM_CLASS`) y los atajos elegidos (`[shortcuts]`). Si lo editas a mano, Canela lo recarga solo; si queda con un error, conserva la configuración anterior.
 
 Datos: `~/.local/share/canela/` (`history.db` en SQLite e `images/`).
 
@@ -153,6 +156,7 @@ src/db.rs       SQLite: historial y recientes
 src/emoji.rs    datos y búsqueda de emoji (data/emoji.tsv, generado con tools/gen_emoji.py)
 src/chars.rs    bloques Unicode y búsqueda por nombre/código
 src/x11.rs      pegado con XTest, clase de la ventana activa, foco
+src/i18n.rs     idioma de la interfaz (español/inglés): tr("…") y la tabla en inglés
 packaging/      registro de atajos en Cinnamon
 ```
 

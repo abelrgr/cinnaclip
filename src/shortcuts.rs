@@ -5,6 +5,8 @@
 //! `/org/cinnamon/desktop/keybindings/custom-keybindings/customN/` (`name`, `command`, `binding`).
 //! La planificación (qué borrar, qué nombres usar, qué choca) es pura y tiene tests; `install` y
 //! `remove` solo leen y escriben GSettings.
+use crate::i18n::tr;
+use crate::trf;
 use gtk::gio;
 use gtk::gio::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -136,7 +138,7 @@ pub fn plan(
                 .any(|b| normalize(b).is_some() && normalize(b) == key)
         }) {
             p.conflicts
-                .push((title.into(), binding.into(), who.clone()));
+                .push((tr(title).into(), binding.into(), who.clone()));
             continue;
         }
         while used.contains(&format!("custom{n}")) {
@@ -145,8 +147,12 @@ pub fn plan(
         let id = format!("custom{n}");
         used.insert(id.clone());
         p.list.push(id.clone());
-        p.add
-            .push((id, title.into(), format!("{exe} {flag}"), binding.into()));
+        p.add.push((
+            id,
+            tr(title).into(),
+            format!("{exe} {flag}"),
+            binding.into(),
+        ));
     }
     p
 }
@@ -208,7 +214,7 @@ pub fn pretty(accel: &str) -> String {
         rest = &r[end + 1..];
     }
     if rest.is_empty() {
-        return "Sin atajo".into();
+        return tr("Sin atajo").into();
     }
     parts.push(if rest.chars().count() == 1 {
         rest.to_uppercase()
@@ -226,10 +232,10 @@ pub fn check_binding(
     others: &[(String, Vec<String>)],
     overrides: &Overrides,
 ) -> Result<(), String> {
-    let key = normalize(accel).ok_or("atajo vacío")?;
+    let key = normalize(accel).ok_or(tr("atajo vacío"))?;
     for (title, f, _) in SHORTCUTS {
         if f != flag && normalize(&binding_for(f, overrides)).as_deref() == Some(key.as_str()) {
-            return Err(format!("«{title}»"));
+            return Err(format!("«{}»", tr(title)));
         }
     }
     match others.iter().find(|(_, bs)| {
@@ -312,7 +318,7 @@ fn read() -> (Vec<String>, Vec<Custom>, Others) {
         .filter(|c| !is_ours(&c.command))
         .map(|c| {
             (
-                format!("el atajo personalizado «{}»", c.name),
+                trf!("el atajo personalizado «{}»", c.name),
                 c.binding.clone(),
             )
         })
@@ -325,7 +331,7 @@ fn read() -> (Vec<String>, Vec<Custom>, Others) {
                 continue;
             }
             let v: Vec<String> = s.strv(&key).iter().map(|b| b.to_string()).collect();
-            others.push((format!("«{key}» de Cinnamon ({id})"), v));
+            others.push((trf!("«{}» de Cinnamon ({})", key, id), v));
         }
     }
     (list, customs, others)
@@ -353,7 +359,9 @@ fn apply(p: &Plan) {
 /// Registra (o vuelve a registrar) los atajos de Canela apuntando a `exe`. Idempotente.
 pub fn install(exe: &str, overrides: &Overrides) -> Result<Plan, String> {
     if !available() {
-        return Err("no se encontró Cinnamon (esquema org.cinnamon.desktop.keybindings)".into());
+        return Err(
+            tr("no se encontró Cinnamon (esquema org.cinnamon.desktop.keybindings)").into(),
+        );
     }
     let (list, customs, others) = read();
     let p = plan(&list, &customs, &others, Some(exe), overrides);
@@ -364,7 +372,9 @@ pub fn install(exe: &str, overrides: &Overrides) -> Result<Plan, String> {
 /// Quita los atajos de Canela, sin tocar los demás.
 pub fn remove() -> Result<Plan, String> {
     if !available() {
-        return Err("no se encontró Cinnamon (esquema org.cinnamon.desktop.keybindings)".into());
+        return Err(
+            tr("no se encontró Cinnamon (esquema org.cinnamon.desktop.keybindings)").into(),
+        );
     }
     let (list, customs, others) = read();
     let p = plan(&list, &customs, &others, None, &Overrides::new());

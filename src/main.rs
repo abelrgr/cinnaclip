@@ -10,12 +10,14 @@ mod config;
 mod db;
 mod emoji;
 mod fuzzy;
+mod i18n;
 mod shortcuts;
 mod ui;
 mod x11;
 
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
+use i18n::tr;
 use std::cell::RefCell;
 use std::rc::Rc;
 use ui::{App, Mode};
@@ -28,6 +30,8 @@ pub const APP_ID: &str = "io.github.canela.Canela";
 pub const APP_ID: &str = "io.github.canela.Canela.Devel";
 pub const APP_NAME: &str = "Canela";
 pub const BIN: &str = "canela";
+/// Primer argumento de la instancia que lanza `App::restart`: espera a que la anterior se cierre.
+pub const AFTER_RESTART: &str = "--after-restart";
 /// Nombre de las carpetas de datos y configuración (`~/.local/share/<DIR_NAME>`, `~/.config/<DIR_NAME>`).
 #[cfg(not(debug_assertions))]
 pub const DIR_NAME: &str = "canela";
@@ -50,7 +54,7 @@ macro_rules! debug {
     };
 }
 
-const HELP: &str = "Canela — portapapeles, emoji y caracteres para Cinnamon
+const HELP_ES: &str = "Canela — portapapeles, emoji y caracteres para Cinnamon
 
 Uso: canela [OPCIÓN]
 
@@ -63,8 +67,9 @@ Uso: canela [OPCIÓN]
       --clear-all    Borrar todo el historial
   -p, --preferences [PÁGINA]
                      Abrir las preferencias (general, portapapeles, emoji, pegado,
-                     atajos, avanzado)
+                     atajos, acciones, avanzado)
       --config       Abrir el archivo de configuración (config.toml)
+      --restart      Reiniciar Canela (p. ej. para aplicar el idioma)
   -q, --quit         Cerrar Canela
       --setup-shortcuts [RUTA]
                      Registrar los atajos globales en Cinnamon (apuntan a RUTA o a este
@@ -75,6 +80,35 @@ Uso: canela [OPCIÓN]
   -v, --version      Mostrar la versión
 
 D-Bus (acciones de GApplication en io.github.canela.Canela; en dev, ...Canela.Devel):
+  toggle(s: clipboard|emoji|chars), hide, incognito, clear-history(b), preferences, quit
+";
+
+const HELP_EN: &str = "Canela — clipboard, emoji and characters for Cinnamon
+
+Usage: canela [OPTION]
+
+  (no options)       Start in the background (if already running, open the clipboard)
+  -c, --clipboard    Open/close the clipboard history
+  -e, --emoji        Open/close the emoji picker
+  -u, --chars        Open/close the character map
+  -i, --incognito    Turn incognito mode on/off
+      --clear        Clear the history (keeps pinned and tagged items)
+      --clear-all    Delete the whole history
+  -p, --preferences [PAGE]
+                     Open the preferences (page names are in Spanish: general,
+                     portapapeles, emoji, pegado, atajos, acciones, avanzado)
+      --config       Open the configuration file (config.toml)
+      --restart      Restart Canela (e.g. to apply the language)
+  -q, --quit         Quit Canela
+      --setup-shortcuts [PATH]
+                     Register the global shortcuts in Cinnamon (they run PATH or this
+                     binary). Existing shortcuts are never overwritten: conflicts are reported.
+      --remove-shortcuts
+                     Remove Canela's global shortcuts (others are left alone)
+  -h, --help         Show this help
+  -v, --version      Show the version
+
+D-Bus (GApplication actions on io.github.canela.Canela; in dev, ...Canela.Devel):
   toggle(s: clipboard|emoji|chars), hide, incognito, clear-history(b), preferences, quit
 ";
 
@@ -97,7 +131,8 @@ fn handle(app: &Rc<App>, args: &[String], remote: bool) {
         Some("--config") => app.open_config(),
         Some("-p" | "--preferences") => app.show_preferences(args.get(1).map(String::as_str)),
         Some("-q" | "--quit") => app.gtk_app.quit(),
-        Some(other) => eprintln!("Opción desconocida: {other} (usa --help)"),
+        Some("--restart") => app.restart(false),
+        Some(other) => eprintln!("{}", trf!("Opción desconocida: {} (usa --help)", other)),
     }
 }
 
@@ -173,18 +208,18 @@ fn welcome(app: &Rc<App>) {
         .ok_or_else(|| "sin ruta".to_string())
         .and_then(|e| shortcuts::install(&e, &overrides))
     {
-        Ok(p) if p.conflicts.is_empty() => {
+        Ok(p) if p.conflicts.is_empty() => tr(
             "Super+V abre el historial del portapapeles, Super+Ctrl+V los emoji y Super+Ctrl+C \
-             los caracteres."
-                .to_string()
-        }
+                los caracteres.",
+        )
+        .to_string(),
         Ok(p) => {
             let names: Vec<String> = p
                 .conflicts
                 .iter()
                 .map(|(t, b, _)| format!("{t} ({b})"))
                 .collect();
-            format!(
+            trf!(
                 "Algunos atajos ya estaban ocupados y no se tocaron: {}. Asígnalos en \
                  Configuración del sistema → Teclado → Atajos → Personalizados.",
                 names.join(", ")
@@ -192,12 +227,12 @@ fn welcome(app: &Rc<App>) {
         }
         Err(e) => {
             debug!("primer arranque: atajos no registrados ({e})");
-            "Crea un atajo de teclado que ejecute «canela --clipboard» para abrir el historial."
+            tr("Crea un atajo de teclado que ejecute «canela --clipboard» para abrir el historial.")
                 .to_string()
         }
     };
     debug!("primer arranque: {body}");
-    let n = gio::Notification::new("Canela está lista");
+    let n = gio::Notification::new(tr("Canela está lista"));
     n.set_body(Some(&body));
     app.gtk_app.send_notification(Some("bienvenida"), &n);
 }
@@ -206,32 +241,88 @@ fn welcome(app: &Rc<App>) {
 fn report(r: Result<shortcuts::Plan, String>) -> glib::ExitCode {
     match r {
         Err(e) => {
-            eprintln!("{e}. Crea los atajos a mano con los comandos del README.");
+            eprintln!(
+                "{e}. {}",
+                tr("Crea los atajos a mano con los comandos del README.")
+            );
             glib::ExitCode::FAILURE
         }
         Ok(p) => {
             if p.add.is_empty() && p.conflicts.is_empty() {
-                println!("  Atajos de Canela quitados: {}", p.reset.len());
+                println!("  {}", trf!("Atajos de Canela quitados: {}", p.reset.len()));
             }
             for (_, title, _, binding) in &p.add {
                 println!("  {binding:<28} {title}");
             }
             for (title, binding, who) in &p.conflicts {
-                println!("  {binding:<28} {title}: NO registrado, ya lo usa {who}");
+                println!(
+                    "  {binding:<28} {}",
+                    trf!("{}: NO registrado, ya lo usa {}", title, who)
+                );
             }
             if !p.conflicts.is_empty() {
-                println!("  Cambia esos atajos en Configuración del sistema → Teclado → Atajos.");
+                println!(
+                    "  {}",
+                    tr("Cambia esos atajos en Configuración del sistema → Teclado → Atajos.")
+                );
             }
             glib::ExitCode::SUCCESS
         }
     }
 }
 
+/// Tras `App::restart`: esperar (hasta 10 s) a que la instancia anterior suelte el nombre en
+/// D-Bus. Si no, esta se creería secundaria y le reenviaría la orden a una que se está cerrando.
+fn wait_for_old_instance() {
+    let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else {
+        return;
+    };
+    for _ in 0..100 {
+        let owned = bus
+            .call_sync(
+                Some("org.freedesktop.DBus"),
+                "/org/freedesktop/DBus",
+                "org.freedesktop.DBus",
+                "NameHasOwner",
+                Some(&(APP_ID,).to_variant()),
+                Some(glib::VariantTy::new("(b)").expect("tipo válido")),
+                gio::DBusCallFlags::NONE,
+                1000,
+                gio::Cancellable::NONE,
+            )
+            .ok()
+            .and_then(|v| v.get::<(bool,)>())
+            .is_some_and(|(b,)| b);
+        if !owned {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    debug!("reinicio: la instancia anterior no se cerró en 10 s");
+}
+
 fn main() -> glib::ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut argv: Vec<String> = std::env::args().collect();
+    if argv.get(1).map(String::as_str) == Some(AFTER_RESTART) {
+        argv.remove(1);
+        wait_for_old_instance();
+    }
+    let args: Vec<String> = argv.iter().skip(1).cloned().collect();
+    // El idioma, antes que cualquier texto (también el de la ayuda y los avisos de la terminal).
+    let language = config::Config::try_load()
+        .map(|c| c.language)
+        .unwrap_or_default();
+    i18n::set(i18n::resolve(&language));
     match args.first().map(String::as_str) {
         Some("-h" | "--help") => {
-            print!("{HELP}");
+            print!(
+                "{}",
+                if i18n::current() == i18n::Lang::Es {
+                    HELP_ES
+                } else {
+                    HELP_EN
+                }
+            );
             return glib::ExitCode::SUCCESS;
         }
         Some("-v" | "--version") => {
@@ -242,7 +333,10 @@ fn main() -> glib::ExitCode {
         Some("--setup-shortcuts") => {
             let exe = args.get(1).cloned().or_else(shortcuts::current_exe);
             let Some(exe) = exe else {
-                eprintln!("No se pudo saber la ruta de canela; pásala: --setup-shortcuts RUTA");
+                eprintln!(
+                    "{}",
+                    tr("No se pudo saber la ruta de canela; pásala: --setup-shortcuts RUTA")
+                );
                 return glib::ExitCode::FAILURE;
             };
             // Los atajos elegidos en preferencias (si hay config.toml; sin crearlo, para no
@@ -291,5 +385,5 @@ fn main() -> glib::ExitCode {
         0
     });
     gapp.connect_activate(|_| {});
-    gapp.run()
+    gapp.run_with_args(&argv)
 }

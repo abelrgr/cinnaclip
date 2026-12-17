@@ -64,7 +64,7 @@ recents(kind TEXT /*'emoji'|'char'*/, value TEXT, used INT, PRIMARY KEY(kind, va
 
 ## Datos embebidos
 
-- `data/emoji.tsv` (≈270 KB, `include_str!`): `grupo · versión · emoji · tonos · etiqueta es · términos es+en+shortcodes`. Generado desde emojibase por `tools/gen_emoji.py`. `emoji_max_version` filtra los que la fuente del sistema aún no dibuja (Mint 22 → 15.1).
+- `data/emoji.tsv` (≈270 KB, `include_str!`): `grupo · versión · emoji · tonos · etiqueta es · términos es+en+shortcodes · etiqueta en` (la última es opcional: sin ella, el nombre en inglés cae al español). Generado desde emojibase por `tools/gen_emoji.py`. `emoji_max_version` filtra los que la fuente del sistema aún no dibuja (Mint 22 → 15.1).
 - Nombres Unicode: crate `unicode_names2` (en inglés).
 
 ## Rendimiento medido (Xvfb, Ubuntu 24.04; sin volver a medir desde el Paso 0)

@@ -51,7 +51,7 @@ impl ksni::Tray for CanelaTray {
     }
     fn title(&self) -> String {
         if self.incognito {
-            format!("{} (incógnito)", crate::APP_NAME)
+            trf!("{} (incógnito)", crate::APP_NAME)
         } else {
             crate::APP_NAME.into()
         }
@@ -63,9 +63,9 @@ impl ksni::Tray for CanelaTray {
         ksni::ToolTip {
             title: self.title(),
             description: if self.incognito {
-                "Modo incógnito: no se guarda lo que copies".into()
+                tr("Modo incógnito: no se guarda lo que copies").into()
             } else {
-                "Clic: historial del portapapeles".into()
+                tr("Clic: historial del portapapeles").into()
             },
             ..Default::default()
         }
@@ -76,24 +76,24 @@ impl ksni::Tray for CanelaTray {
     }
     fn menu(&self) -> Vec<MenuItem<Self>> {
         vec![
-            item("Portapapeles", Cmd::Toggle(Mode::Clipboard)),
-            item("Emoji", Cmd::Toggle(Mode::Emoji)),
-            item("Caracteres", Cmd::Toggle(Mode::Chars)),
+            item(tr("Portapapeles"), Cmd::Toggle(Mode::Clipboard)),
+            item(tr("Emoji"), Cmd::Toggle(Mode::Emoji)),
+            item(tr("Caracteres"), Cmd::Toggle(Mode::Chars)),
             MenuItem::Separator,
             CheckmarkItem {
-                label: "Modo incógnito".into(),
+                label: tr("Modo incógnito").into(),
                 checked: self.incognito,
                 activate: Box::new(|t: &mut Self| t.send(Cmd::Incognito)),
                 ..Default::default()
             }
             .into(),
             item(
-                "Limpiar historial (conserva fijados y etiquetados)",
+                tr("Limpiar historial (conserva fijados y etiquetados)"),
                 Cmd::Clear,
             ),
             MenuItem::Separator,
-            item("Preferencias…", Cmd::Preferences),
-            item(&format!("Salir de {}", crate::APP_NAME), Cmd::Quit),
+            item(tr("Preferencias…"), Cmd::Preferences),
+            item(&trf!("Salir de {}", crate::APP_NAME), Cmd::Quit),
         ]
     }
 }

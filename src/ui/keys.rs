@@ -195,6 +195,14 @@ impl App {
                 }
             }
             Mode::Emoji | Mode::Chars => {
+                if mode == Mode::Chars
+                    && ctrl
+                    && let Some(d) = key.to_unicode().and_then(|c| c.to_digit(10))
+                    && (1..=chars_page::RECENT_CHARS as u32).contains(&d)
+                    && self.activate_recent_char(d as usize - 1)
+                {
+                    return Stop;
+                }
                 if mode == Mode::Emoji && ctrl && (key == k::s || key == k::S) {
                     self.toggle_favorite_emoji();
                     return Stop;

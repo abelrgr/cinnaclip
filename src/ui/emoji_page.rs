@@ -74,7 +74,7 @@ impl App {
             &self.emoji_flow,
             &self.emoji_scroll,
             list.iter()
-                .map(|e| (e.with_tone(tone).to_string(), e.label.to_string())),
+                .map(|e| (e.with_tone(tone).to_string(), e.label().to_string())),
         );
         *self.emoji_shown.borrow_mut() = list;
         self.update_emoji_info();
@@ -89,26 +89,26 @@ impl App {
             .map(|c| c.index() as usize);
         let favs = self.db.favorites("emoji");
         let text = match sel.and_then(|i| shown.get(i)) {
-            Some(e) => format!(
+            Some(e) => trf!(
                 "{}  {}{}   ·   Enter: copiar y pegar · Ctrl+S: {}",
                 e.with_tone(self.cfg.borrow().skin_tone),
-                e.label,
+                e.label(),
                 if favs.iter().any(|f| f == e.base) {
                     "  ★"
                 } else {
                     ""
                 },
                 if favs.iter().any(|f| f == e.base) {
-                    "quitar de favoritos"
+                    tr("quitar de favoritos")
                 } else {
-                    "favorito"
+                    tr("favorito")
                 },
             ),
-            None if !self.search.text().is_empty() => "Sin resultados".into(),
+            None if !self.search.text().is_empty() => tr("Sin resultados").into(),
             None if self.emoji_group.get() == GROUP_FAVORITES => {
-                "Sin favoritos: Ctrl+S sobre un emoji para agregarlo".into()
+                tr("Sin favoritos: Ctrl+S sobre un emoji para agregarlo").into()
             }
-            None => "Aún no hay emoji recientes".into(),
+            None => tr("Aún no hay emoji recientes").into(),
         };
         self.emoji_info.set_text(&text);
     }

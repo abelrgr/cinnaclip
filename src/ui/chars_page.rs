@@ -1,6 +1,9 @@
 //! Pestaña Caracteres: bloques Unicode, búsqueda por nombre/código.
 use super::*;
 
+/// Cuántos caracteres recientes se muestran siempre, en la fila de arriba (Ctrl+1…5).
+pub(super) const RECENT_CHARS: usize = 5;
+
 impl App {
     // ---------------- Caracteres ----------------
 
@@ -37,6 +40,63 @@ impl App {
         );
         *self.char_shown.borrow_mut() = list;
         self.update_char_info();
+        self.fill_char_recents();
+    }
+
+    /// Los últimos caracteres usados, siempre a mano (también dentro de un bloque o buscando).
+    fn char_recents(&self) -> Vec<char> {
+        self.db
+            .recents("char")
+            .iter()
+            .filter_map(|s| s.chars().next())
+            .take(RECENT_CHARS)
+            .collect()
+    }
+
+    fn fill_char_recents(self: &Rc<Self>) {
+        let row = &self.char_recent;
+        for c in row.children() {
+            row.remove(&c);
+        }
+        let recents = self.char_recents();
+        if recents.is_empty() {
+            row.hide();
+            return;
+        }
+        let title = gtk::Label::new(Some(tr("Últimos:")));
+        title.style_context().add_class("dim-label");
+        title.set_margin_end(4);
+        row.pack_start(&title, false, false, 0);
+        for (i, c) in recents.into_iter().enumerate() {
+            let b = gtk::Button::with_label(&c.to_string());
+            b.set_relief(gtk::ReliefStyle::None);
+            b.set_can_focus(false);
+            b.style_context().add_class("glyph");
+            b.set_tooltip_text(Some(&format!(
+                "{} · {}   ·   Ctrl+{}",
+                chars::codepoint(c),
+                chars::name(c).unwrap_or_default(),
+                i + 1
+            )));
+            b.connect_clicked(weak!(self, app, |_| app.use_char(c, false)));
+            row.pack_start(&b, false, false, 0);
+        }
+        // `show_all` no hace nada en un widget con `no_show_all`: hijos y fila por separado.
+        for c in row.children() {
+            c.show_all();
+        }
+        row.show();
+    }
+
+    /// Ctrl+1…5: el carácter reciente número `n` (desde 0).
+    pub(super) fn activate_recent_char(self: &Rc<Self>, n: usize) -> bool {
+        match self.char_recents().get(n) {
+            Some(&c) => {
+                self.use_char(c, false);
+                true
+            }
+            None => false,
+        }
     }
 
     pub(super) fn update_char_info(&self) {
@@ -47,14 +107,14 @@ impl App {
             .first()
             .map(|c| c.index() as usize);
         let text = match sel.and_then(|i| shown.get(i)) {
-            Some(c) => format!(
+            Some(c) => trf!(
                 "{}   {}   {}   ·   Ctrl+Enter: copiar código",
                 c,
                 chars::codepoint(*c),
                 chars::name(*c).unwrap_or_default()
             ),
-            None if !self.search.text().is_empty() => "Sin resultados".into(),
-            None => "Aún no hay caracteres recientes".into(),
+            None if !self.search.text().is_empty() => tr("Sin resultados").into(),
+            None => tr("Aún no hay caracteres recientes").into(),
         };
         self.char_info.set_text(&text);
     }
@@ -63,6 +123,11 @@ impl App {
         let Some(c) = self.char_shown.borrow().get(index).copied() else {
             return;
         };
+        self.use_char(c, codepoint);
+    }
+
+    /// Copia el carácter (o su código), lo anota en recientes y pega.
+    fn use_char(self: &Rc<Self>, c: char, codepoint: bool) {
         let text = if codepoint {
             chars::codepoint(c)
         } else {

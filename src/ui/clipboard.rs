@@ -41,10 +41,10 @@ fn temp_text_file(item: &Item) -> Result<String, String> {
 fn ago(ms: i64) -> String {
     let s = (crate::db::now_ms() - ms) / 1000;
     match s {
-        i64::MIN..=44 => "ahora".into(),
-        45..=3599 => format!("hace {} min", (s + 30) / 60),
-        3600..=86_399 => format!("hace {} h", s / 3600),
-        _ => format!("hace {} d", s / 86_400),
+        i64::MIN..=44 => tr("ahora").into(),
+        45..=3599 => trf!("hace {} min", (s + 30) / 60),
+        3600..=86_399 => trf!("hace {} h", s / 3600),
+        _ => trf!("hace {} d", s / 86_400),
     }
 }
 
@@ -60,7 +60,7 @@ fn preview(item: &Item) -> String {
         Kind::File => {
             let names: Vec<String> = item.content.lines().map(file_name).collect();
             if names.len() > 1 {
-                format!("{} archivos: {}", names.len(), names.join(", "))
+                trf!("{} archivos: {}", names.len(), names.join(", "))
             } else {
                 names.join("")
             }
@@ -138,21 +138,21 @@ impl App {
     pub(super) fn update_clip_status(&self, message: Option<&str>) {
         let mut parts: Vec<String> = vec![];
         if let Some(k) = KIND_CYCLE[self.filter_kind.get()] {
-            parts.push(format!("Tipo: {}", k.label()));
+            parts.push(trf!("Tipo: {}", k.label()));
         }
         if let Some(t) = self.filter_tag.get() {
-            parts.push(format!("Etiqueta: {}", TAG_COLORS[t as usize].0));
+            parts.push(trf!("Etiqueta: {}", tr(TAG_COLORS[t as usize].0)));
         }
         if self.pinned_only.get() {
-            parts.push("Solo fijados".into());
+            parts.push(tr("Solo fijados").into());
         }
         if self.incognito.get() {
-            parts.push("🕶 Incógnito".into());
+            parts.push(tr("🕶 Incógnito").into());
         }
         let text = match message {
             Some(m) => m.to_string(),
-            None if parts.is_empty() => CLIP_HINT.into(),
-            None => format!(
+            None if parts.is_empty() => tr(CLIP_HINT).into(),
+            None => trf!(
                 "{}   ·   Ctrl+Tab tipo · Ctrl+T etiqueta · Alt fijados",
                 parts.join(" · ")
             ),
@@ -217,7 +217,7 @@ impl App {
             Kind::Image => match self.thumbnail(item) {
                 Some((p, scale)) => {
                     if let Some((_, w, h)) = Pixbuf::file_info(&item.content) {
-                        subtitle = format!("Imagen {w}×{h}");
+                        subtitle = trf!("Imagen {}×{}", w, h);
                     }
                     let img = match p.create_surface(scale, self.window.window().as_ref()) {
                         Some(s) => gtk::Image::from_surface(Some(&s)),
@@ -296,7 +296,7 @@ impl App {
             b
         };
 
-        let copy = button("Copiar");
+        let copy = button(tr("Copiar"));
         let w = Rc::downgrade(self);
         let p = pop.clone();
         copy.connect_clicked(move |_| {
@@ -306,9 +306,9 @@ impl App {
             }
         });
         let action_label = match item.kind {
-            Kind::Link => Some("Abrir enlace"),
-            Kind::File => Some("Abrir archivo"),
-            Kind::Color => Some("Copiar en otro formato (hex ↔ rgb)"),
+            Kind::Link => Some(tr("Abrir enlace")),
+            Kind::File => Some(tr("Abrir archivo")),
+            Kind::Color => Some(tr("Copiar en otro formato (hex ↔ rgb)")),
             _ => None,
         };
         let custom_default =
@@ -357,7 +357,7 @@ impl App {
             });
         }
         if matches!(item.kind, Kind::File | Kind::Image) {
-            let b = button("Pegar como texto (rutas)  ·  Shift+Enter");
+            let b = button(tr("Pegar como texto (rutas)  ·  Shift+Enter"));
             let w = Rc::downgrade(self);
             let p = pop.clone();
             b.connect_clicked(move |_| {
@@ -368,9 +368,9 @@ impl App {
             });
         }
         let pin = button(if item.pinned {
-            "Quitar fijado"
+            tr("Quitar fijado")
         } else {
-            "Fijar"
+            tr("Fijar")
         });
         let w = Rc::downgrade(self);
         let p = pop.clone();
@@ -390,11 +390,11 @@ impl App {
             let (name, label) = if t < TAG_COLORS.len() {
                 let (name, color) = (TAG_COLORS[t].0, theme::tag_color(t, self.dark.get()));
                 (
-                    name,
+                    tr(name),
                     format!("<span foreground=\"{color}\" size=\"large\">●</span>"),
                 )
             } else {
-                ("Sin etiqueta", "✕".to_string())
+                (tr("Sin etiqueta"), "✕".to_string())
             };
             let b = gtk::Button::new();
             let l = gtk::Label::new(None);
@@ -422,7 +422,7 @@ impl App {
         }
         vb.pack_start(&tags, false, false, 0);
 
-        let del = button("Eliminar");
+        let del = button(tr("Eliminar"));
         let w = Rc::downgrade(self);
         let p = pop.clone();
         del.connect_clicked(move |_| {
@@ -574,9 +574,9 @@ impl App {
             return;
         };
         if (item.pinned || item.tag.is_some()) && !force {
-            self.update_clip_status(Some(
+            self.update_clip_status(Some(tr(
                 "Está fijado o etiquetado: usa Shift+Supr para borrarlo.",
-            ));
+            )));
             return;
         }
         self.db.delete(item.id);
@@ -626,10 +626,7 @@ impl App {
             Err(e) => return self.action_error(&a.name, &e),
         };
         if !program_exists(&argv[0]) {
-            return self.action_error(
-                &a.name,
-                &format!("no se encontró el programa «{}»", argv[0]),
-            );
+            return self.action_error(&a.name, &trf!("no se encontró el programa «{}»", argv[0]));
         }
         let input = a.input(item.kind, &item.content);
         let want = a.output.clone();
@@ -658,7 +655,7 @@ impl App {
             match proc.communicate_future(stdin.as_ref()).await {
                 Err(e) => app.action_error(&name, &e.to_string()),
                 Ok(_) if !proc.is_successful() => {
-                    app.action_error(&name, "el programa terminó con error");
+                    app.action_error(&name, tr("el programa terminó con error"));
                 }
                 Ok((out, _)) => {
                     app.action_output(&name, &want, out.map(|b| b.to_vec()).unwrap_or_default())
@@ -682,7 +679,7 @@ impl App {
                         Self::clipboard().set_image(&p);
                         self.finish(true);
                     }
-                    None => self.action_error(name, "la salida no es una imagen"),
+                    None => self.action_error(name, tr("la salida no es una imagen")),
                 }
             }
             _ => {}
@@ -691,7 +688,7 @@ impl App {
 
     fn action_error(&self, name: &str, msg: &str) {
         crate::debug!("acción «{name}»: {msg}");
-        let n = gio::Notification::new(&format!("No se pudo ejecutar «{name}»"));
+        let n = gio::Notification::new(&trf!("No se pudo ejecutar «{}»", name));
         n.set_body(Some(msg));
         self.gtk_app.send_notification(Some("accion"), &n);
     }

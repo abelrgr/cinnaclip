@@ -45,15 +45,27 @@ impl App {
 
     /// Aplica lo que no se lee solo al usarse (casi todo se lee con `cfg.borrow()` en el momento).
     fn apply_config(self: &Rc<Self>, old: &Config) {
-        let (tone, max, size, tray) = {
+        let (tone, max, size, tray, tab_labels) = {
             let c = self.cfg.borrow();
             (
                 c.skin_tone,
                 c.max_history,
                 (c.width, c.height),
                 c.show_tray_icon,
+                c.show_tab_labels,
             )
         };
+        if tab_labels != old.show_tab_labels {
+            set_tab_labels(&self.tabs, tab_labels);
+            crate::debug!(
+                "pestañas: {}",
+                if tab_labels {
+                    "con nombres"
+                } else {
+                    "solo iconos"
+                }
+            );
+        }
         if tray != old.show_tray_icon {
             self.set_tray(tray);
         }
@@ -215,7 +227,7 @@ impl App {
         let cfg = self.cfg.borrow().clone();
         let win = gtk::Window::new(gtk::WindowType::Toplevel);
         win.set_application(Some(&self.gtk_app));
-        win.set_title(&format!("Preferencias de {}", crate::APP_NAME));
+        win.set_title(&trf!("Preferencias de {}", crate::APP_NAME));
         win.set_icon_name(Some("edit-paste"));
         win.set_default_size(660, 500);
         win.set_position(gtk::WindowPosition::Center);
@@ -246,9 +258,9 @@ impl App {
         // ---- General ----
         let g = page();
         let open_at = gtk::ComboBoxText::new();
-        open_at.append(Some("pointer"), "Junto al puntero");
-        open_at.append(Some("center"), "Centrada en el monitor");
-        open_at.append(Some("caret"), "Junto al cursor de texto");
+        open_at.append(Some("pointer"), tr("Junto al puntero"));
+        open_at.append(Some("center"), tr("Centrada en el monitor"));
+        open_at.append(Some("caret"), tr("Junto al cursor de texto"));
         open_at.set_active_id(Some(&cfg.open_at));
         open_at.connect_changed(weak!(self, app, |c| {
             let v = c.active_id().map(|s| s.to_string()).unwrap_or_default();
@@ -256,10 +268,10 @@ impl App {
         }));
         row(
             &g,
-            "Dónde abrir la ventana",
-            Some(
+            tr("Dónde abrir la ventana"),
+            Some(tr(
                 "«Cursor de texto» funciona en las apps que exponen accesibilidad (GTK: xed, Nemo, terminal…); en las demás se usa el puntero.",
-            ),
+            )),
             &open_at,
         );
         let width = spin(320.0, 1600.0, 10.0, cfg.width as f64);
@@ -267,13 +279,13 @@ impl App {
             let v = s.value() as i32;
             app.update_cfg(|c| c.width = v);
         }));
-        row(&g, "Ancho de la ventana", None, &width);
+        row(&g, tr("Ancho de la ventana"), None, &width);
         let height = spin(300.0, 1600.0, 10.0, cfg.height as f64);
         height.connect_value_changed(weak!(self, app, |s| {
             let v = s.value() as i32;
             app.update_cfg(|c| c.height = v);
         }));
-        row(&g, "Alto de la ventana", None, &height);
+        row(&g, tr("Alto de la ventana"), None, &height);
         let hide = switch(cfg.hide_on_focus_out);
         hide.connect_active_notify(weak!(self, app, |s| {
             let v = s.is_active();
@@ -286,17 +298,53 @@ impl App {
         }));
         row(
             &g,
-            "Icono en el panel",
-            Some("Clic: historial. Menú: emoji, caracteres, incógnito, limpiar y preferencias."),
+            tr("Icono en el panel"),
+            Some(tr(
+                "Clic: historial. Menú: emoji, caracteres, incógnito, limpiar y preferencias.",
+            )),
             &tray,
         );
         row(
             &g,
-            "Ocultar al perder el foco",
-            Some("Al hacer clic en otra ventana, Canela se cierra."),
+            tr("Ocultar al perder el foco"),
+            Some(tr("Al hacer clic en otra ventana, Canela se cierra.")),
             &hide,
         );
-        add(&g, "general", "General", open_at.upcast_ref());
+        let tab_labels = switch(cfg.show_tab_labels);
+        tab_labels.connect_active_notify(weak!(self, app, |s| {
+            let v = s.is_active();
+            app.update_cfg(|c| c.show_tab_labels = v);
+        }));
+        row(
+            &g,
+            tr("Nombres en las pestañas"),
+            Some(tr(
+                "«Portapapeles», «Emoji» y «Caracteres» junto a su icono. Apagado: solo el icono.",
+            )),
+            &tab_labels,
+        );
+        let lang = gtk::ComboBoxText::new();
+        lang.append(Some("auto"), tr("El del sistema"));
+        lang.append(Some("es"), "Español");
+        lang.append(Some("en"), "English");
+        lang.set_active_id(Some(&cfg.language));
+        let restart = gtk::Button::with_label(tr("Reiniciar Canela"));
+        restart.set_sensitive(crate::i18n::resolve(&cfg.language) != crate::i18n::current());
+        let rb = restart.clone();
+        lang.connect_changed(weak!(self, app, |c| {
+            let v = c.active_id().map(|s| s.to_string()).unwrap_or_default();
+            rb.set_sensitive(crate::i18n::resolve(&v) != crate::i18n::current());
+            app.update_cfg(|cfg| cfg.language = v);
+        }));
+        row(
+            &g,
+            tr("Idioma"),
+            Some(tr("Se aplica al reiniciar Canela.")),
+            &lang,
+        );
+        restart.connect_clicked(weak!(self, app, |_| app.restart(true)));
+        row(&g, "", None, &restart);
+        add(&g, "general", tr("General"), open_at.upcast_ref());
 
         // ---- Portapapeles ----
         let g = page();
@@ -307,8 +355,8 @@ impl App {
         }));
         row(
             &g,
-            "Elementos en el historial",
-            Some("Los fijados y etiquetados no cuentan ni se borran."),
+            tr("Elementos en el historial"),
+            Some(tr("Los fijados y etiquetados no cuentan ni se borran.")),
             &max,
         );
         let keep = switch(cfg.keep_clipboard);
@@ -318,8 +366,10 @@ impl App {
         }));
         row(
             &g,
-            "Conservar lo copiado al cerrar la app",
-            Some("Si cierras la app de la que copiaste, lo copiado sigue disponible para pegar."),
+            tr("Conservar lo copiado al cerrar la app"),
+            Some(tr(
+                "Si cierras la app de la que copiaste, lo copiado sigue disponible para pegar.",
+            )),
             &keep,
         );
         let sounds = switch(cfg.sounds);
@@ -328,15 +378,15 @@ impl App {
         sounds.connect_active_notify(weak!(self, app, |s| {
             let v = s.is_active();
             app.update_cfg(|c| c.sounds = v);
-            app.play_sound("message", "Canela: sonido activado");
+            app.play_sound("message", tr("Canela: sonido activado"));
         }));
         row(
             &g,
-            "Sonido al copiar",
+            tr("Sonido al copiar"),
             Some(if canberra {
-                "Un aviso suave al guardar algo nuevo, con el tema de sonido del sistema."
+                tr("Un aviso suave al guardar algo nuevo, con el tema de sonido del sistema.")
             } else {
-                "Necesita canberra-gtk-play (paquete gnome-session-canberra)."
+                tr("Necesita canberra-gtk-play (paquete gnome-session-canberra).")
             }),
             &sounds,
         );
@@ -345,7 +395,7 @@ impl App {
             let v = s.is_active();
             app.update_cfg(|c| c.save_images = v);
         }));
-        row(&g, "Guardar imágenes", None, &imgs);
+        row(&g, tr("Guardar imágenes"), None, &imgs);
         let secrets = switch(cfg.ignore_secrets);
         secrets.connect_active_notify(weak!(self, app, |s| {
             let v = s.is_active();
@@ -353,8 +403,8 @@ impl App {
         }));
         row(
             &g,
-            "No guardar contraseñas",
-            Some("Lo que KeePassXC y otros gestores marcan como secreto."),
+            tr("No guardar contraseñas"),
+            Some(tr("Lo que KeePassXC y otros gestores marcan como secreto.")),
             &secrets,
         );
         let kb = spin(1.0, 100_000.0, 100.0, (cfg.max_text_bytes / 1000) as f64);
@@ -364,8 +414,8 @@ impl App {
         }));
         row(
             &g,
-            "Tamaño máximo de un texto (KB)",
-            Some("Los textos más grandes no se guardan."),
+            tr("Tamaño máximo de un texto (KB)"),
+            Some(tr("Los textos más grandes no se guardan.")),
             &kb,
         );
         let (excl, excl_buf) = list_editor(&cfg.excluded_apps);
@@ -375,12 +425,14 @@ impl App {
         }));
         block(
             &g,
-            "No guardar lo copiado desde estas apps",
-            "Una por línea: el nombre de su clase de ventana (p. ej. keepassxc, bitwarden). Para ver la \
-             de una ventana, ejecuta «xprop WM_CLASS» y haz clic en ella.",
+            tr("No guardar lo copiado desde estas apps"),
+            tr(
+                "Una por línea: el nombre de su clase de ventana (p. ej. keepassxc, bitwarden). Para ver la \
+                de una ventana, ejecuta «xprop WM_CLASS» y haz clic en ella.",
+            ),
             &excl,
         );
-        add(&g, "portapapeles", "Portapapeles", max.upcast_ref());
+        add(&g, "portapapeles", tr("Portapapeles"), max.upcast_ref());
 
         // ---- Emoji ----
         let g = page();
@@ -393,7 +445,7 @@ impl App {
             let v = c.active_id().and_then(|s| s.parse().ok()).unwrap_or(0);
             app.update_cfg(|cfg| cfg.skin_tone = v);
         }));
-        row(&g, "Tono de piel", None, &tone);
+        row(&g, tr("Tono de piel"), None, &tone);
         let ver = gtk::ComboBoxText::new();
         for v in EMOJI_VERSIONS {
             ver.append(Some(&v.to_string()), &format!("Emoji {v:.1}"));
@@ -412,11 +464,13 @@ impl App {
         }));
         row(
             &g,
-            "Versión máxima de emoji",
-            Some("Oculta los emoji que tu fuente todavía no dibuja (Linux Mint 22 llega a 15.1)."),
+            tr("Versión máxima de emoji"),
+            Some(tr(
+                "Oculta los emoji que tu fuente todavía no dibuja (Linux Mint 22 llega a 15.1).",
+            )),
             &ver,
         );
-        add(&g, "emoji", "Emoji", tone.upcast_ref());
+        add(&g, "emoji", tr("Emoji"), tone.upcast_ref());
 
         // ---- Pegado ----
         let g = page();
@@ -427,8 +481,8 @@ impl App {
         }));
         row(
             &g,
-            "Pegar automáticamente",
-            Some("Al elegir un elemento, pegarlo en la ventana anterior."),
+            tr("Pegar automáticamente"),
+            Some(tr("Al elegir un elemento, pegarlo en la ventana anterior.")),
             &auto,
         );
         let delay = spin(0.0, 2000.0, 10.0, cfg.paste_delay_ms as f64);
@@ -438,8 +492,8 @@ impl App {
         }));
         row(
             &g,
-            "Espera antes de pegar (ms)",
-            Some("Súbela si alguna app no recibe lo pegado."),
+            tr("Espera antes de pegar (ms)"),
+            Some(tr("Súbela si alguna app no recibe lo pegado.")),
             &delay,
         );
         let (terms, terms_buf) = list_editor(&cfg.terminal_classes);
@@ -449,21 +503,44 @@ impl App {
         }));
         block(
             &g,
-            "Terminales",
-            "En estas apps se pega con Ctrl+Shift+V. Una clase de ventana por línea.",
+            tr("Terminales"),
+            tr("En estas apps se pega con Ctrl+Shift+V. Una clase de ventana por línea."),
             &terms,
         );
-        add(&g, "pegado", "Pegado", auto.upcast_ref());
+        add(&g, "pegado", tr("Pegado"), auto.upcast_ref());
 
         // ---- Atajos (3.3) ----
         let (g, f) = self.shortcuts_page(&win);
-        add(&g, "atajos", "Atajos", &f);
+        add(&g, "atajos", tr("Atajos"), &f);
 
-        // ---- Acciones (Fase 5): lista de solo lectura; se editan en config.toml ----
+        // ---- Acciones (Fase 5): qué son, cómo se usan y cuáles hay; se editan en config.toml ----
         let g = page();
+        let intro = |text: &str| {
+            let l = gtk::Label::new(Some(text));
+            l.set_xalign(0.0);
+            l.set_line_wrap(true);
+            l.set_max_width_chars(60);
+            let r = next_row(&g);
+            g.attach(&l, 0, r, 2, 1);
+        };
+        intro(tr(
+            "Las acciones hacen algo con un elemento del historial usando otro programa: buscar el \
+             texto en la web, abrirlo en el editor, ordenar un JSON, convertirlo en código QR…",
+        ));
+        intro(tr(
+            "Para usarlas, abre el portapapeles, haz clic derecho sobre un elemento (o pulsa \
+             Shift+F10) y elige la acción. Las marcadas con Ctrl+Enter se ejecutan directamente \
+             con esa tecla.",
+        ));
+        let heading = gtk::Label::new(None);
+        heading.set_markup(&format!("<b>{}</b>", tr("Acciones disponibles")));
+        heading.set_xalign(0.0);
+        heading.set_margin_top(6);
+        let r = next_row(&g);
+        g.attach(&heading, 0, r, 2, 1);
         for a in &cfg.actions {
             let kinds = if a.kinds.is_empty() {
-                "todos los tipos".to_string()
+                tr("cualquier elemento").to_string()
             } else {
                 a.kinds
                     .iter()
@@ -472,53 +549,64 @@ impl App {
                     .join(", ")
             };
             let prog = a.command.first().cloned().unwrap_or_default();
-            let mut help = format!("Para: {kinds}");
+            let mut help = trf!("Aparece en: {}", kinds);
             if !a.matches.is_empty() {
-                help.push_str(&format!(" · si coincide con «{}»", a.matches));
+                help.push_str(&trf!(" · solo si el texto coincide con «{}»", a.matches));
             }
-            if glib::find_program_in_path(&prog).is_none() {
-                help.push_str(&format!(" · falta el programa «{prog}» (no se muestra)"));
+            let missing = glib::find_program_in_path(&prog).is_none();
+            if missing {
+                help.push_str(&trf!(" · no disponible: falta instalar «{}»", prog));
             }
-            let tag = gtk::Label::new(Some(if a.default { "Ctrl+Enter" } else { "menú" }));
+            let tag = gtk::Label::new(Some(if missing {
+                tr("no disponible")
+            } else if a.default {
+                "Ctrl+Enter"
+            } else {
+                tr("en el menú")
+            }));
             tag.style_context().add_class("dim-label");
             row(&g, &a.name, Some(&help), &tag);
         }
         if cfg.actions.is_empty() {
             row(
                 &g,
-                "No hay acciones",
-                Some("Agrégalas en config.toml (botón de abajo)."),
+                tr("No hay acciones"),
+                Some(tr("Agrégalas en config.toml (botón de abajo).")),
                 &gtk::Label::new(None),
             );
         }
-        let edit = gtk::Button::with_label("Editar acciones en config.toml");
+        let edit = gtk::Button::with_label(tr("Editar acciones en config.toml"));
         edit.connect_clicked(weak!(self, app, |_| app.open_config()));
         block(
             &g,
-            "",
-            "Cada acción es un bloque [[actions]] con name, kinds, matches (expresión regular), \
-             command (programa y argumentos; nunca pasa por un shell), default (Ctrl+Enter), \
-             stdin y output (\"copy\", \"paste\" o \"image\"). Variables: {text}, {text_url}, \
-             {path}, {uri}, {file}. Los cambios se aplican al guardar.",
+            tr("Crear o cambiar acciones"),
+            tr(
+                "Cada acción es un bloque [[actions]] en config.toml con: name (nombre), kinds (tipos: \
+                text, code, link, color, image, file), matches (expresión regular opcional), command \
+                (programa y argumentos; nunca pasa por un shell), default (Ctrl+Enter), stdin y \
+                output (\"copy\", \"paste\" o \"image\"). Variables: {text}, {text_url}, {path}, \
+                {uri}, {file}. Los cambios se aplican al guardar el archivo.",
+            ),
             &edit,
         );
-        add(&g, "acciones", "Acciones", edit.upcast_ref());
+        add(&g, "acciones", tr("Acciones"), edit.upcast_ref());
 
         // ---- Avanzado ----
         let g = page();
         let path = crate::config::path();
-        let open = gtk::Button::with_label("Abrir config.toml");
+        let open = gtk::Button::with_label(tr("Abrir config.toml"));
         open.connect_clicked(weak!(self, app, |_| app.open_config()));
         row(
             &g,
-            "Archivo de configuración",
+            tr("Archivo de configuración"),
             Some(&path.to_string_lossy()),
             &open,
         );
-        let reset = gtk::Button::with_label("Restablecer…");
+        let reset = gtk::Button::with_label(tr("Restablecer…"));
         reset.connect_clicked(weak!(self, app, |b| {
             // Dos pasos, sin diálogos modales.
-            if b.label().map(|l| l.starts_with('¿')).unwrap_or(false) {
+            let confirm = tr("¿Seguro? Clic otra vez");
+            if b.label().is_some_and(|l| l == confirm) {
                 let shortcuts = app.cfg.borrow().shortcuts.clone();
                 app.update_cfg(|c| {
                     *c = Config {
@@ -526,20 +614,20 @@ impl App {
                         ..Config::default()
                     }
                 });
-                b.set_label("Restablecido: cierra y vuelve a abrir esta ventana");
+                b.set_label(tr("Restablecido: cierra y vuelve a abrir esta ventana"));
             } else {
-                b.set_label("¿Seguro? Clic otra vez");
+                b.set_label(confirm);
             }
         }));
         row(
             &g,
-            "Valores por defecto",
-            Some(
+            tr("Valores por defecto"),
+            Some(tr(
                 "Vuelve todas las opciones a su valor inicial (no toca el historial ni los atajos).",
-            ),
+            )),
             &reset,
         );
-        add(&g, "avanzado", "Avanzado", open.upcast_ref());
+        add(&g, "avanzado", tr("Avanzado"), open.upcast_ref());
 
         let w = Rc::downgrade(self);
         win.connect_delete_event(move |_, _| {
@@ -571,9 +659,9 @@ impl App {
             b.set_widget_name(&format!("atajo-{}", flag.trim_start_matches('-')));
             b.connect_clicked(weak!(self, app, |b| {
                 app.capturing.set(Some(i));
-                b.set_label("Pulsa la combinación… (Esc cancela)");
+                b.set_label(tr("Pulsa la combinación… (Esc cancela)"));
             }));
-            let name = title.trim_start_matches("Canela: ");
+            let name = tr(title).trim_start_matches("Canela: ");
             let mut chars = name.chars();
             let name: String = chars
                 .next()
@@ -582,17 +670,17 @@ impl App {
             row(&g, &name, None, &b);
             buttons.push(b);
         }
-        let reset = gtk::Button::with_label("Volver a los atajos por defecto");
+        let reset = gtk::Button::with_label(tr("Volver a los atajos por defecto"));
         reset.set_sensitive(editable);
         row(&g, "", None, &reset);
         let r = next_row(&g);
         g.attach(&status, 0, r, 2, 1);
         if !crate::shortcuts::available() {
-            status.set_text("No se encontró Cinnamon: crea los atajos a mano en tu escritorio con «canela --clipboard», etc.");
+            status.set_text(tr("No se encontró Cinnamon: crea los atajos a mano en tu escritorio con «canela --clipboard», etc."));
         } else if !crate::shortcuts::editable() {
-            status.set_text("En la versión de desarrollo no se cambian los atajos de tu sesión (apuntarían a target/debug).");
+            status.set_text(tr("En la versión de desarrollo no se cambian los atajos de tu sesión (apuntarían a target/debug)."));
         } else {
-            status.set_text("Los atajos se aplican al momento en Configuración → Teclado → Atajos → Personalizados.");
+            status.set_text(tr("Los atajos se aplican al momento en Configuración → Teclado → Atajos → Personalizados."));
         }
 
         let first: gtk::Widget = buttons[0].clone().upcast();
@@ -652,9 +740,10 @@ impl App {
             let overrides = app.cfg.borrow().shortcuts.clone();
             match crate::shortcuts::check(flag, &accel, &overrides) {
                 Err(who) => {
-                    status.set_text(&format!(
-                        "{} ya lo usa {who}. Elige otra combinación.",
-                        crate::shortcuts::pretty(&accel)
+                    status.set_text(&trf!(
+                        "{} ya lo usa {}. Elige otra combinación.",
+                        crate::shortcuts::pretty(&accel),
+                        who
                     ));
                     restore(&app);
                 }
@@ -675,19 +764,19 @@ impl App {
     fn apply_shortcuts(&self, status: &gtk::Label) {
         let overrides = self.cfg.borrow().shortcuts.clone();
         let r = crate::shortcuts::current_exe()
-            .ok_or_else(|| "sin ruta del binario".to_string())
+            .ok_or_else(|| tr("sin ruta del binario").to_string())
             .and_then(|exe| crate::shortcuts::install(&exe, &overrides));
         status.set_text(&match r {
-            Ok(p) if p.conflicts.is_empty() => "Atajos actualizados.".to_string(),
-            Ok(p) => format!(
+            Ok(p) if p.conflicts.is_empty() => tr("Atajos actualizados.").to_string(),
+            Ok(p) => trf!(
                 "Atajos actualizados, salvo: {}",
                 p.conflicts
                     .iter()
-                    .map(|(t, b, w)| format!("{t} ({}, lo usa {w})", crate::shortcuts::pretty(b)))
+                    .map(|(t, b, w)| trf!("{} ({}, lo usa {})", t, crate::shortcuts::pretty(b), w))
                     .collect::<Vec<_>>()
                     .join("; ")
             ),
-            Err(e) => format!("No se pudieron actualizar los atajos: {e}"),
+            Err(e) => trf!("No se pudieron actualizar los atajos: {}", e),
         });
     }
 }

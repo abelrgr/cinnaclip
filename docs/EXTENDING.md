@@ -86,9 +86,17 @@ Si agregas un archivo que se instala (icono, `.desktop`, servicio, etc.):
 
 `src/main.rs` (`APP_ID`, `APP_NAME`, `BIN`, `HELP`), `Cargo.toml` (`name`, assets del deb), `install.sh` / `uninstall.sh` (`APP_ID`, rutas), `packaging/*.desktop.in` (nombre del archivo y `Name=`), `src/shortcuts.rs` (títulos de `SHORTCUTS`, `is_ours`), `Makefile` (`BIN_*`), `scripts/e2e.sh` (rutas de la BD), README y estas docs. Luego `grep -ri canela .` para lo que falte. Los datos de usuarios existentes quedan en las carpetas viejas: decide si migrarlos.
 
+## 12. Texto visible nuevo (idioma)
+
+1. Escríbelo en español dentro de `tr("…")` (`crate::i18n::tr`), o `trf!("… {} …", valor)` si lleva valores. Nada de `format!` con el texto adentro: la plantilla entera tiene que ser el literal.
+2. Agrega el par (español, inglés) a la tabla `EN` de `src/i18n.rs`, en la sección del archivo.
+3. Si el texto vive en una constante (como `chars::BLOCKS`), tradúcelo donde se muestra (`tr(nombre)`) y agrega la constante a `from_constants()` en los tests de `i18n.rs`.
+4. `cargo test todas_traducidas` falla si falta una traducción, si sobra una o si no coinciden los `{}`.
+5. Los logs de `debug!` y los comentarios quedan en español.
+
 ## 11. Nueva acción de ejemplo (Fase 5)
 
-1. `src/actions.rs` → `defaults()`: agrega un `act(nombre, tipos, expresión, comando, stdin, output)`. Si el programa puede no estar instalado, no pasa nada: la acción no se muestra mientras falte.
+1. `src/actions.rs` → `defaults()`: agrega su nombre a `DEFAULT_NAMES` (y su traducción en `i18n.rs`) y un `act(name(i), tipos, expresión, comando, stdin, output)`. Si el programa puede no estar instalado, no pasa nada: la acción no se muestra mientras falte.
 2. Si el contenido puede empezar por `-`, mándalo por `stdin` (o dentro de una URL con `{text_url}`), nunca como argumento suelto con `{text}`.
 3. Una variable nueva va en `VARIABLES` y en `variable()`, con su test en `actions::tests`. El test `acciones_de_ejemplo_validas` cuenta las de ejemplo.
 4. README → sección Acciones personalizadas.

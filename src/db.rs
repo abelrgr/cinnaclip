@@ -1,4 +1,5 @@
 //! Almacenamiento SQLite: historial del portapapeles y recientes (emoji / caracteres).
+use crate::i18n::tr;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
 
@@ -46,12 +47,12 @@ impl Kind {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Text => "Texto",
-            Kind::Code => "Código",
-            Kind::Link => "Enlace",
-            Kind::Color => "Color",
-            Kind::Image => "Imagen",
-            Kind::File => "Archivo",
+            Kind::Text => tr("Texto"),
+            Kind::Code => tr("Código"),
+            Kind::Link => tr("Enlace"),
+            Kind::Color => tr("Color"),
+            Kind::Image => tr("Imagen"),
+            Kind::File => tr("Archivo"),
         }
     }
     pub fn icon(self) -> &'static str {

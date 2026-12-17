@@ -8,7 +8,9 @@ pub struct Emoji {
     pub version: f32,
     pub base: &'static str,
     pub skins: Vec<&'static str>,
-    pub label: &'static str,
+    /// Nombre en español y en inglés (si los datos no traen el inglés, el español).
+    pub label_es: &'static str,
+    pub label_en: &'static str,
     /// Términos de búsqueda ya normalizados (minúsculas, sin tildes).
     pub terms: String,
 }
@@ -55,14 +57,16 @@ pub fn all() -> &'static [Emoji] {
                 let version = f.next()?.parse().ok()?;
                 let base = f.next()?;
                 let skins: Vec<&str> = f.next()?.split(' ').filter(|s| !s.is_empty()).collect();
-                let label = f.next()?;
+                let label_es = f.next()?;
                 let terms = fold(f.next().unwrap_or(""));
+                let label_en = f.next().filter(|s| !s.is_empty()).unwrap_or(label_es);
                 Some(Emoji {
                     group,
                     version,
                     base,
                     skins,
-                    label,
+                    label_es,
+                    label_en,
                     terms,
                 })
             })
@@ -75,6 +79,14 @@ pub fn find(base: &str) -> Option<&'static Emoji> {
 }
 
 impl Emoji {
+    /// Nombre en el idioma de la interfaz.
+    pub fn label(&self) -> &'static str {
+        match crate::i18n::current() {
+            crate::i18n::Lang::Es => self.label_es,
+            crate::i18n::Lang::En => self.label_en,
+        }
+    }
+
     /// Variante con el tono de piel elegido (si el emoji lo admite).
     pub fn with_tone(&self, tone: u8) -> &'static str {
         if tone > 0 && self.skins.len() == 5 {
@@ -133,7 +145,7 @@ pub fn search(
         .iter()
         .filter(|e| e.version <= max_version && words.iter().all(|w| e.terms.contains(w.as_str())))
         .map(|e| {
-            let label = fold(e.label);
+            let label = fold(e.label());
             let exact_tags = words
                 .iter()
                 .all(|w| e.terms.split_whitespace().any(|t| t == w));
@@ -177,6 +189,13 @@ mod tests {
         for (g, _, name) in GROUPS {
             assert!(!by_group(g, 15.1).is_empty(), "grupo vacío: {name}");
         }
+    }
+
+    #[test]
+    fn nombres_en_ingles() {
+        assert!(all().iter().all(|e| !e.label_en.is_empty()));
+        assert_eq!(find("❤️").map(|e| e.label_en), Some("red heart"));
+        assert_eq!(find("❤️").map(|e| e.label_es), Some("corazón rojo"));
     }
 
     #[test]

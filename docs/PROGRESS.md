@@ -5,11 +5,26 @@
 ## Estado actual
 
 - **Fase activa:** 7 — Distribución (Fase 1 con pruebas a mano pendientes; Fases 2 a 6 hechas)
-- **Siguiente tarea:** 7.1 Release en GitHub con .deb. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
+- **Siguiente tarea:** 7.1 Release en GitHub con .deb. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3; ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (77 tests) · `make e2e`: ✅ (61 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (83 tests) · `make e2e`: ✅ (69 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — Arreglos pedidos tras la Fase 6 e idioma (7.2) ✅
+**Hecho**
+- **Clic en la lista de bloques de Caracteres cerraba la ventana**: la lista desplegable toma el teclado y eso llegaba como pérdida de foco. Ahora se decide 120 ms después y no se oculta si la lista está abierta o la ventana recuperó el foco (ADR-022). Reproducido y verificado en Xvfb; check en e2e.
+- **Nombres en las pestañas**: opción `show_tab_labels` (Preferencias → General). Apagada, las pestañas muestran solo el icono y el nombre queda como tooltip. En caliente.
+- **Página Acciones** reescrita: explica qué son (con ejemplos), cómo se usan (clic derecho o Shift+F10, Ctrl+Enter), lista cada acción con dónde aparece y si está disponible o falta su programa, y deja el formato técnico al final.
+- **Idioma español/inglés** (`src/i18n.rs`, ADR-021): `language = "auto" | "es" | "en"` en Preferencias → General, con botón «Reiniciar Canela» (también `canela --restart`). ~200 textos traducidos: ventana, menús, preferencias, panel, notificaciones, ayuda de la terminal, bloques Unicode, categorías y nombres de atajos. Un test falla si un texto marcado no tiene traducción.
+- Nombres de emoji en inglés: columna nueva en `data/emoji.tsv` (al final, opcional), escrita por `tools/gen_emoji.py`. Regenerado con emojibase-data 18.0.0: mismos 1923 emoji y mismas columnas que antes, solo se agrega el nombre en inglés. Test `nombres_en_ingles`.
+- e2e: 61 → 69 (último carácter con Ctrl+1, lista de bloques abierta y cerrada, pestañas sin nombre, `--restart` con `language = en` y vuelta a `es`, ayuda en inglés). El e2e fija `LANGUAGE=es` porque los checks buscan textos en español.
+
+- **Últimos caracteres usados**: fila fija bajo la lista de bloques con los 5 últimos (en cualquier bloque y al buscar). Clic o Ctrl+1…5 los copia y pega; el tooltip da el código y el nombre. Check en e2e.
+
+**Falta a mano**
+- Con el sistema en inglés (`LANG=en_US`), `language = "auto"` pone Canela en inglés: elegir «Español» en Preferencias → General si se prefiere.
+
 
 ### 2026-12-17 — Fase 6: pulido ✅
 **Hecho**

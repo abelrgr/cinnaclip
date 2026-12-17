@@ -43,6 +43,10 @@ pub struct Config {
     pub sounds: bool,
     /// Mostrar el icono de Canela en el panel (bandeja del sistema).
     pub show_tray_icon: bool,
+    /// Mostrar el nombre de cada pestaña (Portapapeles, Emoji, Caracteres) además del icono.
+    pub show_tab_labels: bool,
+    /// Idioma de la interfaz: "auto" (el del sistema), "es" o "en". Se aplica al reiniciar.
+    pub language: String,
     /// Atajos globales elegidos por el usuario, por opción: {"--clipboard" = "<Super>v"}.
     /// Lo que falte usa el atajo por defecto de `shortcuts::SHORTCUTS`.
     pub shortcuts: BTreeMap<String, String>,
@@ -84,6 +88,8 @@ impl Default for Config {
             .collect(),
             excluded_apps: vec![],
             show_tray_icon: true,
+            show_tab_labels: true,
+            language: "auto".into(),
             keep_clipboard: true,
             sounds: false,
             actions: crate::actions::defaults(),
@@ -153,6 +159,9 @@ impl Config {
         if !matches!(self.open_at.as_str(), "center" | "caret") {
             self.open_at = "pointer".into();
         }
+        if !matches!(self.language.as_str(), "es" | "en") {
+            self.language = "auto".into();
+        }
         self.terminal_classes = parse_list(&self.terminal_classes.join("\n"));
         self.excluded_apps = parse_list(&self.excluded_apps.join("\n"));
         self.actions
@@ -189,6 +198,17 @@ mod tests {
         assert_eq!(c.skin_tone, 5);
         assert_eq!(c.open_at, "pointer");
         assert_eq!(c.excluded_apps, vec!["zenity"]);
+    }
+
+    #[test]
+    fn idioma_y_pestanas() {
+        let c = Config::parse("").unwrap();
+        assert_eq!(c.language, "auto");
+        assert!(c.show_tab_labels);
+        let c = Config::parse("language = \"en\"\nshow_tab_labels = false").unwrap();
+        assert_eq!(c.language, "en");
+        assert!(!c.show_tab_labels);
+        assert_eq!(Config::parse("language = \"fr\"").unwrap().language, "auto");
     }
 
     #[test]

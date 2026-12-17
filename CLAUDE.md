@@ -53,6 +53,7 @@ make emoji-data   # regenera data/emoji.tsv desde emojibase
 | `src/x11.rs` | XTest (Ctrl+V simulado), clase de la ventana activa, `_NET_ACTIVE_WINDOW` |
 | `src/actions.rs` | acciones personalizadas (puro): `[[actions]]`, variables, si aplican; se ejecutan sin shell en `ui/clipboard.rs::run_action` |
 | `src/fuzzy.rs` | búsqueda difusa del historial (`nucleo-matcher`) |
+| `src/i18n.rs` | idioma de la interfaz: `tr("texto en español")`, `trf!`, tabla `EN`; un test exige traducción para cada texto marcado |
 | `src/caret.rs` | posición del cursor de texto de la app activa por AT-SPI (`open_at = "caret"`) |
 | `src/shortcuts.rs` | atajos globales de Cinnamon con `gio::Settings` (`--setup-shortcuts`, `--remove-shortcuts`, primer arranque), detección de conflictos |
 | `src/ui/prefs.rs` | ventana de preferencias (`--preferences [PÁGINA]`), atajos editables, recarga en caliente de `config.toml` (`gio::FileMonitor`) |
@@ -72,6 +73,7 @@ make emoji-data   # regenera data/emoji.tsv desde emojibase
 - **Lo que copia la propia app desde emoji/caracteres** se marca en `app.ignore_next` para que no entre al historial.
 - **BD:** nunca edites una migración publicada en `MIGRATIONS`; agrega una nueva al final.
 - **Config:** toda clave nueva necesita valor en `impl Default`; con `#[serde(default)]` los archivos viejos siguen funcionando.
+- **Textos visibles:** siempre en español dentro de `tr("…")`/`trf!` con su traducción en `i18n.rs` (receta 12). Los `debug!` no se traducen.
 - **Datos de emoji:** `data/emoji.tsv` es generado; no editarlo a mano (usa `make emoji-data` / `tools/gen_emoji.py`).
 - No ejecutes `./install.sh`, `make install`, `./uninstall.sh`, `canela --setup-shortcuts` ni `canela --remove-shortcuts` sin pedir confirmación: modifican la sesión real del usuario. Para probar atajos usa `GSETTINGS_BACKEND=keyfile` con un HOME temporal (como `scripts/e2e.sh`).
 - Wayland: fuera de alcance salvo fase específica. Todo asume X11 (`gdk::set_allowed_backends("x11")`).

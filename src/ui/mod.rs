@@ -5,6 +5,8 @@ use crate::clip;
 use crate::config::Config;
 use crate::db::{Db, Filter, Item, KIND_CYCLE, Kind};
 use crate::emoji::{self, Emoji};
+use crate::i18n::tr;
+use crate::trf;
 use crate::x11;
 use gtk::prelude::*;
 use gtk::{gdk, gdk_pixbuf::Pixbuf, gio, glib, pango};
@@ -51,7 +53,11 @@ pub const TAG_COLORS: [(&str, &str, &str); 9] = [
     ("Gris", "#6e6d72", "#c0bfbc"),
 ];
 
-const CLIP_HINT: &str = "Enter copiar · Ctrl+Enter acción · ⇧Enter texto · Ctrl+S fijar · Ctrl+` etiqueta · Supr borrar";
+/// Pestañas de la ventana: (icono, nombre). Sin nombres (`show_tab_labels = false`) queda el icono.
+pub(crate) const TABS: [(&str, &str); 3] =
+    [("📋", "Portapapeles"), ("😀", "Emoji"), ("Ω", "Caracteres")];
+
+pub(crate) const CLIP_HINT: &str = "Enter copiar · Ctrl+Enter acción · ⇧Enter texto · Ctrl+S fijar · Ctrl+` etiqueta · Supr borrar";
 
 pub struct App {
     pub gtk_app: gtk::Application,
@@ -109,6 +115,8 @@ pub struct App {
     char_flow: gtk::FlowBox,
     char_scroll: gtk::ScrolledWindow,
     char_combo: gtk::ComboBoxText,
+    /// Fila fija con los últimos caracteres usados (`RECENT_CHARS`), sobre la grilla.
+    char_recent: gtk::Box,
     char_shown: RefCell<Vec<char>>,
     char_info: gtk::Label,
 }
@@ -212,6 +220,20 @@ fn new_flow() -> gtk::FlowBox {
     f
 }
 
+/// Etiquetas de las pestañas: icono y nombre, o solo el icono (el nombre queda como tooltip).
+fn set_tab_labels(tabs: &[gtk::RadioButton], with_names: bool) {
+    for (t, (icon, name)) in tabs.iter().zip(TABS) {
+        let name = tr(name);
+        if with_names {
+            t.set_label(&format!("{icon} {name}"));
+            t.set_tooltip_text(None);
+        } else {
+            t.set_label(icon);
+            t.set_tooltip_text(Some(name));
+        }
+    }
+}
+
 fn status_label() -> gtk::Label {
     let l = gtk::Label::new(None);
     l.set_xalign(0.0);
@@ -259,10 +281,11 @@ impl App {
         header.set_margin_top(8);
         let tabs_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         tabs_box.style_context().add_class("linked");
-        let t0 = gtk::RadioButton::with_label("📋 Portapapeles");
-        let t1 = gtk::RadioButton::with_label_from_widget(&t0, "😀 Emoji");
-        let t2 = gtk::RadioButton::with_label_from_widget(&t0, "Ω Caracteres");
+        let t0 = gtk::RadioButton::new();
+        let t1 = gtk::RadioButton::from_widget(&t0);
+        let t2 = gtk::RadioButton::from_widget(&t0);
         let tabs = vec![t0, t1, t2];
+        set_tab_labels(&tabs, cfg.show_tab_labels);
         for t in &tabs {
             t.set_mode(false);
             tabs_box.pack_start(t, false, false, 0);
@@ -273,13 +296,13 @@ impl App {
             Some("open-menu-symbolic"),
             gtk::IconSize::Button,
         )));
-        menu_btn.set_tooltip_text(Some("Menú"));
+        menu_btn.set_tooltip_text(Some(tr("Menú")));
         header.pack_end(&menu_btn, false, false, 0);
         let incog_btn = gtk::ToggleButton::with_label("🕶");
         incog_btn.style_context().add_class("incog");
-        incog_btn.set_tooltip_text(Some(
+        incog_btn.set_tooltip_text(Some(tr(
             "Modo incógnito: no guardar lo que se copie (Super+Ctrl+Shift+V)",
-        ));
+        )));
         header.pack_end(&incog_btn, false, false, 0);
         root.pack_start(&header, false, false, 0);
 
@@ -299,9 +322,9 @@ impl App {
         let list = gtk::ListBox::new();
         list.set_selection_mode(gtk::SelectionMode::Single);
         list.set_activate_on_single_click(true);
-        let empty = gtk::Label::new(Some(
+        let empty = gtk::Label::new(Some(tr(
             "Nada por aquí todavía.\nCopia algo y aparecerá en esta lista.",
-        ));
+        )));
         empty.set_justify(gtk::Justification::Center);
         empty.style_context().add_class("dim-label");
         empty.show();
@@ -347,13 +370,13 @@ impl App {
         let cats_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         cats_box.style_context().add_class("linked");
         let recent = gtk::RadioButton::with_label("🕘");
-        recent.set_tooltip_text(Some("Recientes"));
+        recent.set_tooltip_text(Some(tr("Recientes")));
         let favs = gtk::RadioButton::with_label_from_widget(&recent, "★");
-        favs.set_tooltip_text(Some("Favoritos (Ctrl+S sobre un emoji)"));
+        favs.set_tooltip_text(Some(tr("Favoritos (Ctrl+S sobre un emoji)")));
         let mut emoji_cats = vec![recent.clone(), favs];
         for (_, icon, name) in emoji::GROUPS {
             let b = gtk::RadioButton::with_label_from_widget(&recent, icon);
-            b.set_tooltip_text(Some(name));
+            b.set_tooltip_text(Some(tr(name)));
             emoji_cats.push(b);
         }
         for b in &emoji_cats {
@@ -363,7 +386,7 @@ impl App {
         }
         cats_row.pack_start(&cats_box, false, false, 0);
         let tone_btn = gtk::Button::with_label(emoji::TONES[(cfg.skin_tone as usize).min(5)]);
-        tone_btn.set_tooltip_text(Some("Tono de piel"));
+        tone_btn.set_tooltip_text(Some(tr("Tono de piel")));
         cats_row.pack_end(&tone_btn, false, false, 0);
         emoji_page.pack_start(&cats_row, false, false, 0);
         let emoji_flow = new_flow();
@@ -377,14 +400,19 @@ impl App {
         // ---------- Página: caracteres ----------
         let char_page = gtk::Box::new(gtk::Orientation::Vertical, 4);
         let char_combo = gtk::ComboBoxText::new();
-        char_combo.append_text("🕘 Recientes");
+        char_combo.append_text(&format!("🕘 {}", tr("Recientes")));
         for (name, start, _) in chars::BLOCKS {
-            char_combo.append_text(&format!("{name}  ·  U+{start:04X}"));
+            char_combo.append_text(&format!("{}  ·  U+{start:04X}", tr(name)));
         }
         char_combo.set_active(Some(2));
         char_combo.set_margin_start(8);
         char_combo.set_margin_end(8);
         char_page.pack_start(&char_combo, false, false, 0);
+        let char_recent = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+        char_recent.set_margin_start(8);
+        char_recent.set_margin_end(8);
+        char_recent.set_no_show_all(true);
+        char_page.pack_start(&char_recent, false, false, 0);
         let char_flow = new_flow();
         let char_scroll = scrolled(&char_flow);
         char_flow.set_vadjustment(&char_scroll.vadjustment());
@@ -442,6 +470,7 @@ impl App {
             char_flow,
             char_scroll,
             char_combo,
+            char_recent,
             char_shown: RefCell::new(vec![]),
             char_info,
         });
@@ -472,11 +501,11 @@ impl App {
             vb.pack_start(&b, false, false, 0);
             b
         };
-        let clear = add("Limpiar historial (conserva fijados y etiquetados)");
-        let clear_all = add("Borrar TODO el historial…");
-        let prefs = add("Preferencias…");
-        let config = add("Abrir config.toml");
-        let quit = add(&format!("Salir de {}", crate::APP_NAME));
+        let clear = add(tr("Limpiar historial (conserva fijados y etiquetados)"));
+        let clear_all = add(tr("Borrar TODO el historial…"));
+        let prefs = add(tr("Preferencias…"));
+        let config = add(tr("Abrir config.toml"));
+        let quit = add(&trf!("Salir de {}", crate::APP_NAME));
         vb.show_all();
         pop.add(&vb);
         self.menu_btn.set_popover(Some(&pop));
@@ -490,15 +519,16 @@ impl App {
         }));
         clear_all.connect_clicked(weak!(self, app, |b| {
             // Dos pasos, sin diálogos (un diálogo haría perder el foco y cerrar la ventana).
-            if b.label().map(|l| l.starts_with("¿")).unwrap_or(false) {
+            let confirm = tr("¿Seguro? Haz clic otra vez para borrar todo");
+            if b.label().is_some_and(|l| l == confirm) {
                 app.db.clear(true);
                 app.refresh_clipboard();
-                b.set_label("Borrar TODO el historial…");
+                b.set_label(tr("Borrar TODO el historial…"));
                 if let Some(p) = app.menu_btn.popover() {
                     p.popdown()
                 }
             } else {
-                b.set_label("¿Seguro? Haz clic otra vez para borrar todo");
+                b.set_label(confirm);
             }
         }));
         prefs.connect_clicked(weak!(self, app, |_| {
@@ -512,6 +542,30 @@ impl App {
             app.open_config();
         }));
         quit.connect_clicked(weak!(self, app, |_| app.gtk_app.quit()));
+    }
+
+    /// Reinicia Canela (para aplicar el idioma): lanza una instancia nueva que espera a que esta
+    /// suelta su nombre en D-Bus (ver `main`) y luego se cierra. Con `prefs`, la nueva vuelve a
+    /// abrir las preferencias.
+    pub fn restart(&self, prefs: bool) {
+        // Si se reinstaló mientras corría, /proc/self/exe termina en « (deleted)».
+        let Some(exe) =
+            crate::shortcuts::current_exe().map(|e| e.trim_end_matches(" (deleted)").to_string())
+        else {
+            return;
+        };
+        let mut cmd = std::process::Command::new(exe);
+        cmd.arg(crate::AFTER_RESTART);
+        if prefs {
+            cmd.args(["--preferences", "general"]);
+        }
+        match cmd.spawn() {
+            Ok(_) => {
+                crate::debug!("reinicio: instancia nueva lanzada");
+                self.gtk_app.quit();
+            }
+            Err(e) => crate::debug!("reinicio: no se pudo lanzar ({e})"),
+        }
     }
 
     pub fn open_config(&self) {
@@ -530,17 +584,27 @@ impl App {
             let Some(app) = w.upgrade() else {
                 return glib::Propagation::Proceed;
             };
-            let menu_open = app
-                .menu_btn
-                .popover()
-                .map(|p| p.is_visible())
-                .unwrap_or(false);
-            if app.cfg.borrow().hide_on_focus_out
-                && !menu_open
-                && app.shown_at.get().elapsed() > Duration::from_millis(300)
+            if !app.cfg.borrow().hide_on_focus_out
+                || app.shown_at.get().elapsed() <= Duration::from_millis(300)
             {
-                app.hide();
+                return glib::Propagation::Proceed;
             }
+            // La lista desplegable de bloques (ComboBox) abre una ventana propia que toma el
+            // teclado: eso llega como pérdida de foco. Se decide un instante después, cuando la
+            // lista ya figura como abierta o la ventana recuperó el foco.
+            let w = Rc::downgrade(&app);
+            glib::timeout_add_local_once(Duration::from_millis(120), move || {
+                let Some(app) = w.upgrade() else { return };
+                let menu_open = app
+                    .menu_btn
+                    .popover()
+                    .map(|p| p.is_visible())
+                    .unwrap_or(false);
+                let combo_open = app.char_combo.property::<bool>("popup-shown");
+                if !menu_open && !combo_open && !app.window.is_active() {
+                    app.hide();
+                }
+            });
             glib::Propagation::Proceed
         });
         // El macro no devuelve valores, así que las señales de teclado se conectan a mano.
@@ -773,9 +837,9 @@ impl App {
         self.syncing.set(false);
         self.stack.set_visible_child_name(mode.page());
         self.search.set_placeholder_text(Some(match mode {
-            Mode::Clipboard => "Buscar en el historial…",
-            Mode::Emoji => "Buscar emoji (español o inglés)…",
-            Mode::Chars => "Buscar por nombre o código (U+00E9)…",
+            Mode::Clipboard => tr("Buscar en el historial…"),
+            Mode::Emoji => tr("Buscar emoji (español o inglés)…"),
+            Mode::Chars => tr("Buscar por nombre o código (U+00E9)…"),
         }));
         if mode == Mode::Emoji
             && self.emoji_group.get() == -1
@@ -801,14 +865,14 @@ impl App {
         self.incog_btn.set_active(on);
         self.syncing.set(false);
         let n = gio::Notification::new(if on {
-            "Modo incógnito activado"
+            tr("Modo incógnito activado")
         } else {
-            "Modo incógnito desactivado"
+            tr("Modo incógnito desactivado")
         });
         n.set_body(Some(if on {
-            "Lo que copies no se guardará en el historial."
+            tr("Lo que copies no se guardará en el historial.")
         } else {
-            "El historial vuelve a guardar lo que copies."
+            tr("El historial vuelve a guardar lo que copies.")
         }));
         self.gtk_app.send_notification(Some("incognito"), &n);
     }

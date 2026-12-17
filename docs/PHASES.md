@@ -96,7 +96,7 @@ Objetivo: confirmar en el escritorio real lo que en Xvfb no se puede probar, y c
 ## Fase 7 — Distribución
 
 - [ ] 7.1 Release en GitHub con .deb al crear un tag `v*` (extender CI).
-- [ ] 7.2 i18n con gettext (`gettext-rs`): extraer cadenas, inglés como segunda lengua.
+- [x] 7.2 Interfaz en español e inglés, configurable (`language`). Sin gettext: tabla propia (ADR-021). Nombres de emoji en inglés desde emojibase 18.0.0.
 - [ ] 7.3 Icono propio (SVG) en `packaging/icons/` e instalarlo en hicolor.
 - [ ] 7.4 Publicar como "spice" / en el gestor de software de Mint (evaluar requisitos).
 

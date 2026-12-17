@@ -73,6 +73,6 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 | NF-02 | RAM < 80 MB (PSS: costo real, sin contar enteras las bibliotecas compartidas) | ✅ ~20 MB PSS en sesión real; 35 MB de RAM propia con el historial lleno (`make soak`) |
 | NF-03 | Usa el tema del sistema (Mint-Y/X, claro/oscuro) | ✅ GTK3 |
 | NF-04 | Interfaz en español | ✅ |
-| NF-05 | Interfaz traducible (gettext) | ⬜ Fase 7 |
+| NF-05 | Interfaz en español e inglés, configurable (tabla propia, ADR-021) | ✅ |
 | NF-06 | Wayland | ⬜ Fase 8 |
 | NF-07 | Funciona con distribución de teclado latinoamericana/española | ✅ (alternativas a `` ` ``) |
