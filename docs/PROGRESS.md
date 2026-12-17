@@ -4,12 +4,43 @@
 
 ## Estado actual
 
-- **Fase activa:** 3 — Preferencias (Fase 1 con pruebas a mano pendientes; Fase 2 hecha)
-- **Siguiente tarea:** 3.1 Ventana de preferencias. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
+- **Fase activa:** 4 — Indicador en el panel (Fase 1 con pruebas a mano pendientes; Fases 2 y 3 hechas)
+- **Siguiente tarea:** 4.1 Icono de bandeja. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (36 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (54 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — Fase 3: preferencias ✅
+**Hecho**
+- **Config** (`config.rs`): claves nuevas `excluded_apps` y `shortcuts` (atajo elegido por opción, p. ej. `--clipboard = "<Alt><Super>v"`).
+  - `Config::try_load`: si el archivo tiene un error, no cae a los valores por defecto.
+  - `Config::sanitized`: acota valores absurdos escritos a mano (historial ≥ 10, ancho ≥ 320, tono ≤ 5…).
+  - `parse_list`: lee listas una por línea, sin repetidos.
+- **3.2 Recarga en caliente** (`ui/prefs.rs`): un `gio::FileMonitor` vigila `config.toml` y agrupa los cambios 300 ms. Si el archivo tiene un error, se conserva la configuración actual y se anota en el log. Casi todo se lee con `cfg.borrow()` en el momento de usarse, así que basta reemplazar `cfg`; además se aplican al instante el tono del botón, el recorte del historial si bajó el límite y el tamaño y refresco de la ventana visible.
+- **3.4 Lista de exclusión** (`clip::is_excluded`): al cambiar el portapapeles, si `WM_CLASS` de la ventana activa contiene alguna entrada de `excluded_apps` (sin distinguir mayúsculas), no se guarda.
+- **3.1 Ventana de preferencias**: ventana normal con barra lateral y 6 páginas: General, Portapapeles, Emoji, Pegado, Atajos y Avanzado.
+  - Cada control guarda al momento en `config.toml` y se aplica sin reiniciar. Las listas (terminales, apps excluidas) se editan una por línea.
+  - "Restablecer" pide dos clics, sin diálogos modales, y conserva los atajos.
+  - Se abre desde ☰ → Preferencias…, con `canela --preferences [PÁGINA]` o con la acción D-Bus `preferences`. Con PÁGINA abre en esa página con el foco en su primer control, recordado al construir la ventana: `child_focus` en una página nunca mostrada elegía cualquiera, como se vio en el e2e.
+- **3.3 Atajos editables**: en la página Atajos, cada botón espera la combinación nueva (Esc cancela).
+  - Exige Ctrl, Alt o Super (`accel_from`) y se rechaza si la usa otro atajo de Cinnamon, uno personalizado ajeno u otro de Canela (`check_binding`).
+  - Lo elegido se guarda en `config.toml` y se vuelven a registrar todos (`install` es idempotente); `--setup-shortcuts` y el primer arranque lo respetan.
+  - En dev no se puede editar, salvo con el GSettings de prueba (`shortcuts::editable`).
+- Tests: config (7), clip (`apps_excluidas`), shortcuts (`atajos_elegidos_por_el_usuario`, `tecla_pulsada_a_atajo`, `atajo_legible`, `comprueba_conflictos_al_cambiar`). Total 54.
+- e2e: secciones "Configuración en vivo" y "Preferencias".
+  - Recarga con `sed -i` (reemplaza el archivo): `max_history = 10` recorta el historial.
+  - Reescritura en el sitio con `excluded_apps = ["zenity"]`: no guarda con zenity activa, sí sin ella.
+  - Config rota: se conserva la anterior.
+  - `--preferences` abre la ventana.
+  - Atajo cambiado a Super+Alt+V solo con teclado: lo comprueba en GSettings de prueba y en `config.toml`.
+  - Rechazo de Ctrl+Super+V (ya es de emoji) y cierre de la ventana.
+
+**Límite conocido**
+- Con una combinación que Cinnamon ya tiene asignada como atajo global, Cinnamon la intercepta antes de que llegue a la ventana de preferencias: no se puede capturar. Primero hay que liberarla en Configuración → Teclado. Pasa igual en cualquier app.
+
+**Falta a mano**
+- En Cinnamon real: cambiar un atajo desde Preferencias → Atajos y comprobar que funciona al momento y que aparece en Configuración → Teclado → Atajos → Personalizados.
 
 ### 2026-12-17 — Fase 2: atajos nativos, conflictos y primer arranque ✅
 **Hecho**
@@ -154,7 +185,7 @@ y traía un binario en `bin/`. Todo lo que este archivo decía de la sesión ini
 
 **Problemas conocidos**
 - Buscar "corazon" pone 💔 antes que ❤️ (ranking; tarea 6.8).
-- Los cambios en `config.toml` requieren reiniciar (`canela --quit && canela &`) hasta la tarea 3.2.
+- ~~Los cambios en `config.toml` requieren reiniciar~~: recarga en caliente desde la 3.2.
 - Si la app de origen se cierra, lo copiado allí deja de estar en el portapapeles (sigue en el historial; elegirlo lo restaura). ADR-009.
 - ~~Iconos simbólicos que caen a color~~: verificado en 1.5 con Mint-Y-Sand; solo fallaba el de código (`text-x-script-symbolic` no existe en ningún tema), cambiado.
 

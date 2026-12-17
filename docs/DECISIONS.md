@@ -65,3 +65,8 @@ Ver receta 10 de `EXTENDING.md` para renombrar.
 **Contexto:** con un solo color por etiqueta, ningún juego de 9 colores reconocibles pasa 3:1 (WCAG, elementos no textuales) a la vez sobre fondos blancos y sobre los grises oscuros de Mint-Y-Dark y Mint-L-Dark.
 **Decisión:** dos variantes por etiqueta en `TAG_COLORS` (clara y oscura). La que se usa depende de la luminancia de `theme_base_color` (< 0,18 = oscuro), y el CSS se regenera si cambia el tema. Los colores de selección y de texto son del tema: Canela no los cambia, solo evita empeorarlos (sin opacidad en la fila seleccionada).
 **Consecuencias:** la misma etiqueta cambia un poco de tono entre temas claros y oscuros. El contraste se verifica en tests (`theme::tests`) y con `make themes`.
+
+### ADR-016 · Preferencias = editor de config.toml; los atajos elegidos viven en la config
+**Contexto:** la ventana de preferencias, la edición a mano de `config.toml` y `--setup-shortcuts` (que corre `install.sh`) tienen que estar de acuerdo.
+**Decisión:** `config.toml` es la única fuente. La ventana de preferencias solo escribe el archivo y aplica el cambio; un `gio::FileMonitor` recarga cualquier cambio externo, y uno inválido no pisa la configuración en uso. Los atajos elegidos se guardan en `[shortcuts]` (por opción) y todo registro de atajos (preferencias, `--setup-shortcuts`, primer arranque) los usa, así que reinstalar no los devuelve a los de fábrica. Las preferencias son una ventana normal (no un popover): se abre ocultando la emergente, así que no choca con `hide_on_focus_out`.
+**Consecuencias:** cambiar el formato de una clave exige `#[serde(alias)]` (ver EXTENDING). En dev los atajos no se editan contra la sesión real.

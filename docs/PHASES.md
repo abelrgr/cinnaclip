@@ -45,12 +45,12 @@ Objetivo: confirmar en el escritorio real lo que en Xvfb no se puede probar, y c
 
 ---
 
-## Fase 3 — Preferencias
+## Fase 3 — Preferencias ✅ (2026-12-17; falta probar a mano en Cinnamon real la captura de atajos)
 
-- [ ] **3.1 Ventana de preferencias** (ventana normal, no popover; se abre desde el menú ☰ y con `canela --preferences`): todas las claves de `Config` agrupadas (General, Portapapeles, Emoji, Pegado, Avanzado).
-- [ ] **3.2 Recarga en caliente:** `gio::FileMonitor` sobre `config.toml`; aplicar tamaño, posición, tono, etc. sin reiniciar.
-- [ ] **3.3 Atajos globales editables** desde preferencias (captura de tecla → reescribir el custom keybinding).
-- [ ] **3.4 Lista de exclusión:** no guardar lo copiado desde ciertas apps (por `WM_CLASS` de la ventana activa al copiar).
+- [x] **3.1 Ventana de preferencias** (ventana normal, no popover; se abre desde el menú ☰ y con `canela --preferences`): todas las claves de `Config` agrupadas (General, Portapapeles, Emoji, Pegado, Avanzado).
+- [x] **3.2 Recarga en caliente:** `gio::FileMonitor` sobre `config.toml`; aplicar tamaño, posición, tono, etc. sin reiniciar.
+- [x] **3.3 Atajos globales editables** desde preferencias (captura de tecla → reescribir el custom keybinding).
+- [x] **3.4 Lista de exclusión:** no guardar lo copiado desde ciertas apps (por `WM_CLASS` de la ventana activa al copiar).
 
 ---
 

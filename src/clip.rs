@@ -153,9 +153,29 @@ pub fn start(app: &Rc<App>) {
     });
 }
 
+/// ¿La clase de la ventana activa (`WM_CLASS`, "instancia clase") es de una app excluida?
+pub fn is_excluded(class: &str, excluded: &[String]) -> bool {
+    let class = class.to_lowercase();
+    excluded
+        .iter()
+        .any(|e| !e.trim().is_empty() && class.contains(&e.trim().to_lowercase()))
+}
+
 fn on_change(app: &Rc<App>) {
     if app.incognito.get() {
         crate::debug!("portapapeles: cambio ignorado (incógnito)");
+        return;
+    }
+    // Lista de exclusión (3.4): quien copia es la ventana activa en este momento.
+    let excluded = app.cfg.borrow().excluded_apps.clone();
+    if !excluded.is_empty()
+        && let Some(class) = crate::x11::active_window_class()
+        && is_excluded(&class, &excluded)
+    {
+        crate::debug!(
+            "portapapeles: cambio ignorado (app excluida: {})",
+            class.trim()
+        );
         return;
     }
     let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
@@ -289,6 +309,17 @@ mod tests {
         assert!(is_code("let x = foo(); return x;"));
         assert!(!is_code("Hola, ¿cómo estás? Nos vemos mañana."));
         assert!(!is_code("Lista:\n- pan\n- leche"));
+    }
+
+    #[test]
+    fn apps_excluidas() {
+        let ex = vec!["keepassxc".to_string(), "Bitwarden".to_string()];
+        assert!(is_excluded("keepassxc keepassxc ", &ex));
+        assert!(is_excluded("org.keepassxc.KeePassXC KeePassXC", &ex));
+        assert!(is_excluded("bitwarden Bitwarden", &ex));
+        assert!(!is_excluded("firefox Firefox", &ex));
+        assert!(!is_excluded("firefox", &["".to_string(), "  ".to_string()]));
+        assert!(!is_excluded("firefox", &[]));
     }
 
     #[test]

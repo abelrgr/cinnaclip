@@ -58,7 +58,10 @@ Uso: canela [OPCIÓN]
   -i, --incognito    Activar/desactivar el modo incógnito
       --clear        Limpiar historial (conserva fijados y etiquetados)
       --clear-all    Borrar todo el historial
-      --config       Abrir el archivo de configuración
+  -p, --preferences [PÁGINA]
+                     Abrir las preferencias (general, portapapeles, emoji, pegado,
+                     atajos, avanzado)
+      --config       Abrir el archivo de configuración (config.toml)
   -q, --quit         Cerrar Canela
       --setup-shortcuts [RUTA]
                      Registrar los atajos globales en Cinnamon (apuntan a RUTA o a este
@@ -69,7 +72,7 @@ Uso: canela [OPCIÓN]
   -v, --version      Mostrar la versión
 
 D-Bus (acciones de GApplication en io.github.canela.Canela; en dev, ...Canela.Devel):
-  toggle(s: clipboard|emoji|chars), hide, incognito, clear-history(b), quit
+  toggle(s: clipboard|emoji|chars), hide, incognito, clear-history(b), preferences, quit
 ";
 
 fn handle(app: &Rc<App>, args: &[String], remote: bool) {
@@ -89,6 +92,7 @@ fn handle(app: &Rc<App>, args: &[String], remote: bool) {
             app.refresh_clipboard();
         }
         Some("--config") => app.open_config(),
+        Some("-p" | "--preferences") => app.show_preferences(args.get(1).map(String::as_str)),
         Some("-q" | "--quit") => app.gtk_app.quit(),
         Some(other) => eprintln!("Opción desconocida: {other} (usa --help)"),
     }
@@ -138,6 +142,15 @@ fn add_actions(app: &Rc<App>) {
     });
     gapp.add_action(&clear);
 
+    let prefs = gio::SimpleAction::new("preferences", None);
+    let w = Rc::downgrade(app);
+    prefs.connect_activate(move |_, _| {
+        if let Some(app) = w.upgrade() {
+            app.show_preferences(None);
+        }
+    });
+    gapp.add_action(&prefs);
+
     let quit = gio::SimpleAction::new("quit", None);
     let g = gapp.clone();
     quit.connect_activate(move |_, _| g.quit());
@@ -152,9 +165,10 @@ fn welcome(app: &Rc<App>) {
         debug!("primer arranque (dev): no se registran atajos");
         return;
     }
-    let body = match current_exe()
+    let overrides = app.cfg.borrow().shortcuts.clone();
+    let body = match shortcuts::current_exe()
         .ok_or_else(|| "sin ruta".to_string())
-        .and_then(|e| shortcuts::install(&e))
+        .and_then(|e| shortcuts::install(&e, &overrides))
     {
         Ok(p) if p.conflicts.is_empty() => {
             "Super+V abre el historial del portapapeles, Super+Ctrl+V los emoji y Super+Ctrl+C \
@@ -183,12 +197,6 @@ fn welcome(app: &Rc<App>) {
     let n = gio::Notification::new("Canela está lista");
     n.set_body(Some(&body));
     app.gtk_app.send_notification(Some("bienvenida"), &n);
-}
-
-fn current_exe() -> Option<String> {
-    std::env::current_exe()
-        .ok()
-        .map(|p| p.to_string_lossy().into_owned())
 }
 
 /// Imprime el resultado de registrar o quitar los atajos (mismo formato que el viejo shortcuts.py).
@@ -229,12 +237,17 @@ fn main() -> glib::ExitCode {
         }
         // Atajos: no necesitan la instancia ni la pantalla, solo GSettings.
         Some("--setup-shortcuts") => {
-            let exe = args.get(1).cloned().or_else(current_exe);
+            let exe = args.get(1).cloned().or_else(shortcuts::current_exe);
             let Some(exe) = exe else {
                 eprintln!("No se pudo saber la ruta de canela; pásala: --setup-shortcuts RUTA");
                 return glib::ExitCode::FAILURE;
             };
-            return report(shortcuts::install(&exe));
+            // Los atajos elegidos en preferencias (si hay config.toml; sin crearlo, para no
+            // saltarse el primer arranque).
+            let overrides = config::Config::try_load()
+                .map(|c| c.shortcuts)
+                .unwrap_or_default();
+            return report(shortcuts::install(&exe, &overrides));
         }
         Some("--remove-shortcuts") => return report(shortcuts::remove()),
         _ => {}

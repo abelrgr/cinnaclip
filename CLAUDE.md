@@ -47,11 +47,12 @@ make emoji-data   # regenera data/emoji.tsv desde emojibase
 | `src/ui/keys.rs` | TODOS los atajos dentro de la ventana (`on_key_press`) |
 | `src/clip.rs` | vigila `owner-change` del portapapeles, decide tipo (archivo/imagen/texto) y clasifica texto (`detect_kind`) |
 | `src/db.rs` | SQLite: `Kind`, `Item`, `Filter`, migraciones versionadas, CRUD, recientes |
-| `src/config.rs` | `Config` (TOML con `#[serde(default)]`) |
+| `src/config.rs` | `Config` (TOML con `#[serde(default)]`), `try_load`/`sanitized`; también `excluded_apps` y `[shortcuts]` |
 | `src/emoji.rs` | datos embebidos `data/emoji.tsv`, búsqueda es/en sin tildes, tonos |
 | `src/chars.rs` | bloques Unicode, índice de nombres (perezoso), búsqueda por nombre/código |
 | `src/x11.rs` | XTest (Ctrl+V simulado), clase de la ventana activa, `_NET_ACTIVE_WINDOW` |
 | `src/shortcuts.rs` | atajos globales de Cinnamon con `gio::Settings` (`--setup-shortcuts`, `--remove-shortcuts`, primer arranque), detección de conflictos |
+| `src/ui/prefs.rs` | ventana de preferencias (`--preferences [PÁGINA]`), atajos editables, recarga en caliente de `config.toml` (`gio::FileMonitor`) |
 | `src/ui/theme.rs` | contraste WCAG, paleta de etiquetas clara/oscura según el tema, CSS de la ventana |
 | `packaging/` | plantillas `.desktop.in` (`@BIN@`) |
 | `scripts/e2e.sh` | prueba de punta a punta con asserts (bus D-Bus propio sin activación: `scripts/e2e/session-bus.conf`, ADR-013) |

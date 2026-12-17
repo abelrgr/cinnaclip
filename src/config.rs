@@ -1,5 +1,6 @@
 //! Configuración en ~/.config/canela/config.toml (`canela-dev` en dev; se crea con valores por defecto).
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -29,6 +30,12 @@ pub struct Config {
     pub save_images: bool,
     /// Clases de ventana (WM_CLASS) que pegan con Ctrl+Shift+V.
     pub terminal_classes: Vec<String>,
+    /// No guardar lo que se copie mientras la ventana activa sea de estas apps (WM_CLASS, sin
+    /// distinguir mayúsculas; basta con que la contenga). Ej.: ["keepassxc", "bitwarden"].
+    pub excluded_apps: Vec<String>,
+    /// Atajos globales elegidos por el usuario, por opción: {"--clipboard" = "<Super>v"}.
+    /// Lo que falte usa el atajo por defecto de `shortcuts::SHORTCUTS`.
+    pub shortcuts: BTreeMap<String, String>,
 }
 
 impl Default for Config {
@@ -65,8 +72,22 @@ impl Default for Config {
             .iter()
             .map(|s| s.to_string())
             .collect(),
+            excluded_apps: vec![],
+            shortcuts: BTreeMap::new(),
         }
     }
+}
+
+/// Lista escrita una por línea (o separada por comas) → minúsculas, sin vacíos ni repetidos.
+pub fn parse_list(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for item in text.split(['\n', ',']) {
+        let item = item.trim().to_lowercase();
+        if !item.is_empty() && !out.contains(&item) {
+            out.push(item);
+        }
+    }
+    out
 }
 
 pub fn dir() -> PathBuf {
@@ -78,18 +99,49 @@ pub fn path() -> PathBuf {
 }
 
 impl Config {
+    /// Carga config.toml; si no existe, lo crea con los valores por defecto.
     pub fn load() -> Self {
-        match std::fs::read_to_string(path()) {
-            Ok(s) => toml::from_str(&s).unwrap_or_else(|e| {
-                eprintln!("config.toml inválido ({e}); usando valores por defecto");
-                Config::default()
-            }),
-            Err(_) => {
-                let c = Config::default();
-                c.save();
-                c
-            }
+        if !path().exists() {
+            let c = Config::default();
+            c.save();
+            return c;
         }
+        Self::try_load().unwrap_or_else(|e| {
+            eprintln!("{e}; usando valores por defecto");
+            Config::default()
+        })
+    }
+
+    /// Lee config.toml sin crearlo ni caer a los valores por defecto: para la recarga en caliente
+    /// (si el archivo quedó a medio escribir o con un error, se conserva la configuración actual)
+    /// y para `--setup-shortcuts` (que no debe crear el archivo y saltarse el primer arranque).
+    pub fn try_load() -> Result<Self, String> {
+        let s = std::fs::read_to_string(path())
+            .map_err(|e| format!("no se pudo leer config.toml ({e})"))?;
+        Self::parse(&s)
+    }
+
+    pub fn parse(s: &str) -> Result<Self, String> {
+        toml::from_str::<Config>(s)
+            .map(Config::sanitized)
+            .map_err(|e| format!("config.toml inválido ({})", e.message()))
+    }
+
+    /// Acota valores fuera de rango (escritos a mano en el TOML) a algo usable.
+    pub fn sanitized(mut self) -> Self {
+        self.max_history = self.max_history.clamp(10, 100_000);
+        self.paste_delay_ms = self.paste_delay_ms.min(5_000);
+        self.width = self.width.clamp(320, 4000);
+        self.height = self.height.clamp(300, 4000);
+        self.skin_tone = self.skin_tone.min(5);
+        self.emoji_max_version = self.emoji_max_version.clamp(1.0, 99.0);
+        self.max_text_bytes = self.max_text_bytes.clamp(1_000, 100_000_000);
+        if self.open_at != "center" {
+            self.open_at = "pointer".into();
+        }
+        self.terminal_classes = parse_list(&self.terminal_classes.join("\n"));
+        self.excluded_apps = parse_list(&self.excluded_apps.join("\n"));
+        self
     }
 
     pub fn save(&self) {
@@ -103,6 +155,42 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listas_una_por_linea() {
+        assert_eq!(
+            parse_list(" KeePassXC \n\nbitwarden, keepassxc\n"),
+            vec!["keepassxc", "bitwarden"]
+        );
+        assert!(parse_list("  \n , ").is_empty());
+    }
+
+    #[test]
+    fn valores_fuera_de_rango_se_acotan() {
+        let c = Config::parse("max_history = 0\nwidth = 5\nskin_tone = 9\nopen_at = \"arriba\"\nexcluded_apps = [\"Zenity\", \"zenity\"]").unwrap();
+        assert_eq!(c.max_history, 10);
+        assert_eq!(c.width, 320);
+        assert_eq!(c.skin_tone, 5);
+        assert_eq!(c.open_at, "pointer");
+        assert_eq!(c.excluded_apps, vec!["zenity"]);
+    }
+
+    #[test]
+    fn archivo_con_error_no_pisa_la_config() {
+        assert!(Config::parse("max_history = \"muchos\"").is_err());
+        assert!(Config::parse("width = 500\n[sin cerrar").is_err());
+    }
+
+    #[test]
+    fn atajos_elegidos_por_el_usuario() {
+        let c = Config::parse("[shortcuts]\n\"--clipboard\" = \"<Super><Alt>v\"").unwrap();
+        assert_eq!(
+            c.shortcuts.get("--clipboard").map(String::as_str),
+            Some("<Super><Alt>v")
+        );
+        let back = Config::parse(&toml::to_string_pretty(&c).unwrap()).unwrap();
+        assert_eq!(back.shortcuts, c.shortcuts);
+    }
 
     #[test]
     fn valores_por_defecto() {

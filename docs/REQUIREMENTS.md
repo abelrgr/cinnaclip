@@ -26,6 +26,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 | CB-16 | Conservar el contenido cuando la app de origen se cierra | ⬜ | 6 |
 | CB-17 | Pegar como texto plano | ⬜ | 6 |
 | CB-18 | Sonidos de copiado (opcional) | ⬜ | 6 |
+| CB-19 | No guardar lo copiado desde ciertas apps (lista de exclusión por WM_CLASS) | ✅ | 3 |
 
 ## Emoji
 
@@ -54,15 +55,15 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 |---|---|---|---|
 | IN-01 | Atajos globales Super+V, Super+Ctrl+V, Super+Ctrl+C, Super+Ctrl+Shift+V | ✅ | 0 |
 | IN-02 | Atajos editables | ✅ (en Configuración de Cinnamon) | 0 |
-| IN-03 | Atajos internos editables desde la app | ⬜ | 3 |
+| IN-03 | Atajos globales editables desde la app | ✅ (Preferencias → Atajos) | 3 |
 | IN-04 | Interfaz D-Bus: Toggle, Show, Hide, ClearHistory(b) | ✅ (`org.gtk.Actions`) | 0 |
 | IN-05 | Indicador en el panel | ⬜ | 4 |
-| IN-06 | Ventana de preferencias | ⬜ | 3 |
+| IN-06 | Ventana de preferencias | ✅ (`canela --preferences`) | 3 |
 | IN-07 | Arranque automático | ✅ | 0 |
 | IN-08 | Instalación sin root para el usuario | ✅ | 0 |
 | IN-09 | Paquete .deb | ✅ | 0 |
 | IN-10 | Registro de atajos sin Python (nativo) | ⬜ | 2 |
-| IN-11 | Recarga de configuración sin reiniciar | ⬜ | 3 |
+| IN-11 | Recarga de configuración sin reiniciar | ✅ | 3 |
 
 ## No funcionales
 

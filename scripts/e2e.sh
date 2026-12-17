@@ -27,7 +27,10 @@ SANDBOX="$(mktemp -d /tmp/canela-e2e.XXXXXX)"
 export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile  # sin bus de accesibilidad (el bus de prueba no activa servicios)
 export HOME="$SANDBOX" XDG_DATA_HOME="$SANDBOX/data" XDG_CONFIG_HOME="$SANDBOX/config"
 mkdir -p "$OUT" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
-case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db" ;; *) DB="$XDG_DATA_HOME/canela/history.db" ;; esac
+case "$BIN" in
+  */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db"; CFG="$XDG_CONFIG_HOME/canela-dev/config.toml" ;;
+  *) DB="$XDG_DATA_HOME/canela/history.db"; CFG="$XDG_CONFIG_HOME/canela/config.toml" ;;
+esac
 
 fails=0
 ok()   { echo "  ✓ $1"; }
@@ -139,6 +142,50 @@ check "no guarda lo marcado como secreto" "$(sqlite3 "$DB" "select count(*) from
 scripts/e2e/copy-secret.py "control-sin-pista" --no-hint & s2=$!; sleep 1
 check "sin la pista sí se guarda" "$(sqlite3 "$DB" "select count(*) from items where content='control-sin-pista'")" "1"
 copy "fin de secretos"; wait "$s1" "$s2" 2>/dev/null  # al perder el portapapeles terminan
+
+echo "Configuración en vivo (Fase 3)"
+cp "$CFG" "$SANDBOX/config.bak"
+for i in $(seq 1 15); do copy "relleno $i"; done
+# sed -i reemplaza el archivo (como muchos editores): la recarga debe verlo igual.
+sed -i 's/^max_history = .*/max_history = 10/' "$CFG"; sleep 1.2
+check "recarga en caliente: max_history = 10 recorta el historial" \
+  "$(sqlite3 "$DB" "select count(*) from items where pinned = 0 and tag is null")" "10"
+# Reescritura en el mismo archivo (como un editor que guarda en el sitio).
+new=$(sed 's/^excluded_apps = .*/excluded_apps = ["zenity"]/' "$CFG"); printf '%s\n' "$new" >"$CFG"; sleep 1.2
+zenity --entry --title=Excluida --text=Excluida >/dev/null 2>&1 & ZPID=$!
+sleep 1.5
+copy "copiado con zenity activa"
+check "no guarda lo copiado desde una app excluida" "$(sqlite3 "$DB" "select count(*) from items where content = 'copiado con zenity activa'")" "0"
+kill "$ZPID" 2>/dev/null; sleep 0.5
+copy "copiado sin zenity"
+check "sí guarda lo copiado desde otra app" "$(sqlite3 "$DB" "select count(*) from items where content = 'copiado sin zenity'")" "1"
+printf 'max_history = "muchos"\n' >"$CFG"; sleep 1.2
+copy "tras config rota"
+check "config con error: se conserva la anterior" \
+  "$(grep -q 'se conserva la configuración actual' "$OUT/daemon.log" && sqlite3 "$DB" "select count(*) from items where content = 'tras config rota'")" "1"
+cp "$SANDBOX/config.bak" "$CFG"; sleep 1.2
+
+echo "Preferencias"
+"$BIN" --preferences; sleep 1
+PW=$(xdotool search --onlyvisible --name 'Preferencias de Canela' | head -1)
+check "--preferences abre la ventana" "$([ -n "$PW" ] && echo sí)" "sí"
+if [ -n "$PW" ] && [ -n "${KB:-}" ] && gsettings list-schemas 2>/dev/null | grep -x "$KB" >/dev/null && [[ "$BIN" != */debug/* ]]; then
+  "$BIN" --setup-shortcuts "$BIN" >/dev/null
+  clip_binding() { for id in $(ids); do gsettings get "$(entry "$id")" command | grep -- '--clipboard' >/dev/null && gsettings get "$(entry "$id")" binding; done; }
+  # Abrir en la página de atajos: el foco queda en el primer botón (portapapeles).
+  "$BIN" --preferences atajos; sleep 0.8
+  xdotool windowactivate --sync "$PW"; sleep 0.3
+  import -window "$PW" "$OUT/06-preferencias-atajos.png"
+  xdotool key Return; sleep 0.3; xdotool key super+alt+v; sleep 1
+  check "atajo cambiado desde preferencias (GSettings)" "$(clip_binding)" "['<Alt><Super>v']"
+  check "y guardado en config.toml" "$(grep -cE -- '^"?--clipboard"? = "<Alt><Super>v"' "$CFG")" "1"
+  xdotool key Return; sleep 0.3; xdotool key ctrl+super+v; sleep 1
+  check "no acepta un atajo que ya usa otro (emoji)" "$(clip_binding)" "['<Alt><Super>v']"
+  import -window "$PW" "$OUT/07-preferencias-conflicto.png"
+  "$BIN" --remove-shortcuts >/dev/null
+fi
+[ -n "$PW" ] && { xdotool windowactivate --sync "$PW"; xdotool key alt+F4; sleep 0.5; }
+check "la ventana de preferencias se cierra" "$(xdotool search --onlyvisible --name 'Preferencias de Canela' | head -1)" ""
 
 echo "Limpiar"
 "$BIN" --clear; sleep 0.3

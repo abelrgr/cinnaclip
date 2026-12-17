@@ -83,6 +83,13 @@ pub struct App {
     /// CSS de la ventana (se recarga si cambia el tema) y si el tema actual es oscuro.
     css: gtk::CssProvider,
     dark: Cell<bool>,
+    /// Vigilancia de config.toml (3.2); hay que guardarla o deja de avisar.
+    config_monitor: RefCell<Option<gio::FileMonitor>>,
+    reload_pending: Cell<bool>,
+    /// Ventana de preferencias, si está abierta (3.1).
+    prefs: RefCell<Option<Prefs>>,
+    /// Atajo (índice en `shortcuts::SHORTCUTS`) que espera una combinación nueva (3.3).
+    capturing: Cell<Option<usize>>,
     // Emoji
     emoji_flow: gtk::FlowBox,
     emoji_scroll: gtk::ScrolledWindow,
@@ -97,6 +104,14 @@ pub struct App {
     char_combo: gtk::ComboBoxText,
     char_shown: RefCell<Vec<char>>,
     char_info: gtk::Label,
+}
+
+/// Ventana de preferencias abierta: la ventana, sus páginas y el primer control de cada una.
+#[derive(Clone)]
+pub(crate) struct Prefs {
+    window: gtk::Window,
+    stack: gtk::Stack,
+    first: HashMap<String, gtk::Widget>,
 }
 
 /// Clona una referencia débil a la App dentro de un closure de señal.
@@ -117,6 +132,7 @@ mod chars_page;
 mod clipboard;
 mod emoji_page;
 mod keys;
+mod prefs;
 mod theme;
 
 const CSS: &str = r#"
@@ -369,6 +385,10 @@ impl App {
             thumbs: RefCell::new(HashMap::new()),
             css: provider,
             dark: Cell::new(false),
+            config_monitor: RefCell::new(None),
+            reload_pending: Cell::new(false),
+            prefs: RefCell::new(None),
+            capturing: Cell::new(None),
             emoji_flow,
             emoji_scroll,
             emoji_cats,
@@ -384,6 +404,7 @@ impl App {
         });
         app.apply_theme_css();
         app.watch_theme();
+        app.watch_config();
         app.build_menu();
         app.connect_signals();
         app.window.realize();
@@ -408,7 +429,8 @@ impl App {
         };
         let clear = add("Limpiar historial (conserva fijados y etiquetados)");
         let clear_all = add("Borrar TODO el historial…");
-        let config = add("Abrir configuración");
+        let prefs = add("Preferencias…");
+        let config = add("Abrir config.toml");
         let quit = add(&format!("Salir de {}", crate::APP_NAME));
         vb.show_all();
         pop.add(&vb);
@@ -433,6 +455,12 @@ impl App {
             } else {
                 b.set_label("¿Seguro? Haz clic otra vez para borrar todo");
             }
+        }));
+        prefs.connect_clicked(weak!(self, app, |_| {
+            if let Some(p) = app.menu_btn.popover() {
+                p.popdown()
+            }
+            app.show_preferences(None);
         }));
         config.connect_clicked(weak!(self, app, |_| {
             app.hide();

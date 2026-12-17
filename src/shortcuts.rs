@@ -7,7 +7,10 @@
 //! `remove` solo leen y escriben GSettings.
 use gtk::gio;
 use gtk::gio::prelude::*;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Atajos elegidos por el usuario (`Config::shortcuts`): opción → atajo.
+pub type Overrides = BTreeMap<String, String>;
 
 /// (título, opción de la línea de comandos, atajo)
 pub const SHORTCUTS: [(&str, &str, &str); 4] = [
@@ -87,6 +90,20 @@ pub struct Plan {
     pub list: Vec<String>,
 }
 
+/// Atajo efectivo de una opción: el elegido por el usuario o el de `SHORTCUTS`.
+pub fn binding_for(flag: &str, overrides: &Overrides) -> String {
+    overrides
+        .get(flag)
+        .cloned()
+        .or_else(|| {
+            SHORTCUTS
+                .iter()
+                .find(|s| s.1 == flag)
+                .map(|s| s.2.to_string())
+        })
+        .unwrap_or_default()
+}
+
 /// Planifica la instalación. `others` son los atajos que no son de Canela: (quién, atajos).
 /// Con `exe = None` planifica la desinstalación (solo borra lo de Canela).
 pub fn plan(
@@ -94,6 +111,7 @@ pub fn plan(
     customs: &[Custom],
     others: &[(String, Vec<String>)],
     exe: Option<&str>,
+    overrides: &Overrides,
 ) -> Plan {
     let ours = |id: &str| customs.iter().any(|c| c.id == id && is_ours(&c.command));
     let mut p = Plan {
@@ -109,7 +127,9 @@ pub fn plan(
     };
     let mut used: BTreeSet<String> = p.list.iter().cloned().collect();
     let mut n = 0;
-    for (title, flag, binding) in SHORTCUTS {
+    for (title, flag, _) in SHORTCUTS {
+        let binding = binding_for(flag, overrides);
+        let binding = binding.as_str();
         let key = normalize(binding);
         if let Some((who, _)) = others.iter().find(|(_, bs)| {
             bs.iter()
@@ -129,6 +149,115 @@ pub fn plan(
             .push((id, title.into(), format!("{exe} {flag}"), binding.into()));
     }
     p
+}
+
+/// Atajo en formato de Cinnamon a partir de una tecla pulsada. `None` si no lleva Ctrl, Alt ni
+/// Super (un atajo global sin ellos taparía la tecla en todas las apps) o si es solo un modificador.
+pub fn accel_from(ctrl: bool, alt: bool, shift: bool, sup: bool, key: &str) -> Option<String> {
+    let key = key.trim();
+    let modifier_only = key.is_empty()
+        || [
+            "Control",
+            "Shift",
+            "Alt",
+            "Super",
+            "Meta",
+            "Hyper",
+            "ISO_Level3",
+        ]
+        .iter()
+        .any(|m| key.starts_with(m));
+    if modifier_only || !(ctrl || alt || sup) {
+        return None;
+    }
+    let mut s = String::new();
+    if ctrl {
+        s.push_str("<Primary>");
+    }
+    if alt {
+        s.push_str("<Alt>");
+    }
+    if sup {
+        s.push_str("<Super>");
+    }
+    if shift {
+        s.push_str("<Shift>");
+    }
+    let key = if key.chars().count() == 1 {
+        key.to_lowercase()
+    } else {
+        key.to_string()
+    };
+    s.push_str(&key);
+    Some(s)
+}
+
+/// Para mostrar: `<Primary><Super>v` → `Ctrl+Super+V`.
+pub fn pretty(accel: &str) -> String {
+    let mut rest = accel.trim();
+    let mut parts: Vec<String> = Vec::new();
+    while let Some(r) = rest.strip_prefix('<') {
+        let Some(end) = r.find('>') else { break };
+        parts.push(match r[..end].to_ascii_lowercase().as_str() {
+            "primary" | "control" | "ctrl" => "Ctrl".into(),
+            "alt" | "mod1" => "Alt".into(),
+            "super" | "mod4" => "Super".into(),
+            "shift" => "Shift".into(),
+            m => m.to_string(),
+        });
+        rest = &r[end + 1..];
+    }
+    if rest.is_empty() {
+        return "Sin atajo".into();
+    }
+    parts.push(if rest.chars().count() == 1 {
+        rest.to_uppercase()
+    } else {
+        rest.to_string()
+    });
+    parts.join("+")
+}
+
+/// ¿Se puede usar `accel` para la opción `flag`? `Err(quién)` si ya lo usa otro atajo: uno ajeno
+/// (`others`) u otro de Canela.
+pub fn check_binding(
+    flag: &str,
+    accel: &str,
+    others: &[(String, Vec<String>)],
+    overrides: &Overrides,
+) -> Result<(), String> {
+    let key = normalize(accel).ok_or("atajo vacío")?;
+    for (title, f, _) in SHORTCUTS {
+        if f != flag && normalize(&binding_for(f, overrides)).as_deref() == Some(key.as_str()) {
+            return Err(format!("«{title}»"));
+        }
+    }
+    match others.iter().find(|(_, bs)| {
+        bs.iter()
+            .any(|b| normalize(b).as_deref() == Some(key.as_str()))
+    }) {
+        Some((who, _)) => Err(who.clone()),
+        None => Ok(()),
+    }
+}
+
+/// Comprueba `accel` contra los atajos actuales del escritorio.
+pub fn check(flag: &str, accel: &str, overrides: &Overrides) -> Result<(), String> {
+    let others = if available() { read().2 } else { vec![] };
+    check_binding(flag, accel, &others, overrides)
+}
+
+/// ¿Se pueden cambiar los atajos desde esta compilación? En dev no (apuntarían a target/debug y
+/// reemplazarían a los de la Canela instalada), salvo contra el GSettings de prueba de los tests.
+pub fn editable() -> bool {
+    !cfg!(debug_assertions) || std::env::var("GSETTINGS_BACKEND").as_deref() == Ok("keyfile")
+}
+
+/// Ruta de este binario, para el comando de los atajos.
+pub fn current_exe() -> Option<String> {
+    std::env::current_exe()
+        .ok()
+        .map(|p| p.to_string_lossy().into_owned())
 }
 
 fn schema(id: &str) -> Option<gio::SettingsSchema> {
@@ -222,12 +351,12 @@ fn apply(p: &Plan) {
 }
 
 /// Registra (o vuelve a registrar) los atajos de Canela apuntando a `exe`. Idempotente.
-pub fn install(exe: &str) -> Result<Plan, String> {
+pub fn install(exe: &str, overrides: &Overrides) -> Result<Plan, String> {
     if !available() {
         return Err("no se encontró Cinnamon (esquema org.cinnamon.desktop.keybindings)".into());
     }
     let (list, customs, others) = read();
-    let p = plan(&list, &customs, &others, Some(exe));
+    let p = plan(&list, &customs, &others, Some(exe), overrides);
     apply(&p);
     Ok(p)
 }
@@ -238,7 +367,7 @@ pub fn remove() -> Result<Plan, String> {
         return Err("no se encontró Cinnamon (esquema org.cinnamon.desktop.keybindings)".into());
     }
     let (list, customs, others) = read();
-    let p = plan(&list, &customs, &others, None);
+    let p = plan(&list, &customs, &others, None, &Overrides::new());
     apply(&p);
     Ok(p)
 }
@@ -286,7 +415,7 @@ mod tests {
 
     #[test]
     fn instalacion_nueva() {
-        let p = plan(&[], &[], &[], Some("/usr/bin/canela"));
+        let p = plan(&[], &[], &[], Some("/usr/bin/canela"), &Overrides::new());
         assert_eq!(p.list, ids(&["custom0", "custom1", "custom2", "custom3"]));
         assert_eq!(p.add[0].2, "/usr/bin/canela --clipboard");
         assert_eq!(p.add[0].3, "<Super>v");
@@ -312,7 +441,13 @@ mod tests {
             ),
         ];
         let others = [("Captura".to_string(), vec!["Print".to_string()])];
-        let p = plan(&list, &customs, &others, Some("/x/canela"));
+        let p = plan(
+            &list,
+            &customs,
+            &others,
+            Some("/x/canela"),
+            &Overrides::new(),
+        );
         assert_eq!(
             p.reset,
             ids(&["custom0", "custom2"]),
@@ -342,7 +477,7 @@ mod tests {
             ),
             c("custom1", "Terminal", "gnome-terminal", "<Primary><Alt>t"),
         ];
-        let p = plan(&list, &customs, &[], None);
+        let p = plan(&list, &customs, &[], None, &Overrides::new());
         assert_eq!(p.reset, ids(&["custom0"]));
         assert_eq!(p.list, ids(&["custom1"]));
         assert!(p.add.is_empty());
@@ -360,11 +495,86 @@ mod tests {
                 vec!["<Super><Control>V".to_string()],
             ),
         ];
-        let p = plan(&[], &[], &others, Some("/usr/bin/canela"));
+        let p = plan(
+            &[],
+            &[],
+            &others,
+            Some("/usr/bin/canela"),
+            &Overrides::new(),
+        );
         assert_eq!(p.conflicts.len(), 1);
         assert_eq!(p.conflicts[0].0, "Canela: emoji");
         assert!(p.conflicts[0].2.contains("Notas"));
         assert_eq!(p.add.len(), 3, "los demás sí se registran");
+    }
+
+    #[test]
+    fn atajos_elegidos_por_el_usuario() {
+        let mut o = Overrides::new();
+        o.insert("--clipboard".into(), "<Super><Alt>v".into());
+        let p = plan(&[], &[], &[], Some("/x/canela"), &o);
+        assert_eq!(p.add[0].3, "<Super><Alt>v");
+        assert_eq!(p.add[1].3, "<Primary><Super>v", "los demás, por defecto");
+        assert_eq!(binding_for("--emoji", &o), "<Primary><Super>v");
+    }
+
+    #[test]
+    fn tecla_pulsada_a_atajo() {
+        assert_eq!(
+            accel_from(true, false, false, true, "v").as_deref(),
+            Some("<Primary><Super>v")
+        );
+        assert_eq!(
+            accel_from(false, true, true, false, "V").as_deref(),
+            Some("<Alt><Shift>v")
+        );
+        assert_eq!(
+            accel_from(false, false, false, true, "F5").as_deref(),
+            Some("<Super>F5")
+        );
+        assert_eq!(
+            accel_from(false, false, true, false, "v"),
+            None,
+            "solo Shift no basta"
+        );
+        assert_eq!(accel_from(false, false, false, false, "v"), None);
+        assert_eq!(
+            accel_from(true, false, false, false, "Control_L"),
+            None,
+            "solo el modificador"
+        );
+        assert_eq!(accel_from(false, false, false, true, "Super_L"), None);
+    }
+
+    #[test]
+    fn atajo_legible() {
+        assert_eq!(pretty("<Primary><Super>v"), "Ctrl+Super+V");
+        assert_eq!(pretty("<Super>v"), "Super+V");
+        assert_eq!(pretty("<Alt><Shift>F5"), "Alt+Shift+F5");
+        assert_eq!(pretty(""), "Sin atajo");
+    }
+
+    #[test]
+    fn comprueba_conflictos_al_cambiar() {
+        let o = Overrides::new();
+        let others = [(
+            "«show-desktop» de Cinnamon".to_string(),
+            vec!["<Super>d".to_string()],
+        )];
+        assert!(check_binding("--clipboard", "<Super><Alt>v", &others, &o).is_ok());
+        assert!(
+            check_binding("--clipboard", "<Super>d", &others, &o)
+                .unwrap_err()
+                .contains("show-desktop")
+        );
+        // Choca con otro atajo de la propia Canela (emoji = Ctrl+Super+V).
+        assert!(
+            check_binding("--clipboard", "<Primary><Super>v", &others, &o)
+                .unwrap_err()
+                .contains("emoji")
+        );
+        // Volver a poner el mismo atajo a la misma opción no es conflicto.
+        assert!(check_binding("--clipboard", "<Super>v", &others, &o).is_ok());
     }
 
     #[test]
@@ -376,14 +586,26 @@ mod tests {
     #[test]
     fn ids_raros_se_conservan_sin_tocarlos() {
         // "" no tiene entrada leída (no es válido): no es de Canela, se conserva tal cual.
-        let p = plan(&ids(&["", "custom1"]), &[], &[], Some("/x/canela"));
+        let p = plan(
+            &ids(&["", "custom1"]),
+            &[],
+            &[],
+            Some("/x/canela"),
+            &Overrides::new(),
+        );
         assert_eq!(p.list[0], "");
         assert!(p.add.iter().all(|(id, ..)| id != "custom1"));
     }
 
     #[test]
     fn ruta_con_espacios_entre_comillas() {
-        let p = plan(&[], &[], &[], Some("/opt/mi carpeta/canela"));
+        let p = plan(
+            &[],
+            &[],
+            &[],
+            Some("/opt/mi carpeta/canela"),
+            &Overrides::new(),
+        );
         assert_eq!(p.add[0].2, "'/opt/mi carpeta/canela' --clipboard");
         assert!(is_ours(&p.add[0].2));
     }

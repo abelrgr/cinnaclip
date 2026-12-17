@@ -1,0 +1,592 @@
+//! Configuración en vivo: recarga en caliente de config.toml (3.2) y ventana de preferencias (3.1).
+use super::*;
+
+impl App {
+    /// Vigila config.toml y aplica los cambios sin reiniciar (también los que hace la propia
+    /// ventana de preferencias, que solo escribe el archivo).
+    pub(super) fn watch_config(self: &Rc<Self>) {
+        let file = gio::File::for_path(crate::config::path());
+        let Ok(monitor) = file.monitor_file(gio::FileMonitorFlags::NONE, gio::Cancellable::NONE)
+        else {
+            crate::debug!("config: no se pudo vigilar config.toml; los cambios piden reiniciar");
+            return;
+        };
+        let w = Rc::downgrade(self);
+        monitor.connect_changed(move |_, _, _, event| {
+            if event == gio::FileMonitorEvent::Deleted {
+                return;
+            }
+            let Some(app) = w.upgrade() else { return };
+            // Los editores escriben en varios pasos: esperar a que se calme.
+            if app.reload_pending.replace(true) {
+                return;
+            }
+            let w = Rc::downgrade(&app);
+            glib::timeout_add_local_once(Duration::from_millis(300), move || {
+                if let Some(app) = w.upgrade() {
+                    app.reload_pending.set(false);
+                    app.reload_config();
+                }
+            });
+        });
+        *self.config_monitor.borrow_mut() = Some(monitor);
+    }
+
+    /// Lee config.toml de nuevo. Si tiene un error, se conserva la configuración actual.
+    pub(super) fn reload_config(self: &Rc<Self>) {
+        match Config::try_load() {
+            Err(e) => crate::debug!("config: {e}; se conserva la configuración actual"),
+            Ok(new) => {
+                let old = self.cfg.replace(new);
+                self.apply_config(&old);
+            }
+        }
+    }
+
+    /// Aplica lo que no se lee solo al usarse (casi todo se lee con `cfg.borrow()` en el momento).
+    fn apply_config(self: &Rc<Self>, old: &Config) {
+        let (tone, max, size) = {
+            let c = self.cfg.borrow();
+            (c.skin_tone, c.max_history, (c.width, c.height))
+        };
+        if tone != old.skin_tone {
+            self.tone_btn.set_label(emoji::TONES[tone as usize]);
+        }
+        if max < old.max_history {
+            self.db.prune(max);
+        }
+        if self.window.is_visible() {
+            if size != (old.width, old.height) {
+                self.window.resize(size.0, size.1);
+            }
+            self.refresh();
+        }
+        crate::debug!("config: recargada");
+    }
+}
+
+// ---------------- Ventana de preferencias (3.1) y atajos editables (3.3) ----------------
+
+/// Versiones de Unicode Emoji que se pueden elegir (la fuente de Mint 22 llega a 15.1).
+const EMOJI_VERSIONS: [f32; 8] = [12.0, 12.1, 13.0, 13.1, 14.0, 15.0, 15.1, 16.0];
+
+/// Fila siguiente a la última ocupada del Grid.
+fn next_row(g: &gtk::Grid) -> i32 {
+    g.children()
+        .iter()
+        .map(|c| g.cell_top_attach(c) + g.cell_height(c))
+        .max()
+        .unwrap_or(0)
+}
+
+fn page() -> gtk::Grid {
+    let g = gtk::Grid::new();
+    g.set_row_spacing(10);
+    g.set_column_spacing(16);
+    g.set_margin_start(18);
+    g.set_margin_end(18);
+    g.set_margin_top(18);
+    g.set_margin_bottom(18);
+    g
+}
+
+/// Una fila: etiqueta (y ayuda debajo, opcional) a la izquierda y el control a la derecha.
+fn row(g: &gtk::Grid, label: &str, help: Option<&str>, w: &impl IsA<gtk::Widget>) {
+    let r = next_row(g);
+    let vb = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    let l = gtk::Label::new(Some(label));
+    l.set_xalign(0.0);
+    vb.pack_start(&l, false, false, 0);
+    if let Some(h) = help {
+        let h = gtk::Label::new(Some(h));
+        h.set_xalign(0.0);
+        h.set_line_wrap(true);
+        h.set_max_width_chars(48);
+        h.style_context().add_class("dim-label");
+        h.style_context().add_class("status");
+        vb.pack_start(&h, false, false, 0);
+    }
+    vb.set_hexpand(true);
+    w.set_valign(gtk::Align::Center);
+    w.set_halign(gtk::Align::End);
+    g.attach(&vb, 0, r, 1, 1);
+    g.attach(w, 1, r, 1, 1);
+}
+
+/// Una fila de ancho completo (para listas): título y ayuda arriba, el control debajo.
+fn block(g: &gtk::Grid, label: &str, help: &str, w: &impl IsA<gtk::Widget>) {
+    let r = next_row(g);
+    let l = gtk::Label::new(Some(label));
+    l.set_xalign(0.0);
+    let h = gtk::Label::new(Some(help));
+    h.set_xalign(0.0);
+    h.set_line_wrap(true);
+    h.style_context().add_class("dim-label");
+    h.style_context().add_class("status");
+    let vb = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    vb.pack_start(&l, false, false, 0);
+    vb.pack_start(&h, false, false, 0);
+    vb.pack_start(w, true, true, 0);
+    g.attach(&vb, 0, r, 2, 1);
+}
+
+fn spin(min: f64, max: f64, step: f64, value: f64) -> gtk::SpinButton {
+    let s = gtk::SpinButton::with_range(min, max, step);
+    s.set_value(value);
+    s
+}
+
+fn switch(on: bool) -> gtk::Switch {
+    let s = gtk::Switch::new();
+    s.set_active(on);
+    s
+}
+
+/// Cuadro de texto de varias líneas para listas (una entrada por línea).
+fn list_editor(items: &[String]) -> (gtk::ScrolledWindow, gtk::TextBuffer) {
+    let tv = gtk::TextView::new();
+    tv.set_monospace(true);
+    tv.set_left_margin(6);
+    tv.set_top_margin(4);
+    let buf = tv.buffer().expect("TextView sin buffer");
+    buf.set_text(&items.join("\n"));
+    let sw = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+    sw.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    sw.set_shadow_type(gtk::ShadowType::In);
+    sw.set_min_content_height(110);
+    sw.add(&tv);
+    (sw, buf)
+}
+
+fn buffer_text(b: &gtk::TextBuffer) -> String {
+    let (s, e) = b.bounds();
+    b.text(&s, &e, false)
+        .map(|t| t.to_string())
+        .unwrap_or_default()
+}
+
+impl App {
+    /// Cambia la configuración, la guarda (config.toml) y aplica lo que haga falta.
+    fn update_cfg(self: &Rc<Self>, f: impl FnOnce(&mut Config)) {
+        let old = self.cfg.borrow().clone();
+        {
+            let mut c = self.cfg.borrow_mut();
+            f(&mut c);
+            *c = c.clone().sanitized();
+        }
+        self.cfg.borrow().save();
+        self.apply_config(&old);
+    }
+
+    /// Abre (o trae al frente) la ventana de preferencias. Con `page` ("general", "portapapeles",
+    /// "emoji", "pegado", "atajos", "avanzado") abre en esa página con el foco en su primer control.
+    pub fn show_preferences(self: &Rc<Self>, page: Option<&str>) {
+        self.hide();
+        if self.prefs.borrow().is_none() {
+            let built = self.build_preferences();
+            built.window.show_all();
+            *self.prefs.borrow_mut() = Some(built);
+        }
+        let Some(p) = self.prefs.borrow().clone() else {
+            return;
+        };
+        if let Some(name) = page
+            && let Some(child) = p.stack.child_by_name(name)
+        {
+            p.stack.set_visible_child(&child);
+            // El primer control de cada página se recuerda al construirla: una página que nunca
+            // se mostró todavía no tiene posiciones y `child_focus` elegiría cualquiera.
+            if let Some(w) = p.first.get(name) {
+                w.grab_focus();
+            }
+        }
+        p.window.present();
+    }
+
+    fn build_preferences(self: &Rc<Self>) -> Prefs {
+        let cfg = self.cfg.borrow().clone();
+        let win = gtk::Window::new(gtk::WindowType::Toplevel);
+        win.set_application(Some(&self.gtk_app));
+        win.set_title(&format!("Preferencias de {}", crate::APP_NAME));
+        win.set_icon_name(Some("edit-paste"));
+        win.set_default_size(660, 500);
+        win.set_position(gtk::WindowPosition::Center);
+        let stack = gtk::Stack::new();
+        stack.set_transition_type(gtk::StackTransitionType::None);
+        let side = gtk::StackSidebar::new();
+        side.set_stack(&stack);
+        let hb = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        hb.pack_start(&side, false, false, 0);
+        hb.pack_start(
+            &gtk::Separator::new(gtk::Orientation::Vertical),
+            false,
+            false,
+            0,
+        );
+        hb.pack_start(&stack, true, true, 0);
+        win.add(&hb);
+        let first: RefCell<HashMap<String, gtk::Widget>> = RefCell::new(HashMap::new());
+        // Agrega la página `g` y recuerda su primer control `f` (para --preferences PÁGINA).
+        let add = |g: &gtk::Grid, name: &str, title: &str, f: &gtk::Widget| {
+            let sw = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+            sw.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+            sw.add(g);
+            stack.add_titled(&sw, name, title);
+            first.borrow_mut().insert(name.to_string(), f.clone());
+        };
+
+        // ---- General ----
+        let g = page();
+        let open_at = gtk::ComboBoxText::new();
+        open_at.append(Some("pointer"), "Junto al puntero");
+        open_at.append(Some("center"), "Centrada en el monitor");
+        open_at.set_active_id(Some(&cfg.open_at));
+        open_at.connect_changed(weak!(self, app, |c| {
+            let v = c.active_id().map(|s| s.to_string()).unwrap_or_default();
+            app.update_cfg(|cfg| cfg.open_at = v);
+        }));
+        row(&g, "Dónde abrir la ventana", None, &open_at);
+        let width = spin(320.0, 1600.0, 10.0, cfg.width as f64);
+        width.connect_value_changed(weak!(self, app, |s| {
+            let v = s.value() as i32;
+            app.update_cfg(|c| c.width = v);
+        }));
+        row(&g, "Ancho de la ventana", None, &width);
+        let height = spin(300.0, 1600.0, 10.0, cfg.height as f64);
+        height.connect_value_changed(weak!(self, app, |s| {
+            let v = s.value() as i32;
+            app.update_cfg(|c| c.height = v);
+        }));
+        row(&g, "Alto de la ventana", None, &height);
+        let hide = switch(cfg.hide_on_focus_out);
+        hide.connect_active_notify(weak!(self, app, |s| {
+            let v = s.is_active();
+            app.update_cfg(|c| c.hide_on_focus_out = v);
+        }));
+        row(
+            &g,
+            "Ocultar al perder el foco",
+            Some("Al hacer clic en otra ventana, Canela se cierra."),
+            &hide,
+        );
+        add(&g, "general", "General", open_at.upcast_ref());
+
+        // ---- Portapapeles ----
+        let g = page();
+        let max = spin(10.0, 5000.0, 10.0, cfg.max_history as f64);
+        max.connect_value_changed(weak!(self, app, |s| {
+            let v = s.value() as u32;
+            app.update_cfg(|c| c.max_history = v);
+        }));
+        row(
+            &g,
+            "Elementos en el historial",
+            Some("Los fijados y etiquetados no cuentan ni se borran."),
+            &max,
+        );
+        let imgs = switch(cfg.save_images);
+        imgs.connect_active_notify(weak!(self, app, |s| {
+            let v = s.is_active();
+            app.update_cfg(|c| c.save_images = v);
+        }));
+        row(&g, "Guardar imágenes", None, &imgs);
+        let secrets = switch(cfg.ignore_secrets);
+        secrets.connect_active_notify(weak!(self, app, |s| {
+            let v = s.is_active();
+            app.update_cfg(|c| c.ignore_secrets = v);
+        }));
+        row(
+            &g,
+            "No guardar contraseñas",
+            Some("Lo que KeePassXC y otros gestores marcan como secreto."),
+            &secrets,
+        );
+        let kb = spin(1.0, 100_000.0, 100.0, (cfg.max_text_bytes / 1000) as f64);
+        kb.connect_value_changed(weak!(self, app, |s| {
+            let v = s.value() as usize * 1000;
+            app.update_cfg(|c| c.max_text_bytes = v);
+        }));
+        row(
+            &g,
+            "Tamaño máximo de un texto (KB)",
+            Some("Los textos más grandes no se guardan."),
+            &kb,
+        );
+        let (excl, excl_buf) = list_editor(&cfg.excluded_apps);
+        excl_buf.connect_changed(weak!(self, app, |b| {
+            let v = crate::config::parse_list(&buffer_text(b));
+            app.update_cfg(|c| c.excluded_apps = v);
+        }));
+        block(
+            &g,
+            "No guardar lo copiado desde estas apps",
+            "Una por línea: el nombre de su clase de ventana (p. ej. keepassxc, bitwarden). Para ver la \
+             de una ventana, ejecuta «xprop WM_CLASS» y haz clic en ella.",
+            &excl,
+        );
+        add(&g, "portapapeles", "Portapapeles", max.upcast_ref());
+
+        // ---- Emoji ----
+        let g = page();
+        let tone = gtk::ComboBoxText::new();
+        for (i, t) in emoji::TONES.iter().enumerate() {
+            tone.append(Some(&i.to_string()), t);
+        }
+        tone.set_active_id(Some(&cfg.skin_tone.to_string()));
+        tone.connect_changed(weak!(self, app, |c| {
+            let v = c.active_id().and_then(|s| s.parse().ok()).unwrap_or(0);
+            app.update_cfg(|cfg| cfg.skin_tone = v);
+        }));
+        row(&g, "Tono de piel", None, &tone);
+        let ver = gtk::ComboBoxText::new();
+        for v in EMOJI_VERSIONS {
+            ver.append(Some(&v.to_string()), &format!("Emoji {v:.1}"));
+        }
+        if !ver.set_active_id(Some(&cfg.emoji_max_version.to_string())) {
+            ver.append(
+                Some(&cfg.emoji_max_version.to_string()),
+                &format!("Emoji {:.1}", cfg.emoji_max_version),
+            );
+            ver.set_active_id(Some(&cfg.emoji_max_version.to_string()));
+        }
+        ver.connect_changed(weak!(self, app, |c| {
+            if let Some(v) = c.active_id().and_then(|s| s.parse::<f32>().ok()) {
+                app.update_cfg(|cfg| cfg.emoji_max_version = v);
+            }
+        }));
+        row(
+            &g,
+            "Versión máxima de emoji",
+            Some("Oculta los emoji que tu fuente todavía no dibuja (Linux Mint 22 llega a 15.1)."),
+            &ver,
+        );
+        add(&g, "emoji", "Emoji", tone.upcast_ref());
+
+        // ---- Pegado ----
+        let g = page();
+        let auto = switch(cfg.auto_paste);
+        auto.connect_active_notify(weak!(self, app, |s| {
+            let v = s.is_active();
+            app.update_cfg(|c| c.auto_paste = v);
+        }));
+        row(
+            &g,
+            "Pegar automáticamente",
+            Some("Al elegir un elemento, pegarlo en la ventana anterior."),
+            &auto,
+        );
+        let delay = spin(0.0, 2000.0, 10.0, cfg.paste_delay_ms as f64);
+        delay.connect_value_changed(weak!(self, app, |s| {
+            let v = s.value() as u64;
+            app.update_cfg(|c| c.paste_delay_ms = v);
+        }));
+        row(
+            &g,
+            "Espera antes de pegar (ms)",
+            Some("Súbela si alguna app no recibe lo pegado."),
+            &delay,
+        );
+        let (terms, terms_buf) = list_editor(&cfg.terminal_classes);
+        terms_buf.connect_changed(weak!(self, app, |b| {
+            let v = crate::config::parse_list(&buffer_text(b));
+            app.update_cfg(|c| c.terminal_classes = v);
+        }));
+        block(
+            &g,
+            "Terminales",
+            "En estas apps se pega con Ctrl+Shift+V. Una clase de ventana por línea.",
+            &terms,
+        );
+        add(&g, "pegado", "Pegado", auto.upcast_ref());
+
+        // ---- Atajos (3.3) ----
+        let (g, f) = self.shortcuts_page(&win);
+        add(&g, "atajos", "Atajos", &f);
+
+        // ---- Avanzado ----
+        let g = page();
+        let path = crate::config::path();
+        let open = gtk::Button::with_label("Abrir config.toml");
+        open.connect_clicked(weak!(self, app, |_| app.open_config()));
+        row(
+            &g,
+            "Archivo de configuración",
+            Some(&path.to_string_lossy()),
+            &open,
+        );
+        let reset = gtk::Button::with_label("Restablecer…");
+        reset.connect_clicked(weak!(self, app, |b| {
+            // Dos pasos, sin diálogos modales.
+            if b.label().map(|l| l.starts_with('¿')).unwrap_or(false) {
+                let shortcuts = app.cfg.borrow().shortcuts.clone();
+                app.update_cfg(|c| {
+                    *c = Config {
+                        shortcuts,
+                        ..Config::default()
+                    }
+                });
+                b.set_label("Restablecido: cierra y vuelve a abrir esta ventana");
+            } else {
+                b.set_label("¿Seguro? Clic otra vez");
+            }
+        }));
+        row(
+            &g,
+            "Valores por defecto",
+            Some(
+                "Vuelve todas las opciones a su valor inicial (no toca el historial ni los atajos).",
+            ),
+            &reset,
+        );
+        add(&g, "avanzado", "Avanzado", open.upcast_ref());
+
+        let w = Rc::downgrade(self);
+        win.connect_delete_event(move |_, _| {
+            if let Some(app) = w.upgrade() {
+                app.capturing.set(None);
+                *app.prefs.borrow_mut() = None;
+            }
+            glib::Propagation::Proceed // se destruye; la próxima vez se construye de nuevo
+        });
+        Prefs {
+            window: win,
+            stack,
+            first: first.into_inner(),
+        }
+    }
+
+    /// Página de atajos globales: un botón por atajo que, al pulsarlo, espera la combinación nueva.
+    fn shortcuts_page(self: &Rc<Self>, win: &gtk::Window) -> (gtk::Grid, gtk::Widget) {
+        let g = page();
+        let status = gtk::Label::new(None);
+        status.set_xalign(0.0);
+        status.set_line_wrap(true);
+        let editable = crate::shortcuts::editable() && crate::shortcuts::available();
+        let mut buttons = Vec::new();
+        for (i, (title, flag, _)) in crate::shortcuts::SHORTCUTS.iter().enumerate() {
+            let current = crate::shortcuts::binding_for(flag, &self.cfg.borrow().shortcuts);
+            let b = gtk::Button::with_label(&crate::shortcuts::pretty(&current));
+            b.set_sensitive(editable);
+            b.set_widget_name(&format!("atajo-{}", flag.trim_start_matches('-')));
+            b.connect_clicked(weak!(self, app, |b| {
+                app.capturing.set(Some(i));
+                b.set_label("Pulsa la combinación… (Esc cancela)");
+            }));
+            let name = title.trim_start_matches("Canela: ");
+            let mut chars = name.chars();
+            let name: String = chars
+                .next()
+                .map(|c| c.to_uppercase().chain(chars).collect())
+                .unwrap_or_default();
+            row(&g, &name, None, &b);
+            buttons.push(b);
+        }
+        let reset = gtk::Button::with_label("Volver a los atajos por defecto");
+        reset.set_sensitive(editable);
+        row(&g, "", None, &reset);
+        let r = next_row(&g);
+        g.attach(&status, 0, r, 2, 1);
+        if !crate::shortcuts::available() {
+            status.set_text("No se encontró Cinnamon: crea los atajos a mano en tu escritorio con «canela --clipboard», etc.");
+        } else if !crate::shortcuts::editable() {
+            status.set_text("En la versión de desarrollo no se cambian los atajos de tu sesión (apuntarían a target/debug).");
+        } else {
+            status.set_text("Los atajos se aplican al momento en Configuración → Teclado → Atajos → Personalizados.");
+        }
+
+        let first: gtk::Widget = buttons[0].clone().upcast();
+        let buttons = Rc::new(buttons);
+        let w = Rc::downgrade(self);
+        let (bs, st) = (buttons.clone(), status.clone());
+        reset.connect_clicked(move |_| {
+            let Some(app) = w.upgrade() else { return };
+            app.update_cfg(|c| c.shortcuts.clear());
+            app.apply_shortcuts(&st);
+            for (b, (_, flag, def)) in bs.iter().zip(crate::shortcuts::SHORTCUTS) {
+                let _ = flag;
+                b.set_label(&crate::shortcuts::pretty(def));
+            }
+        });
+
+        // Captura de la combinación: la ventana de preferencias recibe la tecla.
+        let w = Rc::downgrade(self);
+        win.connect_key_press_event(move |_, ev| {
+            let Some(app) = w.upgrade() else {
+                return glib::Propagation::Proceed;
+            };
+            let Some(i) = app.capturing.get() else {
+                return glib::Propagation::Proceed;
+            };
+            let (_, flag, _) = crate::shortcuts::SHORTCUTS[i];
+            let key = ev.keyval();
+            let st = ev.state();
+            let restore = |app: &App| {
+                let cur = crate::shortcuts::binding_for(flag, &app.cfg.borrow().shortcuts);
+                buttons[i].set_label(&crate::shortcuts::pretty(&cur));
+            };
+            let mods = gdk::ModifierType::CONTROL_MASK
+                | gdk::ModifierType::MOD1_MASK
+                | gdk::ModifierType::SUPER_MASK
+                | gdk::ModifierType::MOD4_MASK;
+            if key == gdk::keys::constants::Escape && !st.intersects(mods) {
+                app.capturing.set(None);
+                restore(&app);
+                return glib::Propagation::Stop;
+            }
+            let name = key
+                .to_lower()
+                .name()
+                .map(|s| s.to_string())
+                .unwrap_or_default();
+            let Some(accel) = crate::shortcuts::accel_from(
+                st.contains(gdk::ModifierType::CONTROL_MASK),
+                st.contains(gdk::ModifierType::MOD1_MASK),
+                st.contains(gdk::ModifierType::SHIFT_MASK),
+                st.intersects(gdk::ModifierType::SUPER_MASK | gdk::ModifierType::MOD4_MASK),
+                &name,
+            ) else {
+                return glib::Propagation::Stop; // solo un modificador o sin Ctrl/Alt/Super: seguir esperando
+            };
+            app.capturing.set(None);
+            let overrides = app.cfg.borrow().shortcuts.clone();
+            match crate::shortcuts::check(flag, &accel, &overrides) {
+                Err(who) => {
+                    status.set_text(&format!(
+                        "{} ya lo usa {who}. Elige otra combinación.",
+                        crate::shortcuts::pretty(&accel)
+                    ));
+                    restore(&app);
+                }
+                Ok(()) => {
+                    app.update_cfg(|c| {
+                        c.shortcuts.insert(flag.to_string(), accel.clone());
+                    });
+                    buttons[i].set_label(&crate::shortcuts::pretty(&accel));
+                    app.apply_shortcuts(&status);
+                }
+            }
+            glib::Propagation::Stop
+        });
+        (g, first)
+    }
+
+    /// Vuelve a registrar todos los atajos con los elegidos (idempotente) y lo informa en `status`.
+    fn apply_shortcuts(&self, status: &gtk::Label) {
+        let overrides = self.cfg.borrow().shortcuts.clone();
+        let r = crate::shortcuts::current_exe()
+            .ok_or_else(|| "sin ruta del binario".to_string())
+            .and_then(|exe| crate::shortcuts::install(&exe, &overrides));
+        status.set_text(&match r {
+            Ok(p) if p.conflicts.is_empty() => "Atajos actualizados.".to_string(),
+            Ok(p) => format!(
+                "Atajos actualizados, salvo: {}",
+                p.conflicts
+                    .iter()
+                    .map(|(t, b, w)| format!("{t} ({}, lo usa {w})", crate::shortcuts::pretty(b)))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ),
+            Err(e) => format!("No se pudieron actualizar los atajos: {e}"),
+        });
+    }
+}

@@ -75,6 +75,7 @@ canela --chars         abre/cierra caracteres        (-u)
 canela --incognito     alterna incógnito             (-i)
 canela --clear         limpia (conserva fijados/etiquetados)
 canela --clear-all     borra todo
+canela --preferences   abre las preferencias (opcional: general, portapapeles, emoji, pegado, atajos, avanzado)
 canela --config        abre la configuración
 canela --quit
 canela --setup-shortcuts     registra los atajos globales en Cinnamon (no pisa los que ya existen)
@@ -83,7 +84,7 @@ canela --remove-shortcuts    quita los atajos de Canela
 
 La primera vez que arranca (sin `~/.config/canela/config.toml`), Canela registra sola los atajos y muestra una notificación de bienvenida: con el `.deb` no hace falta ningún paso manual.
 
-Las mismas acciones están en D-Bus (`io.github.canela.Canela`, interfaz `org.gtk.Actions`): `toggle(s)`, `hide`, `incognito`, `clear-history(b)`, `quit`. Ejemplo:
+Las mismas acciones están en D-Bus (`io.github.canela.Canela`, interfaz `org.gtk.Actions`): `toggle(s)`, `hide`, `incognito`, `clear-history(b)`, `preferences`, `quit`. Ejemplo:
 
 ```bash
 gdbus call --session --dest io.github.canela.Canela --object-path /io/github/canela/Canela \
@@ -92,7 +93,9 @@ gdbus call --session --dest io.github.canela.Canela --object-path /io/github/can
 
 ## Configuración
 
-`~/.config/canela/config.toml` (se crea solo): tamaño del historial, pegado automático y su demora, posición (`pointer`/`center`), tamaño de ventana, ocultar al perder el foco, tono de piel, versión máxima de emoji (según la fuente instalada), guardar imágenes y la lista de terminales. Los cambios se aplican al reiniciar (`canela --quit && canela &`).
+Menú ☰ → **Preferencias…** (o `canela --preferences`): General, Portapapeles, Emoji, Pegado, **Atajos** (cambiar los atajos globales: clic en el atajo y pulsa la combinación nueva) y Avanzado. Todo se aplica al momento.
+
+Todo vive en `~/.config/canela/config.toml` (se crea solo): tamaño del historial, pegado automático y su demora, posición (`pointer`/`center`), tamaño de ventana, ocultar al perder el foco, tono de piel, versión máxima de emoji (según la fuente instalada), guardar imágenes, la lista de terminales, las **apps excluidas** (`excluded_apps`: lo que copies desde ellas no se guarda, por clase de ventana; míralas con `xprop WM_CLASS`) y los atajos elegidos (`[shortcuts]`). Si lo editas a mano, Canela lo recarga solo; si queda con un error, conserva la configuración anterior.
 
 Datos: `~/.local/share/canela/` (`history.db` en SQLite e `images/`).
 

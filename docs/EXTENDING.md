@@ -8,7 +8,7 @@ Cada receta lista **todos** los lugares a tocar. Al final de cualquiera: `make c
 
 1. `src/config.rs`: agrega el campo a `Config` con un comentario `///` (se ve en el código, no en el TOML) y su valor en `impl Default`.
 2. Léela donde se use: `app.cfg.borrow().mi_opcion`. No guardes `borrow()` mientras llamas a otra función que pueda pedir `borrow_mut()`.
-3. Si se cambia desde la UI: `app.cfg.borrow_mut().x = …; app.cfg.borrow().save();`.
+3. Agrégala a la ventana de preferencias (`src/ui/prefs.rs`, en la página que corresponda) con `row(...)` y `app.update_cfg(|c| c.mi_opcion = v)`: guarda, sanea y aplica. Si necesita un rango, acótalo en `Config::sanitized`. Si al cambiar hace falta algo más que leerla al usarla (como el tono del botón), agrégalo a `apply_config`.
 4. Test en `config.rs` si tiene validación o valores especiales.
 5. README → sección Configuración.
 
