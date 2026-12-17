@@ -26,7 +26,9 @@ OUT="$PWD/target/e2e"
 SANDBOX="$(mktemp -d /tmp/canela-e2e.XXXXXX)"
 export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile  # sin bus de accesibilidad (el bus de prueba no activa servicios)
 export HOME="$SANDBOX" XDG_DATA_HOME="$SANDBOX/data" XDG_CONFIG_HOME="$SANDBOX/config"
-mkdir -p "$OUT" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
+# Directorio de ejecución propio: ahí van los archivos temporales de las acciones ({file}).
+export XDG_RUNTIME_DIR="$SANDBOX/run"
+mkdir -p "$OUT" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
 case "$BIN" in
   */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db"; CFG="$XDG_CONFIG_HOME/canela-dev/config.toml" ;;
   *) DB="$XDG_DATA_HOME/canela/history.db"; CFG="$XDG_CONFIG_HOME/canela/config.toml" ;;
@@ -188,6 +190,66 @@ copy "tras config rota"
 check "config con error: se conserva la anterior" \
   "$(grep -q 'se conserva la configuración actual' "$OUT/daemon.log" && sqlite3 "$DB" "select count(*) from items where content = 'tras config rota'")" "1"
 cp "$SANDBOX/config.bak" "$CFG"; sleep 1.2
+
+echo "Acciones personalizadas (Fase 5)"
+cp "$CFG" "$SANDBOX/config.bak"
+JSONCMD=$(grep -A3 'name = "Formatear JSON"' "$SANDBOX/config.bak" >/dev/null && echo ok)
+cat >"$CFG" <<TOML
+[[actions]]
+name = "Mayúsculas"
+kinds = ["text"]
+matches = "^hola"
+command = ["tr", "a-z", "A-Z"]
+stdin = true
+output = "copy"
+default = true
+
+[[actions]]
+name = "Guardar en archivo"
+kinds = ["text"]
+matches = "^guardar"
+command = ["cp", "{file}", "$SANDBOX/accion.txt"]
+default = true
+
+[[actions]]
+name = "Tal cual"
+kinds = ["text"]
+matches = "^inj"
+command = ["printf", "%s", "{text}"]
+output = "copy"
+default = true
+
+[[actions]]
+name = "Formatear JSON"
+kinds = ["text", "code"]
+matches = '^\s*[\[{]'
+command = ["python3", "-c", "import json,sys; print(json.dumps(json.load(sys.stdin), indent=2, ensure_ascii=False))"]
+stdin = true
+output = "paste"
+default = true
+TOML
+sleep 1.2
+ctrl_enter() { copy "$1"; "$BIN" --clipboard; sleep 0.6; xdotool key ctrl+Return; sleep 1.2; }
+ctrl_enter "hola mundo"
+check "Ctrl+Enter: acción con stdin y salida copiada" "$(clip)" "HOLA MUNDO"
+ctrl_enter "adiós"
+check "si no cumple 'matches', usa la del tipo (copiar)" "$(clip)" "adiós"
+ctrl_enter "guardar esto en un archivo"
+check "{file}: el texto llega al programa" "$(cat "$SANDBOX/accion.txt" 2>/dev/null)" "guardar esto en un archivo"
+ctrl_enter "inj \$(touch $SANDBOX/pwned); touch $SANDBOX/pwned2"
+check "sin shell: el contenido llega tal cual" "$(clip)" "inj \$(touch $SANDBOX/pwned); touch $SANDBOX/pwned2"
+check "y no ejecuta nada" "$(ls "$SANDBOX"/pwned* 2>/dev/null | wc -l)" "0"
+ctrl_enter '{"nombre":"Canela","tipos":[1,2]}'
+check "Formatear JSON (acción de ejemplo)" "$(clip | head -2 | tr -d '\n')" '{  "nombre": "Canela",'
+check "la config por defecto trae las acciones de ejemplo" "$JSONCMD" "ok"
+cp "$SANDBOX/config.bak" "$CFG"; sleep 1.2
+# Menú del elemento con el teclado (Shift+F10): Copiar, Buscar en la web, Abrir en el editor,
+# Formatear JSON… → tres veces Tab y Enter. (En la 0.1.0 el menú nunca se abría.)
+copy '{"menu":true}'
+"$BIN" --clipboard; sleep 0.6
+xdotool key shift+F10; sleep 0.6; shot 08-menu-elemento
+xdotool key Tab Tab Tab Return; sleep 1.5
+check "menú del elemento (Shift+F10): «Formatear JSON» formatea" "$(clip | sed -n 2p)" '  "menu": true' 
 
 echo "Preferencias"
 "$BIN" --preferences; sleep 1

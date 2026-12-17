@@ -539,6 +539,19 @@ impl App {
         self.list
             .connect_row_activated(weak!(self, app, |_, row| app
                 .activate_clip(row.index() as usize, false)));
+        // Clic derecho → menú del elemento. Va en la ListBox: las filas (ListBoxRow) no tienen
+        // ventana propia y no reciben eventos de botón (por eso el menú nunca se abría en la 0.1.0).
+        let w = Rc::downgrade(self);
+        self.list.connect_button_press_event(move |list, ev| {
+            if ev.button() != 3 {
+                return glib::Propagation::Proceed;
+            }
+            if let (Some(app), Some(row)) = (w.upgrade(), list.row_at_y(ev.position().1 as i32)) {
+                list.select_row(Some(&row));
+                app.show_row_menu(&row);
+            }
+            glib::Propagation::Stop
+        });
 
         // Emoji
         for (i, b) in self.emoji_cats.iter().enumerate() {

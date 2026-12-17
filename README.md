@@ -67,7 +67,24 @@ Canela pone su icono en el panel de Cinnamon: **clic** abre el historial; el **m
 | Supr | Borrar (Shift+Supr para fijados/etiquetados) |
 | Alt+1/2/3 · Ctrl+RePág/AvPág | Cambiar de pestaña |
 | Esc | Limpiar búsqueda / cerrar |
-| Clic derecho | Menú del elemento |
+| Clic derecho · Menú · Shift+F10 | Menú del elemento (con tus acciones) |
+
+## Acciones personalizadas
+
+En el menú de cada elemento (clic derecho) aparecen acciones que puedes definir en `config.toml`. La que marques `default = true` reemplaza a la acción por defecto de Ctrl+Enter. Vienen de ejemplo: buscar en la web, abrir en el editor de texto, formatear JSON y código QR (este último necesita `sudo apt install qrencode`).
+
+```toml
+[[actions]]
+name = "Buscar en la web"
+kinds = ["text", "code"]       # vacío = todos (text, code, link, color, image, file)
+matches = ""                   # expresión regular opcional
+command = ["xdg-open", "https://www.google.com/search?q={text_url}"]
+default = false
+stdin = false                  # true: el contenido va por la entrada estándar
+output = ""                    # "copy", "paste" o "image" para usar lo que imprime el programa
+```
+
+Variables: `{text}`, `{text_url}` (codificado para URLs), `{path}` y `{uri}` (archivos e imágenes; `{uri}` también enlaces) y `{file}` (un archivo temporal con el texto). El comando se ejecuta **sin shell**: cada elemento de `command` es un argumento, así que el contenido copiado nunca se interpreta como código. Preferencias → Acciones muestra las tuyas y cuáles faltan por un programa no instalado.
 
 ## Línea de comandos y D-Bus
 

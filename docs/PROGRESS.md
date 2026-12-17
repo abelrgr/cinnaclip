@@ -4,12 +4,41 @@
 
 ## Estado actual
 
-- **Fase activa:** 5 — Acciones personalizadas (Fase 1 con pruebas a mano pendientes; Fases 2, 3 y 4 hechas)
-- **Siguiente tarea:** 5.1 Modelo de acciones en config. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
+- **Fase activa:** 6 — Pulido (Fase 1 con pruebas a mano pendientes; Fases 2 a 5 hechas)
+- **Siguiente tarea:** 6.1 Conservar el contenido al cerrar la app de origen. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (56 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (65 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — Fase 5: acciones personalizadas ✅
+**Hecho**
+- **5.1** `src/actions.rs` (puro, con tests): `[[actions]]` en config.toml con `name`, `kinds`, `matches` (expresión regular, `regex-lite`), `command`, `default` y dos claves más que necesitan las acciones de ejemplo:
+  - **`stdin`:** el contenido va por la entrada estándar. No hay límite de tamaño, y un contenido que empiece por `-` no puede pasar por una opción del programa (inyección de argumentos).
+  - **`output`:** `""` (lanzar y olvidar), `"copy"`, `"paste"` o `"image"` (PNG que se copia y se pega).
+  - **Variables:** `{text}`, `{text_url}` (percent-encoding RFC 3986), `{path}`, `{uri}` y `{file}` (archivo temporal privado con el texto, en `$XDG_RUNTIME_DIR/canela/`; los de más de un día se borran).
+  - Una acción no aplica si el tipo o la expresión no coinciden, si la expresión es inválida o si usa una variable que no tiene sentido para ese tipo (p. ej. `{path}` en un texto). Si falta su programa, no se muestra.
+- Ejecución (`ui/clipboard.rs::run_action`): `gio::Subprocess` con argv, **nunca un shell** (ADR-018). Cuando hay salida, se espera en el bucle de GTK sin bloquear; si falla, aparece una notificación con el motivo.
+- **5.2** Menú del elemento: debajo de la acción propia del tipo aparecen las acciones que aplican. La marcada `default` reemplaza la acción del tipo en Ctrl+Enter, y la del tipo sigue en el menú. Preferencias → **Acciones**: lista de solo lectura (tipos, Ctrl+Enter o menú, programa que falta) y botón "Editar acciones en config.toml".
+- **5.3** Acciones de ejemplo (`actions::defaults()`, el valor por defecto de `actions`): Buscar en la web, Abrir en el editor de texto (`{file}`), Formatear JSON (`python3`, stdin, pega) y Código QR (`qrencode`, stdin, pega la imagen; no aparece mientras no esté instalado).
+- **Fallos previos encontrados y arreglados:**
+  - **El menú de clic derecho no se abría nunca (desde la 0.1.0):** se conectaba en la `ListBoxRow`, que no tiene ventana propia y no recibe eventos de botón. Ahora va en la `ListBox` con `row_at_y`. Comprobado con el binario de la 0.1.0: tampoco se abría.
+  - **Dentro de un menú, Enter activaba la fila en vez del botón:** `on_key_press` de la ventana corría antes. Ahora deja pasar las teclas si el foco está dentro de un `Popover`.
+  - Nuevo: **tecla Menú o Shift+F10** abre el menú del elemento.
+  - **Fuga del menú del elemento:** con el menú abriéndose de verdad, `make soak` subía 1,9 MB de RAM propia en 15 rondas (~120 KB por apertura). Cada `Popover` quedaba en un ciclo con sus botones, que guardan una referencia para cerrarlo. Ahora se destruye al cerrarse (`connect_closed` → `destroy` en idle), y la prueba da +0,3 MB en 15 rondas, estable en ~36 MB.
+- Tests: `actions::tests` (8) y `config::acciones_en_toml`. Total 65.
+- e2e, sección "Acciones personalizadas" (8 comprobaciones):
+  - Ctrl+Enter con stdin y salida copiada;
+  - `matches` que no coincide → la acción del tipo;
+  - `{file}`;
+  - **sin shell**: `$(touch …)` y `;` llegan tal cual y no se ejecuta nada;
+  - Formatear JSON;
+  - que la config por defecto trae las acciones de ejemplo;
+  - menú con el teclado (Shift+F10 → «Formatear JSON»).
+  - El e2e usa ahora un `XDG_RUNTIME_DIR` propio: en una corrida intermedia el archivo de `{file}` quedó en tu `/run/user/1000/canela/`. Se borró (solo estaba ese).
+
+**Falta a mano**
+- Clic derecho en un elemento en tu Cinnamon y usar una acción; instalar `qrencode` para ver la del QR.
 
 ### 2026-12-17 — Fase 4: icono en el panel ✅
 **Hecho**
@@ -81,7 +110,7 @@
 ### 2026-12-17 — 1.6 Uso prolongado (parcial)
 **Hecho**
 - `scripts/soak-test.sh` / `make soak` (Xvfb): 30 rondas de 20 textos + 2 imágenes nuevas, con abrir, buscar y cerrar, menú de clic derecho, emoji y caracteres. Mide la RAM y revisa `images/` contra la BD.
-  - **RAM propia (anónima):** 28 → 35 MB mientras se llena el historial (filas y miniaturas). Desde la ronda 14 (300 elementos, el límite) queda estable: +0,4 MB entre las rondas 15 y 30. El menú de clic derecho, que crea un `Popover` por apertura, no pierde memoria.
+  - **RAM propia (anónima):** 28 → 35 MB mientras se llena el historial (filas y miniaturas). Desde la ronda 14 (300 elementos, el límite) queda estable: +0,4 MB entre las rondas 15 y 30. ~~El menú de clic derecho no pierde memoria~~: **falso**, el menú nunca llegaba a abrirse (ver Fase 5). Con el menú arreglado había una fuga de ~120 KB por apertura, ya corregida.
   - **`images/`:** el borrado de los más antiguos elimina también sus PNG, que se quedan en 28. 0 PNG huérfanos y 0 filas sin PNG en las 30 rondas.
   - La RSS en Xvfb llega a 124 MB porque cuenta enteras las bibliotecas y fuentes compartidas, ya que casi no hay otros procesos. No se usa como criterio.
 - Medida de memoria aclarada: en la sesión real la Canela instalada tiene RSS 57 MB, pero su costo real (PSS) es ≈ 20 MB y su memoria propia 13 MB. Lo demás son GTK, librsvg y fuentes, compartidas con el escritorio. El criterio "< 80 MB" de NF-02 se mide como PSS.

@@ -2,6 +2,7 @@
 //!
 //! Un solo binario: la primera ejecución queda residente (vigila el portapapeles);
 //! las siguientes (`canela --clipboard`, `--emoji`, …) se reenvían a esa instancia por D-Bus.
+mod actions;
 mod chars;
 mod clip;
 mod config;

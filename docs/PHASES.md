@@ -63,9 +63,9 @@ Objetivo: confirmar en el escritorio real lo que en Xvfb no se puede probar, y c
 
 ---
 
-## Fase 5 — Acciones personalizadas
+## Fase 5 — Acciones personalizadas ✅ (2026-12-17)
 
-- [ ] **5.1 Modelo en config:**
+- [x] **5.1 Modelo en config:**
   ```toml
   [[actions]]
   name = "Buscar en Google"
@@ -75,8 +75,8 @@ Objetivo: confirmar en el escritorio real lo que en Xvfb no se puede probar, y c
   default = false
   ```
   Variables: `{text}`, `{text_url}`, `{path}`, `{uri}`. Ejecutar con `std::process::Command` pasando argumentos (nunca vía shell) para evitar inyección.
-- [ ] **5.2 UI:** acciones en el menú contextual; la marcada `default` reemplaza a la acción por defecto de Ctrl+Enter.
-- [ ] **5.3 Acciones de ejemplo** incluidas: buscar en la web, abrir en editor, QR del texto, formatear JSON.
+- [x] **5.2 UI:** acciones en el menú contextual; la marcada `default` reemplaza a la acción por defecto de Ctrl+Enter.
+- [x] **5.3 Acciones de ejemplo** incluidas: buscar en la web, abrir en editor, QR del texto, formatear JSON.
 
 ---
 

@@ -33,6 +33,8 @@ pub struct Config {
     /// No guardar lo que se copie mientras la ventana activa sea de estas apps (WM_CLASS, sin
     /// distinguir mayúsculas; basta con que la contenga). Ej.: ["keepassxc", "bitwarden"].
     pub excluded_apps: Vec<String>,
+    /// Acciones personalizadas (Fase 5): menú del elemento y, la marcada `default`, Ctrl+Enter.
+    pub actions: Vec<crate::actions::Action>,
     /// Mostrar el icono de Canela en el panel (bandeja del sistema).
     pub show_tray_icon: bool,
     /// Atajos globales elegidos por el usuario, por opción: {"--clipboard" = "<Super>v"}.
@@ -76,6 +78,7 @@ impl Default for Config {
             .collect(),
             excluded_apps: vec![],
             show_tray_icon: true,
+            actions: crate::actions::defaults(),
             shortcuts: BTreeMap::new(),
         }
     }
@@ -144,6 +147,8 @@ impl Config {
         }
         self.terminal_classes = parse_list(&self.terminal_classes.join("\n"));
         self.excluded_apps = parse_list(&self.excluded_apps.join("\n"));
+        self.actions
+            .retain(|a| !a.name.trim().is_empty() && !a.command.is_empty());
         self
     }
 
@@ -193,6 +198,37 @@ mod tests {
         );
         let back = Config::parse(&toml::to_string_pretty(&c).unwrap()).unwrap();
         assert_eq!(back.shortcuts, c.shortcuts);
+    }
+
+    #[test]
+    fn acciones_en_toml() {
+        let c = Config::parse(
+            r#"
+[[actions]]
+name = "Buscar"
+kinds = ["text"]
+command = ["xdg-open", "https://x.org/?q={text_url}"]
+default = true
+
+[[actions]]
+name = ""
+command = ["sin-nombre"]
+"#,
+        )
+        .unwrap();
+        assert_eq!(c.actions.len(), 1, "la que no tiene nombre se descarta");
+        assert!(c.actions[0].default && !c.actions[0].stdin && c.actions[0].output.is_empty());
+        assert_eq!(
+            Config::parse("").unwrap().actions,
+            crate::actions::defaults(),
+            "sin la clave: las de ejemplo"
+        );
+        assert!(
+            Config::parse("actions = []").unwrap().actions.is_empty(),
+            "vaciarla es respetado"
+        );
+        let back = Config::parse(&toml::to_string_pretty(&Config::default()).unwrap()).unwrap();
+        assert_eq!(back.actions, crate::actions::defaults());
     }
 
     #[test]

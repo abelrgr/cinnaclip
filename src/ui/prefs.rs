@@ -422,6 +422,51 @@ impl App {
         let (g, f) = self.shortcuts_page(&win);
         add(&g, "atajos", "Atajos", &f);
 
+        // ---- Acciones (Fase 5): lista de solo lectura; se editan en config.toml ----
+        let g = page();
+        for a in &cfg.actions {
+            let kinds = if a.kinds.is_empty() {
+                "todos los tipos".to_string()
+            } else {
+                a.kinds
+                    .iter()
+                    .map(|k| crate::db::Kind::parse(k).label().to_lowercase())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            let prog = a.command.first().cloned().unwrap_or_default();
+            let mut help = format!("Para: {kinds}");
+            if !a.matches.is_empty() {
+                help.push_str(&format!(" · si coincide con «{}»", a.matches));
+            }
+            if glib::find_program_in_path(&prog).is_none() {
+                help.push_str(&format!(" · falta el programa «{prog}» (no se muestra)"));
+            }
+            let tag = gtk::Label::new(Some(if a.default { "Ctrl+Enter" } else { "menú" }));
+            tag.style_context().add_class("dim-label");
+            row(&g, &a.name, Some(&help), &tag);
+        }
+        if cfg.actions.is_empty() {
+            row(
+                &g,
+                "No hay acciones",
+                Some("Agrégalas en config.toml (botón de abajo)."),
+                &gtk::Label::new(None),
+            );
+        }
+        let edit = gtk::Button::with_label("Editar acciones en config.toml");
+        edit.connect_clicked(weak!(self, app, |_| app.open_config()));
+        block(
+            &g,
+            "",
+            "Cada acción es un bloque [[actions]] con name, kinds, matches (expresión regular), \
+             command (programa y argumentos; nunca pasa por un shell), default (Ctrl+Enter), \
+             stdin y output (\"copy\", \"paste\" o \"image\"). Variables: {text}, {text_url}, \
+             {path}, {uri}, {file}. Los cambios se aplican al guardar.",
+            &edit,
+        );
+        add(&g, "acciones", "Acciones", edit.upcast_ref());
+
         // ---- Avanzado ----
         let g = page();
         let path = crate::config::path();

@@ -85,3 +85,10 @@ Si agregas un archivo que se instala (icono, `.desktop`, servicio, etc.):
 ## 10. Renombrar la app
 
 `src/main.rs` (`APP_ID`, `APP_NAME`, `BIN`, `HELP`), `Cargo.toml` (`name`, assets del deb), `install.sh` / `uninstall.sh` (`APP_ID`, rutas), `packaging/*.desktop.in` (nombre del archivo y `Name=`), `src/shortcuts.rs` (títulos de `SHORTCUTS`, `is_ours`), `Makefile` (`BIN_*`), `scripts/e2e.sh` (rutas de la BD), README y estas docs. Luego `grep -ri canela .` para lo que falte. Los datos de usuarios existentes quedan en las carpetas viejas: decide si migrarlos.
+
+## 11. Nueva acción de ejemplo (Fase 5)
+
+1. `src/actions.rs` → `defaults()`: agrega un `act(nombre, tipos, expresión, comando, stdin, output)`. Si el programa puede no estar instalado, no pasa nada: la acción no se muestra mientras falte.
+2. Si el contenido puede empezar por `-`, mándalo por `stdin` (o dentro de una URL con `{text_url}`), nunca como argumento suelto con `{text}`.
+3. Una variable nueva va en `VARIABLES` y en `variable()`, con su test en `actions::tests`. El test `acciones_de_ejemplo_validas` cuenta las de ejemplo.
+4. README → sección Acciones personalizadas.

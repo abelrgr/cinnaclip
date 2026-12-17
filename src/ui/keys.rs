@@ -28,6 +28,17 @@ impl App {
         let shift = st.contains(gdk::ModifierType::SHIFT_MASK);
         let alt = st.contains(gdk::ModifierType::MOD1_MASK);
 
+        // Con el foco dentro de un menú (popover del elemento o ☰), las teclas son del menú:
+        // si no, Enter activaría la fila en vez del botón y nunca se podría elegir con el teclado.
+        if self
+            .window
+            .focused_widget()
+            .and_then(|f| f.ancestor(gtk::Popover::static_type()))
+            .is_some()
+        {
+            return Proceed;
+        }
+
         if key == k::Alt_L || key == k::Alt_R {
             self.alt_alone.set(true);
             return Proceed;
@@ -90,6 +101,13 @@ impl App {
 
         match mode {
             Mode::Clipboard => {
+                // Tecla Menú o Shift+F10: menú del elemento seleccionado (como el clic derecho).
+                if key == k::Menu || (shift && key == k::F10) {
+                    if let Some(row) = self.list.selected_row() {
+                        self.show_row_menu(&row);
+                    }
+                    return Stop;
+                }
                 if ctrl && (key == k::Tab || key == k::ISO_Left_Tab) {
                     let n = KIND_CYCLE.len() as i32;
                     let d = if shift || key == k::ISO_Left_Tab {

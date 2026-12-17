@@ -13,7 +13,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 | CB-03 | Abrir junto al cursor de texto (caret) | ⬜ | 6 |
 | CB-04 | Fijar elementos | ✅ | 0 |
 | CB-05 | 9 etiquetas de color + filtro por etiqueta | ✅ | 0 |
-| CB-06 | Acciones del portapapeles configurables por el usuario | ⬜ | 5 |
+| CB-06 | Acciones del portapapeles configurables por el usuario | ✅ (`[[actions]]`, menú y Ctrl+Enter) | 5 |
 | CB-07 | Acción por defecto por tipo (abrir enlace/archivo, convertir color) | ✅ | 0 |
 | CB-08 | Modo incógnito (no guardar) con aviso | ✅ | 0 |
 | CB-09 | Búsqueda en el historial | ✅ | 0 |

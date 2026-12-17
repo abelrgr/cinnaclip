@@ -1,6 +1,43 @@
 //! Pestaña Portapapeles: lista, filas, menú contextual y acciones sobre elementos.
 use super::*;
 
+/// ¿Existe el programa (en el PATH, o la ruta dada)?
+fn program_exists(prog: &str) -> bool {
+    glib::find_program_in_path(prog).is_some()
+}
+
+/// Escribe el texto del elemento en un archivo temporal privado (para la variable {file}).
+fn temp_text_file(item: &Item) -> Result<String, String> {
+    let dir = glib::user_runtime_dir().join(crate::DIR_NAME);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
+    }
+    // Los de más de un día ya no los usa nadie (el directorio se vacía al cerrar sesión, pero una
+    // sesión puede durar semanas).
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        let day = std::time::Duration::from_secs(24 * 3600);
+        for e in entries.flatten() {
+            let old = e
+                .metadata()
+                .ok()
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.elapsed().ok());
+            if e.file_name().to_string_lossy().starts_with("texto-") && old.is_some_and(|o| o > day)
+            {
+                let _ = std::fs::remove_file(e.path());
+            }
+        }
+    }
+    let path = dir.join(format!("texto-{}.txt", crate::db::now_ms()));
+    let text =
+        crate::actions::variable("{text}", item.kind, &item.content, None).unwrap_or_default();
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
+
 fn ago(ms: i64) -> String {
     let s = (crate::db::now_ms() - ms) / 1000;
     match s {
@@ -204,18 +241,8 @@ impl App {
         }
         row.add(&hb);
         row.set_tooltip_text(Some(&item.content.chars().take(1500).collect::<String>()));
-
-        let w = Rc::downgrade(self);
-        row.connect_button_press_event(move |row, ev| {
-            if ev.button() == 3 {
-                if let Some(app) = w.upgrade() {
-                    app.list.select_row(Some(row));
-                    app.show_row_menu(row);
-                }
-                return glib::Propagation::Stop;
-            }
-            glib::Propagation::Proceed
-        });
+        // El clic derecho se atiende en la ListBox (ver connect_signals): una fila no tiene
+        // ventana propia y nunca recibe eventos de botón.
         row
     }
 
@@ -234,6 +261,12 @@ impl App {
             return;
         };
         let pop = gtk::Popover::new(Some(row));
+        // Los botones guardan una referencia al popover (para cerrarlo): ese ciclo no se libera
+        // solo. Al cerrarse se destruye (desconecta sus señales); se midió ~120 KB por apertura.
+        pop.connect_closed(|p| {
+            let p = p.clone();
+            glib::idle_add_local_once(move || unsafe { p.destroy() });
+        });
         let vb = gtk::Box::new(gtk::Orientation::Vertical, 2);
         vb.set_margin_start(6);
         vb.set_margin_end(6);
@@ -264,14 +297,48 @@ impl App {
             Kind::Color => Some("Copiar en otro formato (hex ↔ rgb)"),
             _ => None,
         };
+        let custom_default =
+            crate::actions::default_for(&self.cfg.borrow().actions, item.kind, &item.content)
+                .filter(|a| program_exists(&a.command[0]))
+                .is_some();
         if let Some(label) = action_label {
-            let b = button(label);
+            let label = if custom_default {
+                label.to_string()
+            } else {
+                format!("{label} (Ctrl+Enter)")
+            };
+            let b = button(&label);
             let w = Rc::downgrade(self);
             let p = pop.clone();
+            let it = item.clone();
             b.connect_clicked(move |_| {
                 p.popdown();
                 if let Some(app) = w.upgrade() {
-                    app.activate_clip(index, true);
+                    app.activate_builtin(&it, true);
+                }
+            });
+        }
+        // Acciones personalizadas (Fase 5) que aplican a este elemento y cuyo programa existe.
+        let actions: Vec<crate::actions::Action> =
+            crate::actions::applicable(&self.cfg.borrow().actions, item.kind, &item.content)
+                .into_iter()
+                .filter(|a| program_exists(&a.command[0]))
+                .cloned()
+                .collect();
+        for a in actions {
+            let label = if a.default {
+                format!("{} (Ctrl+Enter)", a.name)
+            } else {
+                a.name.clone()
+            };
+            let b = button(&label);
+            let w = Rc::downgrade(self);
+            let p = pop.clone();
+            let it = item.clone();
+            b.connect_clicked(move |_| {
+                p.popdown();
+                if let Some(app) = w.upgrade() {
+                    app.run_action(&a, &it);
                 }
             });
         }
@@ -396,10 +463,28 @@ impl App {
         }
     }
 
+    /// Elegir un elemento: Enter copia (y pega); Ctrl+Enter (`default_action`) ejecuta la acción
+    /// personalizada marcada `default` si hay una para este elemento, o la del tipo.
     pub fn activate_clip(self: &Rc<Self>, index: usize, default_action: bool) {
         let Some(item) = self.items.borrow().get(index).cloned() else {
             return;
         };
+        if default_action {
+            let custom =
+                crate::actions::default_for(&self.cfg.borrow().actions, item.kind, &item.content)
+                    .filter(|a| program_exists(&a.command[0]))
+                    .cloned();
+            if let Some(a) = custom {
+                self.run_action(&a, &item);
+                return;
+            }
+        }
+        self.activate_builtin(&item, default_action);
+    }
+
+    /// La acción propia del tipo (abrir enlace o archivo, convertir color) o, si no, copiar.
+    pub(super) fn activate_builtin(self: &Rc<Self>, item: &Item, default_action: bool) {
+        let item = item.clone();
         if default_action {
             match item.kind {
                 Kind::Link => {
@@ -497,5 +582,92 @@ impl App {
             },
         );
         self.refresh_clipboard_keep(i);
+    }
+
+    /// Ejecuta una acción personalizada (Fase 5) sobre un elemento: argumentos directos con
+    /// `gio::Subprocess`, nunca un shell. Si la acción produce salida, se espera en el bucle de GTK
+    /// (sin bloquear) y se copia, se pega o se copia como imagen según `output`.
+    pub(super) fn run_action(self: &Rc<Self>, a: &crate::actions::Action, item: &Item) {
+        let file = if a.uses("{file}") {
+            match temp_text_file(item) {
+                Ok(p) => Some(p),
+                Err(e) => return self.action_error(&a.name, &e),
+            }
+        } else {
+            None
+        };
+        let argv = match a.expand(item.kind, &item.content, file.as_deref()) {
+            Ok(v) => v,
+            Err(e) => return self.action_error(&a.name, &e),
+        };
+        if !program_exists(&argv[0]) {
+            return self.action_error(
+                &a.name,
+                &format!("no se encontró el programa «{}»", argv[0]),
+            );
+        }
+        let input = a.input(item.kind, &item.content);
+        let want = a.output.clone();
+        let mut flags = gio::SubprocessFlags::NONE;
+        if input.is_some() {
+            flags |= gio::SubprocessFlags::STDIN_PIPE;
+        }
+        if !want.is_empty() {
+            flags |= gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_PIPE;
+        }
+        let args: Vec<&std::ffi::OsStr> = argv.iter().map(std::ffi::OsStr::new).collect();
+        let proc = match gio::Subprocess::newv(&args, flags) {
+            Ok(p) => p,
+            Err(e) => return self.action_error(&a.name, &e.to_string()),
+        };
+        crate::debug!("acción «{}»: {argv:?}", a.name);
+        self.db.touch(item.id);
+        self.hide();
+        if want.is_empty() && input.is_none() {
+            return; // lanzar y olvidar (gio recoge el proceso al terminar)
+        }
+        let app = self.clone();
+        let name = a.name.clone();
+        glib::MainContext::default().spawn_local(async move {
+            let stdin = input.map(|s| glib::Bytes::from_owned(s.into_bytes()));
+            match proc.communicate_future(stdin.as_ref()).await {
+                Err(e) => app.action_error(&name, &e.to_string()),
+                Ok(_) if !proc.is_successful() => {
+                    app.action_error(&name, "el programa terminó con error");
+                }
+                Ok((out, _)) => {
+                    app.action_output(&name, &want, out.map(|b| b.to_vec()).unwrap_or_default())
+                }
+            }
+        });
+    }
+
+    fn action_output(&self, name: &str, want: &str, out: Vec<u8>) {
+        match want {
+            "copy" | "paste" => {
+                let text = String::from_utf8_lossy(&out);
+                Self::clipboard().set_text(text.trim_end_matches('\n'));
+                self.finish(want == "paste");
+            }
+            "image" => {
+                let loader = gtk::gdk_pixbuf::PixbufLoader::new();
+                let ok = loader.write(&out).is_ok() && loader.close().is_ok();
+                match loader.pixbuf().filter(|_| ok) {
+                    Some(p) => {
+                        Self::clipboard().set_image(&p);
+                        self.finish(true);
+                    }
+                    None => self.action_error(name, "la salida no es una imagen"),
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn action_error(&self, name: &str, msg: &str) {
+        crate::debug!("acción «{name}»: {msg}");
+        let n = gio::Notification::new(&format!("No se pudo ejecutar «{name}»"));
+        n.set_body(Some(msg));
+        self.gtk_app.send_notification(Some("accion"), &n);
     }
 }
