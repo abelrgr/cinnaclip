@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Canela
+Comment=Gestor de portapapeles
+Exec=@BIN@
+Icon=edit-paste
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

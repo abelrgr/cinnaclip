@@ -1,0 +1,662 @@
+//! Ventana emergente. Este archivo tiene el struct `App`, la construcción de la ventana,
+//! las señales y mostrar/ocultar. Cada pestaña vive en su propio submódulo.
+use crate::chars;
+use crate::clip;
+use crate::config::Config;
+use crate::db::{Db, Filter, Item, KIND_CYCLE, Kind};
+use crate::emoji::{self, Emoji};
+use crate::x11;
+use gtk::prelude::*;
+use gtk::{gdk, gdk_pixbuf::Pixbuf, gio, glib, pango};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Mode {
+    Clipboard = 0,
+    Emoji = 1,
+    Chars = 2,
+}
+
+impl Mode {
+    pub fn from_index(i: usize) -> Mode {
+        match i % 3 {
+            1 => Mode::Emoji,
+            2 => Mode::Chars,
+            _ => Mode::Clipboard,
+        }
+    }
+    fn page(self) -> &'static str {
+        match self {
+            Mode::Clipboard => "clip",
+            Mode::Emoji => "emoji",
+            Mode::Chars => "chars",
+        }
+    }
+}
+
+pub const TAG_COLORS: [(&str, &str); 9] = [
+    ("Rojo", "#e01b24"),
+    ("Naranja", "#ff7800"),
+    ("Amarillo", "#f6d32d"),
+    ("Verde", "#33d17a"),
+    ("Azul", "#3584e4"),
+    ("Morado", "#9141ac"),
+    ("Rosa", "#e66ba3"),
+    ("Marrón", "#986a44"),
+    ("Gris", "#9a9996"),
+];
+
+const CLIP_HINT: &str =
+    "Enter copiar · Ctrl+Enter acción · Ctrl+S fijar · Ctrl+` etiqueta · Supr borrar";
+
+pub struct App {
+    pub gtk_app: gtk::Application,
+    pub db: Db,
+    pub cfg: RefCell<Config>,
+    pub incognito: Cell<bool>,
+    pub ignore_next: RefCell<Option<String>>,
+    pub window: gtk::Window,
+    mode: Cell<Mode>,
+    shown_at: Cell<Instant>,
+    alt_alone: Cell<bool>,
+    syncing: Cell<bool>,
+    tabs: Vec<gtk::RadioButton>,
+    stack: gtk::Stack,
+    search: gtk::SearchEntry,
+    incog_btn: gtk::ToggleButton,
+    menu_btn: gtk::MenuButton,
+    // Portapapeles
+    list: gtk::ListBox,
+    list_scroll: gtk::ScrolledWindow,
+    items: RefCell<Vec<Item>>,
+    filter_kind: Cell<usize>,
+    filter_tag: Cell<Option<u8>>,
+    pinned_only: Cell<bool>,
+    clip_status: gtk::Label,
+    thumbs: RefCell<HashMap<i64, Pixbuf>>,
+    // Emoji
+    emoji_flow: gtk::FlowBox,
+    emoji_scroll: gtk::ScrolledWindow,
+    emoji_cats: Vec<gtk::RadioButton>,
+    emoji_group: Cell<i32>,
+    tone_btn: gtk::Button,
+    emoji_shown: RefCell<Vec<&'static Emoji>>,
+    emoji_info: gtk::Label,
+    // Caracteres
+    char_flow: gtk::FlowBox,
+    char_scroll: gtk::ScrolledWindow,
+    char_combo: gtk::ComboBoxText,
+    char_shown: RefCell<Vec<char>>,
+    char_info: gtk::Label,
+}
+
+/// Clona una referencia débil a la App dentro de un closure de señal.
+macro_rules! weak {
+    ($app:expr, $name:ident, |$($arg:pat_param),*| $body:expr) => {{
+        let w = Rc::downgrade($app);
+        move |$($arg),*| {
+            if let Some($name) = w.upgrade() {
+                #[allow(unused_variables)]
+                let $name = &$name;
+                $body
+            }
+        }
+    }};
+}
+
+mod chars_page;
+mod clipboard;
+mod emoji_page;
+mod keys;
+
+const CSS: &str = r#"
+.canela-window { border: 1px solid alpha(@theme_fg_color, 0.18); }
+.clip-row { border-left: 4px solid transparent; }
+.tag-0 { border-left-color: #e01b24; }
+.tag-1 { border-left-color: #ff7800; }
+.tag-2 { border-left-color: #f6d32d; }
+.tag-3 { border-left-color: #33d17a; }
+.tag-4 { border-left-color: #3584e4; }
+.tag-5 { border-left-color: #9141ac; }
+.tag-6 { border-left-color: #e66ba3; }
+.tag-7 { border-left-color: #986a44; }
+.tag-8 { border-left-color: #9a9996; }
+.idx { font-family: monospace; opacity: 0.55; }
+.mono { font-family: monospace; }
+.glyph { font-size: 22px; }
+.cat-btn { padding: 2px 4px; min-width: 0; }
+.status { font-size: 10px; opacity: 0.75; }
+.incog:checked { background: #c01c28; color: white; }
+"#;
+
+fn scrolled<W: IsA<gtk::Widget>>(child: &W) -> gtk::ScrolledWindow {
+    let s = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+    s.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
+    s.set_vexpand(true);
+    s.add(child);
+    s
+}
+
+fn new_flow() -> gtk::FlowBox {
+    let f = gtk::FlowBox::new();
+    f.set_valign(gtk::Align::Start);
+    f.set_homogeneous(true);
+    f.set_max_children_per_line(12);
+    f.set_min_children_per_line(6);
+    f.set_selection_mode(gtk::SelectionMode::Single);
+    f.set_activate_on_single_click(true);
+    f.set_row_spacing(2);
+    f.set_column_spacing(2);
+    f.set_margin_start(6);
+    f.set_margin_end(6);
+    f
+}
+
+fn status_label() -> gtk::Label {
+    let l = gtk::Label::new(None);
+    l.set_xalign(0.0);
+    l.set_ellipsize(pango::EllipsizeMode::End);
+    l.set_margin_start(10);
+    l.set_margin_end(10);
+    l.set_margin_top(4);
+    l.set_margin_bottom(6);
+    l.style_context().add_class("status");
+    l
+}
+
+impl App {
+    pub fn new(gtk_app: &gtk::Application) -> Rc<App> {
+        let cfg = Config::load();
+        let db = Db::open().expect("no se pudo abrir la base de datos");
+
+        let provider = gtk::CssProvider::new();
+        let _ = provider.load_from_data(CSS.as_bytes());
+        if let Some(screen) = gdk::Screen::default() {
+            gtk::StyleContext::add_provider_for_screen(
+                &screen,
+                &provider,
+                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+            );
+        }
+
+        // ---------- Ventana ----------
+        let window = gtk::Window::new(gtk::WindowType::Toplevel);
+        window.set_application(Some(gtk_app));
+        window.set_title(crate::APP_NAME);
+        window.set_icon_name(Some("edit-paste"));
+        window.set_decorated(false);
+        window.set_skip_taskbar_hint(true);
+        window.set_skip_pager_hint(true);
+        window.set_keep_above(true);
+        window.set_default_size(cfg.width, cfg.height);
+        window.style_context().add_class("canela-window");
+        let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        window.add(&root);
+
+        // ---------- Cabecera ----------
+        let header = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        header.set_margin_start(8);
+        header.set_margin_end(8);
+        header.set_margin_top(8);
+        let tabs_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        tabs_box.style_context().add_class("linked");
+        let t0 = gtk::RadioButton::with_label("📋 Portapapeles");
+        let t1 = gtk::RadioButton::with_label_from_widget(&t0, "😀 Emoji");
+        let t2 = gtk::RadioButton::with_label_from_widget(&t0, "Ω Caracteres");
+        let tabs = vec![t0, t1, t2];
+        for t in &tabs {
+            t.set_mode(false);
+            tabs_box.pack_start(t, false, false, 0);
+        }
+        header.pack_start(&tabs_box, false, false, 0);
+        let menu_btn = gtk::MenuButton::new();
+        menu_btn.set_image(Some(&gtk::Image::from_icon_name(
+            Some("open-menu-symbolic"),
+            gtk::IconSize::Button,
+        )));
+        menu_btn.set_tooltip_text(Some("Menú"));
+        header.pack_end(&menu_btn, false, false, 0);
+        let incog_btn = gtk::ToggleButton::with_label("🕶");
+        incog_btn.style_context().add_class("incog");
+        incog_btn.set_tooltip_text(Some(
+            "Modo incógnito: no guardar lo que se copie (Super+Ctrl+Shift+V)",
+        ));
+        header.pack_end(&incog_btn, false, false, 0);
+        root.pack_start(&header, false, false, 0);
+
+        let search = gtk::SearchEntry::new();
+        search.set_margin_start(8);
+        search.set_margin_end(8);
+        search.set_margin_top(8);
+        search.set_margin_bottom(6);
+        root.pack_start(&search, false, false, 0);
+
+        let stack = gtk::Stack::new();
+        stack.set_transition_type(gtk::StackTransitionType::None);
+        root.pack_start(&stack, true, true, 0);
+
+        // ---------- Página: portapapeles ----------
+        let clip_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        let list = gtk::ListBox::new();
+        list.set_selection_mode(gtk::SelectionMode::Single);
+        list.set_activate_on_single_click(true);
+        let empty = gtk::Label::new(Some(
+            "Nada por aquí todavía.\nCopia algo y aparecerá en esta lista.",
+        ));
+        empty.set_justify(gtk::Justification::Center);
+        empty.style_context().add_class("dim-label");
+        empty.show();
+        list.set_placeholder(Some(&empty));
+        let list_scroll = scrolled(&list);
+        list.set_adjustment(Some(&list_scroll.vadjustment()));
+        let clip_status = status_label();
+        clip_page.pack_start(&list_scroll, true, true, 0);
+        clip_page.pack_start(&clip_status, false, false, 0);
+        stack.add_named(&clip_page, Mode::Clipboard.page());
+
+        // ---------- Página: emoji ----------
+        let emoji_page = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let cats_row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        cats_row.set_margin_start(8);
+        cats_row.set_margin_end(8);
+        let cats_box = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        cats_box.style_context().add_class("linked");
+        let recent = gtk::RadioButton::with_label("🕘");
+        recent.set_tooltip_text(Some("Recientes"));
+        let mut emoji_cats = vec![recent.clone()];
+        for (_, icon, name) in emoji::GROUPS {
+            let b = gtk::RadioButton::with_label_from_widget(&recent, icon);
+            b.set_tooltip_text(Some(name));
+            emoji_cats.push(b);
+        }
+        for b in &emoji_cats {
+            b.set_mode(false);
+            b.style_context().add_class("cat-btn");
+            cats_box.pack_start(b, false, false, 0);
+        }
+        cats_row.pack_start(&cats_box, false, false, 0);
+        let tone_btn = gtk::Button::with_label(emoji::TONES[(cfg.skin_tone as usize).min(5)]);
+        tone_btn.set_tooltip_text(Some("Tono de piel"));
+        cats_row.pack_end(&tone_btn, false, false, 0);
+        emoji_page.pack_start(&cats_row, false, false, 0);
+        let emoji_flow = new_flow();
+        let emoji_scroll = scrolled(&emoji_flow);
+        emoji_flow.set_vadjustment(&emoji_scroll.vadjustment());
+        let emoji_info = status_label();
+        emoji_page.pack_start(&emoji_scroll, true, true, 0);
+        emoji_page.pack_start(&emoji_info, false, false, 0);
+        stack.add_named(&emoji_page, Mode::Emoji.page());
+
+        // ---------- Página: caracteres ----------
+        let char_page = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let char_combo = gtk::ComboBoxText::new();
+        char_combo.append_text("🕘 Recientes");
+        for (name, start, _) in chars::BLOCKS {
+            char_combo.append_text(&format!("{name}  ·  U+{start:04X}"));
+        }
+        char_combo.set_active(Some(2));
+        char_combo.set_margin_start(8);
+        char_combo.set_margin_end(8);
+        char_page.pack_start(&char_combo, false, false, 0);
+        let char_flow = new_flow();
+        let char_scroll = scrolled(&char_flow);
+        char_flow.set_vadjustment(&char_scroll.vadjustment());
+        let char_info = status_label();
+        char_info.set_selectable(false);
+        char_page.pack_start(&char_scroll, true, true, 0);
+        char_page.pack_start(&char_info, false, false, 0);
+        stack.add_named(&char_page, Mode::Chars.page());
+
+        root.show_all();
+
+        let app = Rc::new(App {
+            gtk_app: gtk_app.clone(),
+            db,
+            cfg: RefCell::new(cfg),
+            incognito: Cell::new(false),
+            ignore_next: RefCell::new(None),
+            window,
+            mode: Cell::new(Mode::Clipboard),
+            shown_at: Cell::new(Instant::now()),
+            alt_alone: Cell::new(false),
+            syncing: Cell::new(false),
+            tabs,
+            stack,
+            search,
+            incog_btn,
+            menu_btn,
+            list,
+            list_scroll,
+            items: RefCell::new(vec![]),
+            filter_kind: Cell::new(0),
+            filter_tag: Cell::new(None),
+            pinned_only: Cell::new(false),
+            clip_status,
+            thumbs: RefCell::new(HashMap::new()),
+            emoji_flow,
+            emoji_scroll,
+            emoji_cats,
+            emoji_group: Cell::new(-1),
+            tone_btn,
+            emoji_shown: RefCell::new(vec![]),
+            emoji_info,
+            char_flow,
+            char_scroll,
+            char_combo,
+            char_shown: RefCell::new(vec![]),
+            char_info,
+        });
+        app.build_menu();
+        app.connect_signals();
+        app.window.realize();
+        app
+    }
+
+    fn build_menu(self: &Rc<Self>) {
+        let pop = gtk::Popover::new(Some(&self.menu_btn));
+        let vb = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        vb.set_margin_start(6);
+        vb.set_margin_end(6);
+        vb.set_margin_top(6);
+        vb.set_margin_bottom(6);
+        let add = |label: &str| {
+            let b = gtk::Button::with_label(label);
+            b.set_relief(gtk::ReliefStyle::None);
+            if let Some(l) = b.child().and_then(|c| c.downcast::<gtk::Label>().ok()) {
+                l.set_xalign(0.0);
+            }
+            vb.pack_start(&b, false, false, 0);
+            b
+        };
+        let clear = add("Limpiar historial (conserva fijados y etiquetados)");
+        let clear_all = add("Borrar TODO el historial…");
+        let config = add("Abrir configuración");
+        let quit = add(&format!("Salir de {}", crate::APP_NAME));
+        vb.show_all();
+        pop.add(&vb);
+        self.menu_btn.set_popover(Some(&pop));
+
+        clear.connect_clicked(weak!(self, app, |_| {
+            app.db.clear(false);
+            app.refresh_clipboard();
+            if let Some(p) = app.menu_btn.popover() {
+                p.popdown()
+            }
+        }));
+        clear_all.connect_clicked(weak!(self, app, |b| {
+            // Dos pasos, sin diálogos (un diálogo haría perder el foco y cerrar la ventana).
+            if b.label().map(|l| l.starts_with("¿")).unwrap_or(false) {
+                app.db.clear(true);
+                app.refresh_clipboard();
+                b.set_label("Borrar TODO el historial…");
+                if let Some(p) = app.menu_btn.popover() {
+                    p.popdown()
+                }
+            } else {
+                b.set_label("¿Seguro? Haz clic otra vez para borrar todo");
+            }
+        }));
+        config.connect_clicked(weak!(self, app, |_| {
+            app.hide();
+            app.open_config();
+        }));
+        quit.connect_clicked(weak!(self, app, |_| app.gtk_app.quit()));
+    }
+
+    pub fn open_config(&self) {
+        self.cfg.borrow().save();
+        let uri = gio::File::for_path(crate::config::path()).uri();
+        let _ = gio::AppInfo::launch_default_for_uri(&uri, None::<&gio::AppLaunchContext>);
+    }
+
+    fn connect_signals(self: &Rc<Self>) {
+        self.window.connect_delete_event(|w, _| {
+            w.hide();
+            glib::Propagation::Stop
+        });
+        let w = Rc::downgrade(self);
+        self.window.connect_focus_out_event(move |_, _| {
+            let Some(app) = w.upgrade() else {
+                return glib::Propagation::Proceed;
+            };
+            let menu_open = app
+                .menu_btn
+                .popover()
+                .map(|p| p.is_visible())
+                .unwrap_or(false);
+            if app.cfg.borrow().hide_on_focus_out
+                && !menu_open
+                && app.shown_at.get().elapsed() > Duration::from_millis(300)
+            {
+                app.hide();
+            }
+            glib::Propagation::Proceed
+        });
+        // El macro no devuelve valores, así que las señales de teclado se conectan a mano.
+        let w = Rc::downgrade(self);
+        self.window
+            .connect_key_press_event(move |_, ev| match w.upgrade() {
+                Some(app) => app.on_key_press(ev),
+                None => glib::Propagation::Proceed,
+            });
+        let w = Rc::downgrade(self);
+        self.window
+            .connect_key_release_event(move |_, ev| match w.upgrade() {
+                Some(app) => app.on_key_release(ev),
+                None => glib::Propagation::Proceed,
+            });
+
+        for (i, t) in self.tabs.iter().enumerate() {
+            t.connect_toggled(weak!(self, app, |b| {
+                if b.is_active() && !app.syncing.get() {
+                    app.search.set_text("");
+                    app.set_mode(Mode::from_index(i));
+                    app.search.grab_focus();
+                }
+            }));
+        }
+        self.incog_btn.connect_toggled(weak!(self, app, |b| {
+            if !app.syncing.get() {
+                app.set_incognito(b.is_active());
+            }
+        }));
+        self.search
+            .connect_search_changed(weak!(self, app, |_| app.refresh()));
+
+        // Portapapeles
+        self.list
+            .connect_row_activated(weak!(self, app, |_, row| app
+                .activate_clip(row.index() as usize, false)));
+
+        // Emoji
+        for (i, b) in self.emoji_cats.iter().enumerate() {
+            b.connect_toggled(weak!(self, app, |b| {
+                if b.is_active() && !app.syncing.get() {
+                    app.emoji_group.set(if i == 0 {
+                        -1
+                    } else {
+                        emoji::GROUPS[i - 1].0 as i32
+                    });
+                    if !app.search.text().is_empty() {
+                        app.search.set_text(""); // dispara refresh
+                    } else {
+                        app.refresh_emoji();
+                    }
+                }
+            }));
+        }
+        self.tone_btn.connect_clicked(weak!(self, app, |b| {
+            let tone = (app.cfg.borrow().skin_tone + 1) % 6;
+            app.cfg.borrow_mut().skin_tone = tone;
+            app.cfg.borrow().save();
+            b.set_label(emoji::TONES[tone as usize]);
+            app.refresh_emoji();
+        }));
+        self.emoji_flow.connect_child_activated(
+            weak!(self, app, |_, c| app.activate_emoji(c.index() as usize))
+        );
+        self.emoji_flow
+            .connect_selected_children_changed(weak!(self, app, |_| app.update_emoji_info()));
+
+        // Caracteres
+        self.char_combo.connect_changed(weak!(self, app, |_| {
+            if !app.search.text().is_empty() {
+                app.search.set_text("");
+            } else {
+                app.refresh_chars();
+            }
+        }));
+        self.char_flow
+            .connect_child_activated(weak!(self, app, |_, c| app
+                .activate_char(c.index() as usize, false)));
+        self.char_flow
+            .connect_selected_children_changed(weak!(self, app, |_| app.update_char_info()));
+    }
+
+    // ---------------- Mostrar / ocultar ----------------
+
+    /// Abre la ventana en el modo indicado, o la cierra si ya estaba abierta en ese modo.
+    pub fn toggle(self: &Rc<Self>, mode: Mode) {
+        if self.window.is_visible() && self.mode.get() == mode {
+            self.hide();
+            return;
+        }
+        self.show(mode);
+    }
+
+    pub fn show(self: &Rc<Self>, mode: Mode) {
+        self.syncing.set(true);
+        self.search.set_text("");
+        self.syncing.set(false);
+        self.set_mode(mode);
+        self.present();
+    }
+
+    pub fn hide(&self) {
+        self.window.hide();
+    }
+
+    fn position(&self) -> Option<(i32, i32)> {
+        let cfg = self.cfg.borrow();
+        let display = gdk::Display::default()?;
+        let pointer = display.default_seat()?.pointer()?;
+        let (_, px, py) = pointer.position();
+        let area = display.monitor_at_point(px, py)?.workarea();
+        let (w, h) = (cfg.width, cfg.height);
+        let (x, y) = if cfg.open_at == "center" {
+            (
+                area.x() + (area.width() - w) / 2,
+                area.y() + (area.height() - h) / 3,
+            )
+        } else {
+            (px - 24, py - 24)
+        };
+        let x = x.clamp(area.x(), (area.x() + area.width() - w).max(area.x()));
+        let y = y.clamp(area.y(), (area.y() + area.height() - h).max(area.y()));
+        Some((x, y))
+    }
+
+    fn present(&self) {
+        let (w, h) = {
+            let c = self.cfg.borrow();
+            (c.width, c.height)
+        };
+        self.window.resize(w, h);
+        let pos = self.position();
+        if let Some((x, y)) = pos {
+            self.window.move_(x, y);
+        }
+        self.window.show();
+        if let Some((x, y)) = pos {
+            self.window.move_(x, y);
+        }
+        self.window.stick();
+        let mut done = false;
+        if let Some(gw) = self.window.window()
+            && let Ok(xw) = gw.downcast::<gdkx11::X11Window>()
+        {
+            let t = gdkx11::functions::x11_get_server_time(&xw);
+            self.window.present_with_time(t);
+            x11::activate_window(xw.xid() as u32, t);
+            done = true;
+        }
+        if !done {
+            self.window.present();
+        }
+        self.shown_at.set(Instant::now());
+        self.search.grab_focus();
+    }
+
+    fn set_mode(self: &Rc<Self>, mode: Mode) {
+        self.mode.set(mode);
+        self.syncing.set(true);
+        self.tabs[mode as usize].set_active(true);
+        self.syncing.set(false);
+        self.stack.set_visible_child_name(mode.page());
+        self.search.set_placeholder_text(Some(match mode {
+            Mode::Clipboard => "Buscar en el historial…",
+            Mode::Emoji => "Buscar emoji (español o inglés)…",
+            Mode::Chars => "Buscar por nombre o código (U+00E9)…",
+        }));
+        if mode == Mode::Emoji
+            && self.emoji_group.get() == -1
+            && self.db.recents("emoji").is_empty()
+        {
+            self.select_emoji_cat(1);
+        }
+        self.refresh();
+    }
+
+    pub fn cycle_mode(self: &Rc<Self>, delta: i32) {
+        let next = (self.mode.get() as i32 + delta).rem_euclid(3) as usize;
+        self.search.set_text("");
+        self.set_mode(Mode::from_index(next));
+    }
+
+    pub fn set_incognito(&self, on: bool) {
+        self.incognito.set(on);
+        self.syncing.set(true);
+        self.incog_btn.set_active(on);
+        self.syncing.set(false);
+        let n = gio::Notification::new(if on {
+            "Modo incógnito activado"
+        } else {
+            "Modo incógnito desactivado"
+        });
+        n.set_body(Some(if on {
+            "Lo que copies no se guardará en el historial."
+        } else {
+            "El historial vuelve a guardar lo que copies."
+        }));
+        self.gtk_app.send_notification(Some("incognito"), &n);
+    }
+
+    fn refresh(self: &Rc<Self>) {
+        match self.mode.get() {
+            Mode::Clipboard => self.refresh_clipboard(),
+            Mode::Emoji => self.refresh_emoji(),
+            Mode::Chars => self.refresh_chars(),
+        }
+    }
+
+    /// Copia, cierra y (si está activado) pega en la ventana anterior.
+    fn finish(&self, paste: bool) {
+        self.hide();
+        let cfg = self.cfg.borrow();
+        if paste && cfg.auto_paste {
+            let classes = cfg.terminal_classes.clone();
+            glib::timeout_add_local_once(Duration::from_millis(cfg.paste_delay_ms), move || {
+                if let Err(e) = x11::send_paste(&classes) {
+                    eprintln!("no se pudo pegar: {e}");
+                }
+            });
+        }
+    }
+
+    fn clipboard() -> gtk::Clipboard {
+        gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD)
+    }
+}

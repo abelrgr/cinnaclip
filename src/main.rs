@@ -1,0 +1,158 @@
+//! Canela — portapapeles, emoji y mapa de caracteres para Linux Mint / Cinnamon.
+//!
+//! Un solo binario: la primera ejecución queda residente (vigila el portapapeles);
+//! las siguientes (`canela --clipboard`, `--emoji`, …) se reenvían a esa instancia por D-Bus.
+mod chars;
+mod clip;
+mod config;
+mod db;
+mod emoji;
+mod ui;
+mod x11;
+
+use gtk::prelude::*;
+use gtk::{gdk, gio, glib};
+use std::cell::RefCell;
+use std::rc::Rc;
+use ui::{App, Mode};
+
+pub const APP_ID: &str = "io.github.canela.Canela";
+pub const APP_NAME: &str = "Canela";
+pub const BIN: &str = "canela";
+
+const HELP: &str = "Canela — portapapeles, emoji y caracteres para Cinnamon
+
+Uso: canela [OPCIÓN]
+
+  (sin opciones)     Inicia en segundo plano (si ya corre, abre el portapapeles)
+  -c, --clipboard    Abrir/cerrar el historial del portapapeles
+  -e, --emoji        Abrir/cerrar el selector de emoji
+  -u, --chars        Abrir/cerrar el mapa de caracteres
+  -i, --incognito    Activar/desactivar el modo incógnito
+      --clear        Limpiar historial (conserva fijados y etiquetados)
+      --clear-all    Borrar todo el historial
+      --config       Abrir el archivo de configuración
+  -q, --quit         Cerrar Canela
+  -h, --help         Mostrar esta ayuda
+  -v, --version      Mostrar la versión
+
+D-Bus (acciones de GApplication en io.github.canela.Canela):
+  toggle(s: clipboard|emoji|chars), hide, incognito, clear-history(b), quit
+";
+
+fn handle(app: &Rc<App>, args: &[String], remote: bool) {
+    match args.first().map(String::as_str) {
+        None if remote => app.toggle(Mode::Clipboard),
+        None => {} // arranque en segundo plano
+        Some("-c" | "--clipboard") => app.toggle(Mode::Clipboard),
+        Some("-e" | "--emoji") => app.toggle(Mode::Emoji),
+        Some("-u" | "--chars") => app.toggle(Mode::Chars),
+        Some("-i" | "--incognito") => app.set_incognito(!app.incognito.get()),
+        Some("--clear") => {
+            app.db.clear(false);
+            app.refresh_clipboard();
+        }
+        Some("--clear-all") => {
+            app.db.clear(true);
+            app.refresh_clipboard();
+        }
+        Some("--config") => app.open_config(),
+        Some("-q" | "--quit") => app.gtk_app.quit(),
+        Some(other) => eprintln!("Opción desconocida: {other} (usa --help)"),
+    }
+}
+
+fn add_actions(app: &Rc<App>) {
+    let gapp = &app.gtk_app;
+    let toggle = gio::SimpleAction::new("toggle", Some(glib::VariantTy::STRING));
+    let w = Rc::downgrade(app);
+    toggle.connect_activate(move |_, p| {
+        let Some(app) = w.upgrade() else { return };
+        let mode = match p.and_then(|v| v.str()) {
+            Some("emoji") => Mode::Emoji,
+            Some("chars") => Mode::Chars,
+            _ => Mode::Clipboard,
+        };
+        app.toggle(mode);
+    });
+    gapp.add_action(&toggle);
+
+    let hide = gio::SimpleAction::new("hide", None);
+    let w = Rc::downgrade(app);
+    hide.connect_activate(move |_, _| {
+        if let Some(app) = w.upgrade() {
+            app.hide();
+        }
+    });
+    gapp.add_action(&hide);
+
+    let incog = gio::SimpleAction::new("incognito", None);
+    let w = Rc::downgrade(app);
+    incog.connect_activate(move |_, _| {
+        if let Some(app) = w.upgrade() {
+            app.set_incognito(!app.incognito.get());
+        }
+    });
+    gapp.add_action(&incog);
+
+    let clear = gio::SimpleAction::new("clear-history", Some(glib::VariantTy::BOOLEAN));
+    let w = Rc::downgrade(app);
+    clear.connect_activate(move |_, p| {
+        if let Some(app) = w.upgrade() {
+            app.db
+                .clear(p.and_then(|v| v.get::<bool>()).unwrap_or(false));
+            app.refresh_clipboard();
+        }
+    });
+    gapp.add_action(&clear);
+
+    let quit = gio::SimpleAction::new("quit", None);
+    let g = gapp.clone();
+    quit.connect_activate(move |_, _| g.quit());
+    gapp.add_action(&quit);
+}
+
+fn main() -> glib::ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        Some("-h" | "--help") => {
+            print!("{HELP}");
+            return glib::ExitCode::SUCCESS;
+        }
+        Some("-v" | "--version") => {
+            println!("{APP_NAME} {}", env!("CARGO_PKG_VERSION"));
+            return glib::ExitCode::SUCCESS;
+        }
+        _ => {}
+    }
+    // Cinnamon usa X11; en sesiones Wayland experimentales se usa XWayland.
+    gdk::set_allowed_backends("x11");
+
+    let gapp = gtk::Application::new(Some(APP_ID), gio::ApplicationFlags::HANDLES_COMMAND_LINE);
+    let state: Rc<RefCell<Option<Rc<App>>>> = Rc::new(RefCell::new(None));
+
+    let s = state.clone();
+    gapp.connect_startup(move |gapp| {
+        let app = App::new(gapp);
+        clip::start(&app);
+        add_actions(&app);
+        chars::warm_up();
+        std::mem::forget(gapp.hold()); // seguir vivo sin ventanas visibles
+        *s.borrow_mut() = Some(app);
+    });
+    let s = state.clone();
+    gapp.connect_command_line(move |_, cl| {
+        let args: Vec<String> = cl
+            .arguments()
+            .iter()
+            .skip(1)
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        if let Some(app) = s.borrow().as_ref() {
+            handle(app, &args, cl.is_remote());
+        }
+        0
+    });
+    gapp.connect_activate(|_| {});
+    gapp.run()
+}

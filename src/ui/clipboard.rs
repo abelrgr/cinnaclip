@@ -1,0 +1,498 @@
+//! Pestaña Portapapeles: lista, filas, menú contextual y acciones sobre elementos.
+use super::*;
+
+fn ago(ms: i64) -> String {
+    let s = (crate::db::now_ms() - ms) / 1000;
+    match s {
+        i64::MIN..=44 => "ahora".into(),
+        45..=3599 => format!("hace {} min", (s + 30) / 60),
+        3600..=86_399 => format!("hace {} h", s / 3600),
+        _ => format!("hace {} d", s / 86_400),
+    }
+}
+
+fn file_name(uri: &str) -> String {
+    let f = gio::File::for_uri(uri);
+    f.basename()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| uri.to_string())
+}
+
+fn preview(item: &Item) -> String {
+    match item.kind {
+        Kind::File => {
+            let names: Vec<String> = item.content.lines().map(file_name).collect();
+            if names.len() > 1 {
+                format!("{} archivos: {}", names.len(), names.join(", "))
+            } else {
+                names.join("")
+            }
+        }
+        _ => {
+            let t: String = item.content.trim().chars().take(400).collect();
+            t.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ↵ ")
+        }
+    }
+}
+
+impl App {
+    // ---------------- Portapapeles ----------------
+
+    pub fn refresh_clipboard(self: &Rc<Self>) {
+        self.refresh_clipboard_keep(0);
+    }
+
+    pub(super) fn refresh_clipboard_keep(self: &Rc<Self>, keep: usize) {
+        let filter = Filter {
+            query: self.search.text().to_string(),
+            kind: KIND_CYCLE[self.filter_kind.get()],
+            tag: self.filter_tag.get(),
+            pinned_only: self.pinned_only.get(),
+        };
+        let items = self.db.list(&filter, self.cfg.borrow().max_history + 500);
+        for c in self.list.children() {
+            self.list.remove(&c);
+        }
+        if self.thumbs.borrow().len() > 400 {
+            self.thumbs.borrow_mut().clear();
+        }
+        for (i, item) in items.iter().enumerate() {
+            let row = self.make_row(i, item);
+            self.list.add(&row);
+        }
+        self.list.show_all();
+        let n = items.len();
+        *self.items.borrow_mut() = items;
+        if n > 0
+            && let Some(r) = self.list.row_at_index(keep.min(n - 1) as i32)
+        {
+            self.list.select_row(Some(&r));
+        }
+        if keep == 0 {
+            self.list_scroll.vadjustment().set_value(0.0);
+        }
+        self.update_clip_status(None);
+    }
+
+    pub(super) fn update_clip_status(&self, message: Option<&str>) {
+        let mut parts: Vec<String> = vec![];
+        if let Some(k) = KIND_CYCLE[self.filter_kind.get()] {
+            parts.push(format!("Tipo: {}", k.label()));
+        }
+        if let Some(t) = self.filter_tag.get() {
+            parts.push(format!("Etiqueta: {}", TAG_COLORS[t as usize].0));
+        }
+        if self.pinned_only.get() {
+            parts.push("Solo fijados".into());
+        }
+        if self.incognito.get() {
+            parts.push("🕶 Incógnito".into());
+        }
+        let text = match message {
+            Some(m) => m.to_string(),
+            None if parts.is_empty() => CLIP_HINT.into(),
+            None => format!(
+                "{}   ·   Ctrl+Tab tipo · Ctrl+T etiqueta · Alt fijados",
+                parts.join(" · ")
+            ),
+        };
+        self.clip_status.set_text(&text);
+    }
+
+    pub(super) fn thumbnail(&self, item: &Item) -> Option<Pixbuf> {
+        if let Some(p) = self.thumbs.borrow().get(&item.id) {
+            return Some(p.clone());
+        }
+        let p = Pixbuf::from_file_at_scale(&item.content, 96, 48, true).ok()?;
+        self.thumbs.borrow_mut().insert(item.id, p.clone());
+        Some(p)
+    }
+
+    pub(super) fn make_row(self: &Rc<Self>, i: usize, item: &Item) -> gtk::ListBoxRow {
+        let row = gtk::ListBoxRow::new();
+        let sc = row.style_context();
+        sc.add_class("clip-row");
+        if let Some(t) = item.tag {
+            sc.add_class(&format!("tag-{t}"));
+        }
+        let hb = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        hb.set_margin_start(6);
+        hb.set_margin_end(8);
+        hb.set_margin_top(5);
+        hb.set_margin_bottom(5);
+
+        let idx = gtk::Label::new(Some(&if i < 10 {
+            ((i + 1) % 10).to_string()
+        } else {
+            " ".into()
+        }));
+        idx.style_context().add_class("idx");
+        hb.pack_start(&idx, false, false, 0);
+
+        let mut subtitle = item.kind.label().to_string();
+        match item.kind {
+            Kind::Color => {
+                let da = gtk::DrawingArea::new();
+                da.set_size_request(20, 20);
+                da.set_valign(gtk::Align::Center);
+                let rgba = gdk::RGBA::parse(item.content.trim()).ok();
+                da.connect_draw(move |_, cr| {
+                    if let Some(c) = &rgba {
+                        cr.arc(10.0, 10.0, 9.0, 0.0, std::f64::consts::TAU);
+                        cr.set_source_rgba(c.red(), c.green(), c.blue(), c.alpha());
+                        let _ = cr.fill_preserve();
+                        cr.set_source_rgba(0.5, 0.5, 0.5, 0.6);
+                        cr.set_line_width(1.0);
+                        let _ = cr.stroke();
+                    }
+                    glib::Propagation::Proceed
+                });
+                hb.pack_start(&da, false, false, 0);
+            }
+            Kind::Image => match self.thumbnail(item) {
+                Some(p) => {
+                    subtitle = format!("Imagen {}×{}", p.width(), p.height());
+                    if let Some((_, w, h)) = Pixbuf::file_info(&item.content) {
+                        subtitle = format!("Imagen {w}×{h}");
+                    }
+                    hb.pack_start(&gtk::Image::from_pixbuf(Some(&p)), false, false, 0);
+                }
+                None => hb.pack_start(
+                    &gtk::Image::from_icon_name(Some(item.kind.icon()), gtk::IconSize::Menu),
+                    false,
+                    false,
+                    0,
+                ),
+            },
+            _ => hb.pack_start(
+                &gtk::Image::from_icon_name(Some(item.kind.icon()), gtk::IconSize::Menu),
+                false,
+                false,
+                0,
+            ),
+        }
+
+        let vb = gtk::Box::new(gtk::Orientation::Vertical, 1);
+        vb.set_valign(gtk::Align::Center);
+        if item.kind != Kind::Image {
+            let main = gtk::Label::new(Some(&preview(item)));
+            main.set_xalign(0.0);
+            main.set_line_wrap(true);
+            main.set_line_wrap_mode(pango::WrapMode::WordChar);
+            main.set_lines(2);
+            main.set_ellipsize(pango::EllipsizeMode::End);
+            main.set_max_width_chars(40);
+            if item.kind == Kind::Code {
+                main.style_context().add_class("mono");
+            }
+            vb.pack_start(&main, false, false, 0);
+        }
+        let sub = gtk::Label::new(Some(&format!("{} · {}", subtitle, ago(item.created))));
+        sub.set_xalign(0.0);
+        sub.style_context().add_class("status");
+        vb.pack_start(&sub, false, false, 0);
+        hb.pack_start(&vb, true, true, 0);
+        if item.pinned {
+            hb.pack_end(&gtk::Label::new(Some("📌")), false, false, 0);
+        }
+        row.add(&hb);
+        row.set_tooltip_text(Some(&item.content.chars().take(1500).collect::<String>()));
+
+        let w = Rc::downgrade(self);
+        row.connect_button_press_event(move |row, ev| {
+            if ev.button() == 3 {
+                if let Some(app) = w.upgrade() {
+                    app.list.select_row(Some(row));
+                    app.show_row_menu(row);
+                }
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        });
+        row
+    }
+
+    pub(super) fn selected_index(&self) -> Option<usize> {
+        self.list.selected_row().map(|r| r.index() as usize)
+    }
+
+    pub(super) fn selected_item(&self) -> Option<Item> {
+        self.selected_index()
+            .and_then(|i| self.items.borrow().get(i).cloned())
+    }
+
+    pub(super) fn show_row_menu(self: &Rc<Self>, row: &gtk::ListBoxRow) {
+        let index = row.index() as usize;
+        let Some(item) = self.items.borrow().get(index).cloned() else {
+            return;
+        };
+        let pop = gtk::Popover::new(Some(row));
+        let vb = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        vb.set_margin_start(6);
+        vb.set_margin_end(6);
+        vb.set_margin_top(6);
+        vb.set_margin_bottom(6);
+        let button = |label: &str| {
+            let b = gtk::Button::with_label(label);
+            b.set_relief(gtk::ReliefStyle::None);
+            if let Some(l) = b.child().and_then(|c| c.downcast::<gtk::Label>().ok()) {
+                l.set_xalign(0.0);
+            }
+            vb.pack_start(&b, false, false, 0);
+            b
+        };
+
+        let copy = button("Copiar");
+        let w = Rc::downgrade(self);
+        let p = pop.clone();
+        copy.connect_clicked(move |_| {
+            p.popdown();
+            if let Some(app) = w.upgrade() {
+                app.activate_clip(index, false);
+            }
+        });
+        let action_label = match item.kind {
+            Kind::Link => Some("Abrir enlace"),
+            Kind::File => Some("Abrir archivo"),
+            Kind::Color => Some("Copiar en otro formato (hex ↔ rgb)"),
+            _ => None,
+        };
+        if let Some(label) = action_label {
+            let b = button(label);
+            let w = Rc::downgrade(self);
+            let p = pop.clone();
+            b.connect_clicked(move |_| {
+                p.popdown();
+                if let Some(app) = w.upgrade() {
+                    app.activate_clip(index, true);
+                }
+            });
+        }
+        let pin = button(if item.pinned {
+            "Quitar fijado"
+        } else {
+            "Fijar"
+        });
+        let w = Rc::downgrade(self);
+        let p = pop.clone();
+        let id = item.id;
+        let pinned = item.pinned;
+        pin.connect_clicked(move |_| {
+            p.popdown();
+            if let Some(app) = w.upgrade() {
+                app.db.set_pinned(id, !pinned);
+                app.refresh_clipboard_keep(index);
+            }
+        });
+
+        let tags = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        #[allow(clippy::needless_range_loop)] // incluye la opción extra "sin etiqueta"
+        for t in 0..=TAG_COLORS.len() {
+            let (name, label) = if t < TAG_COLORS.len() {
+                let (name, color) = TAG_COLORS[t];
+                (
+                    name,
+                    format!("<span foreground=\"{color}\" size=\"large\">●</span>"),
+                )
+            } else {
+                ("Sin etiqueta", "✕".to_string())
+            };
+            let b = gtk::Button::new();
+            let l = gtk::Label::new(None);
+            l.set_markup(&label);
+            b.add(&l);
+            b.set_relief(gtk::ReliefStyle::None);
+            b.set_tooltip_text(Some(name));
+            let w = Rc::downgrade(self);
+            let p = pop.clone();
+            b.connect_clicked(move |_| {
+                p.popdown();
+                if let Some(app) = w.upgrade() {
+                    app.db.set_tag(
+                        id,
+                        if t < TAG_COLORS.len() {
+                            Some(t as u8)
+                        } else {
+                            None
+                        },
+                    );
+                    app.refresh_clipboard_keep(index);
+                }
+            });
+            tags.pack_start(&b, false, false, 0);
+        }
+        vb.pack_start(&tags, false, false, 0);
+
+        let del = button("Eliminar");
+        let w = Rc::downgrade(self);
+        let p = pop.clone();
+        del.connect_clicked(move |_| {
+            p.popdown();
+            if let Some(app) = w.upgrade() {
+                app.db.delete(id);
+                app.refresh_clipboard_keep(index);
+            }
+        });
+        pop.add(&vb);
+        vb.show_all();
+        pop.popup();
+    }
+
+    pub(super) fn copy_item(&self, item: &Item) {
+        let cb = Self::clipboard();
+        match item.kind {
+            Kind::Image => {
+                if let Ok(p) = Pixbuf::from_file(&item.content) {
+                    cb.set_image(&p);
+                }
+            }
+            Kind::File => {
+                let uris: Vec<String> = item.content.lines().map(String::from).collect();
+                let targets = [
+                    gtk::TargetEntry::new(
+                        "x-special/gnome-copied-files",
+                        gtk::TargetFlags::empty(),
+                        0,
+                    ),
+                    gtk::TargetEntry::new("text/uri-list", gtk::TargetFlags::empty(), 1),
+                    gtk::TargetEntry::new("UTF8_STRING", gtk::TargetFlags::empty(), 2),
+                    gtk::TargetEntry::new("text/plain;charset=utf-8", gtk::TargetFlags::empty(), 2),
+                ];
+                cb.set_with_data(&targets, move |_, sd, info| match info {
+                    0 => {
+                        let data = format!("copy\n{}", uris.join("\n"));
+                        sd.set(
+                            &gdk::Atom::intern("x-special/gnome-copied-files"),
+                            8,
+                            data.as_bytes(),
+                        );
+                    }
+                    1 => {
+                        let refs: Vec<&str> = uris.iter().map(String::as_str).collect();
+                        sd.set_uris(&refs);
+                    }
+                    _ => {
+                        let paths: Vec<String> = uris
+                            .iter()
+                            .map(|u| {
+                                gio::File::for_uri(u)
+                                    .path()
+                                    .map(|p| p.to_string_lossy().into_owned())
+                                    .unwrap_or(u.clone())
+                            })
+                            .collect();
+                        sd.set_text(&paths.join("\n"));
+                    }
+                });
+            }
+            _ => cb.set_text(&item.content),
+        }
+    }
+
+    pub fn activate_clip(self: &Rc<Self>, index: usize, default_action: bool) {
+        let Some(item) = self.items.borrow().get(index).cloned() else {
+            return;
+        };
+        if default_action {
+            match item.kind {
+                Kind::Link => {
+                    let c = item.content.trim();
+                    let uri = if c.starts_with("www.") {
+                        format!("https://{c}")
+                    } else {
+                        c.to_string()
+                    };
+                    let _ =
+                        gio::AppInfo::launch_default_for_uri(&uri, None::<&gio::AppLaunchContext>);
+                    self.hide();
+                    return;
+                }
+                Kind::File => {
+                    if let Some(uri) = item.content.lines().next() {
+                        let _ = gio::AppInfo::launch_default_for_uri(
+                            uri,
+                            None::<&gio::AppLaunchContext>,
+                        );
+                    }
+                    self.hide();
+                    return;
+                }
+                Kind::Color => {
+                    if let Some(c) = clip::convert_color(&item.content) {
+                        Self::clipboard().set_text(&c);
+                        self.finish(true);
+                        return;
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.copy_item(&item);
+        self.db.touch(item.id);
+        self.finish(true);
+    }
+
+    pub(super) fn move_selection(&self, delta: i32) {
+        let n = self.items.borrow().len() as i32;
+        if n == 0 {
+            return;
+        }
+        let cur = self.selected_index().map(|i| i as i32).unwrap_or(-1);
+        let next = (cur + delta).clamp(0, n - 1);
+        self.select_row(next as usize);
+    }
+
+    pub(super) fn select_row(&self, i: usize) {
+        if let Some(row) = self.list.row_at_index(i as i32) {
+            self.list.select_row(Some(&row));
+            let a = row.allocation();
+            self.list_scroll
+                .vadjustment()
+                .clamp_page(a.y() as f64, (a.y() + a.height()) as f64);
+        }
+    }
+
+    pub(super) fn delete_selected(self: &Rc<Self>, force: bool) {
+        let (Some(i), Some(item)) = (self.selected_index(), self.selected_item()) else {
+            return;
+        };
+        if (item.pinned || item.tag.is_some()) && !force {
+            self.update_clip_status(Some(
+                "Está fijado o etiquetado: usa Shift+Supr para borrarlo.",
+            ));
+            return;
+        }
+        self.db.delete(item.id);
+        self.refresh_clipboard_keep(i);
+    }
+
+    pub(super) fn toggle_pin_selected(self: &Rc<Self>) {
+        let (Some(i), Some(item)) = (self.selected_index(), self.selected_item()) else {
+            return;
+        };
+        self.db.set_pinned(item.id, !item.pinned);
+        self.refresh_clipboard_keep(i);
+    }
+
+    pub(super) fn cycle_tag_selected(self: &Rc<Self>, back: bool) {
+        let (Some(i), Some(item)) = (self.selected_index(), self.selected_item()) else {
+            return;
+        };
+        let n = TAG_COLORS.len() as i32 + 1; // 9 colores + "sin etiqueta"
+        let cur = item.tag.map(|t| t as i32).unwrap_or(n - 1);
+        let next = (cur + if back { -1 } else { 1 }).rem_euclid(n);
+        self.db.set_tag(
+            item.id,
+            if next == n - 1 {
+                None
+            } else {
+                Some(next as u8)
+            },
+        );
+        self.refresh_clipboard_keep(i);
+    }
+}

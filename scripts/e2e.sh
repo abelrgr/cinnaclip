@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Prueba de punta a punta en un X11 virtual (Xvfb), sin tocar tu sesión real ni tu historial.
+#   scripts/e2e.sh [ruta-al-binario]      (por defecto target/release/canela)
+# Deja capturas en target/e2e/*.png. Sale con código ≠ 0 si algo falla.
+# Requiere: xvfb openbox xdotool xclip imagemagick zenity dbus-x11 sqlite3 (make setup)
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+if [ -z "${CANELA_E2E_INNER:-}" ]; then
+  for t in Xvfb openbox xdotool xclip import zenity dbus-run-session sqlite3; do
+    command -v "$t" >/dev/null || { echo "Falta '$t'. Ejecuta: make setup"; exit 2; }
+  done
+  DISP=":$(( 90 + RANDOM % 9 ))"
+  Xvfb "$DISP" -screen 0 1280x800x24 >/dev/null 2>&1 &
+  XPID=$!
+  sleep 1
+  CANELA_E2E_INNER=1 DISPLAY="$DISP" dbus-run-session -- "$0" "$@" 2> >(grep -v "fd limit" >&2)
+  code=$?
+  kill "$XPID" 2>/dev/null
+  exit $code
+fi
+
+BIN="$(realpath "${1:-target/release/canela}")"
+OUT="$PWD/target/e2e"
+SANDBOX="$(mktemp -d /tmp/canela-e2e.XXXXXX)"
+export HOME="$SANDBOX" XDG_DATA_HOME="$SANDBOX/data" XDG_CONFIG_HOME="$SANDBOX/config"
+mkdir -p "$OUT" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
+case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db" ;; *) DB="$XDG_DATA_HOME/canela/history.db" ;; esac
+
+fails=0
+ok()   { echo "  ✓ $1"; }
+fail() { echo "  ✗ $1"; fails=$((fails + 1)); }
+check() { if [ "$2" = "$3" ]; then ok "$1"; else fail "$1 (esperado: [$3], obtenido: [$2])"; fi; }
+shot() { import -window root -crop 470x560+250+150 +repage "$OUT/$1.png"; }
+copy() { printf '%s' "$1" | xclip -selection clipboard -i; sleep 0.4; }
+clip() { xclip -selection clipboard -o 2>/dev/null; }
+
+openbox >/dev/null 2>&1 &
+"$BIN" >"$OUT/daemon.log" 2>&1 &
+sleep 1.5
+
+echo "Historial"
+copy "Texto normal con acentos: café, ñandú."
+copy "https://github.com/supSugam/glyphous"
+copy "#ff7800"
+copy $'fn main() {\n    let x = 5;\n    println!("{}", x);\n}'
+printf 'file:///etc/hostname\n' | xclip -selection clipboard -t text/uri-list -i; sleep 0.4
+convert -size 120x80 gradient:'#e01b24-#3584e4' "$SANDBOX/g.png" && xclip -selection clipboard -t image/png -i "$SANDBOX/g.png"; sleep 0.6
+kinds=$(sqlite3 "$DB" "select group_concat(kind, ',') from (select kind from items order by created)")
+check "tipos detectados" "$kinds" "text,link,color,code,file,image"
+
+xdotool mousemove 300 200
+"$BIN" --clipboard; sleep 0.7; shot 01-portapapeles
+xdotool type --delay 20 "glyph"; sleep 0.5; shot 02-busqueda
+xdotool key Return; sleep 0.5
+check "Enter copia el resultado" "$(clip)" "https://github.com/supSugam/glyphous"
+
+"$BIN" --clipboard; sleep 0.6
+xdotool key Down ctrl+s; sleep 0.3
+check "Ctrl+S fija" "$(sqlite3 "$DB" "select count(*) from items where pinned=1")" "1"
+xdotool key ctrl+grave; sleep 0.3
+check "Ctrl+\` etiqueta" "$(sqlite3 "$DB" "select count(*) from items where tag is not null")" "1"
+shot 03-fijar-etiquetar
+xdotool key Escape; sleep 0.3
+
+echo "Emoji"
+"$BIN" --emoji; sleep 0.7; shot 04-emoji
+xdotool type --delay 20 "taco"; sleep 0.5; xdotool key Return; sleep 0.5
+check "busca 'taco' y copia" "$(clip)" "🌮"
+check "el emoji no entra al historial" "$(sqlite3 "$DB" "select count(*) from items where content='🌮'")" "0"
+
+echo "Caracteres"
+"$BIN" --chars; sleep 0.7; shot 05-caracteres
+xdotool type --delay 20 "u+2192"; sleep 0.5; xdotool key ctrl+Return; sleep 0.5
+check "Ctrl+Enter copia el código" "$(clip)" "U+2192"
+
+echo "Pegado automático"
+copy "pegado ok"
+zenity --entry --title=Destino --text=Destino >"$SANDBOX/zenity.out" 2>/dev/null &
+sleep 1.5
+"$BIN" --clipboard; sleep 0.6; xdotool key Return; sleep 0.8
+xdotool key Return; sleep 0.5
+check "pega en la ventana anterior" "$(cat "$SANDBOX/zenity.out")" "pegado ok"
+
+echo "Incógnito"
+"$BIN" --incognito; sleep 0.3
+copy "secreto incógnito"
+check "no guarda en incógnito" "$(sqlite3 "$DB" "select count(*) from items where content like 'secreto%'")" "0"
+"$BIN" --incognito; sleep 0.3
+
+echo "Limpiar"
+"$BIN" --clear; sleep 0.3
+check "--clear conserva el fijado+etiquetado" "$(sqlite3 "$DB" "select count(*) from items")" "1"
+
+"$BIN" --quit; sleep 0.3
+rm -rf "$SANDBOX"
+echo
+if [ $fails -eq 0 ]; then echo "E2E OK — capturas en target/e2e/"; else echo "E2E: $fails fallo(s) — ver target/e2e/"; fi
+exit $fails

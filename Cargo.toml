@@ -1,0 +1,13 @@
+[package]
+name = "canela"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+gdkx11 = "0.18"
+gtk = "0.18"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+toml = "0.8"
+unicode_names2 = "1"
+x11rb = { version = "0.13", features = ["xtest"] }

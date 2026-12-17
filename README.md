@@ -1,0 +1,123 @@
+# Canela
+
+Gestor de portapapeles, selector de emoji y mapa de caracteres para **Linux Mint / Cinnamon**.
+Hace lo mismo que [Glyphous](https://github.com/supSugam/glyphous) (que es una extensión de GNOME Shell y no funciona en Cinnamon), pero como app nativa en **Rust + GTK3**: un solo binario de ~4 MB, ~45 MB de RAM y unos 35 ms en abrir.
+
+> "Canela" es un nombre provisional (canela = cinnamon). Para renombrarla, ver al final.
+
+![capturas](capturas.png)
+
+## Instalación
+
+```bash
+unzip canela.zip && cd canela
+./install.sh            # usa el binario precompilado (Mint 22.x); si no sirve, compila
+./install.sh --build    # fuerza la compilación desde el código
+```
+
+El instalador (sin root, todo en tu usuario):
+- copia el binario a `~/.local/bin/canela`
+- crea la entrada de menú y el arranque automático al iniciar sesión
+- registra los atajos en Cinnamon (Configuración → Teclado → Atajos → Personalizados)
+- lo deja corriendo en segundo plano
+
+Para compilar a mano: `sudo apt install build-essential pkg-config libgtk-3-dev` + [Rust](https://rustup.rs), luego `cargo build --release`.
+
+Desinstalar: `./uninstall.sh` (o `./uninstall.sh --purge` para borrar también el historial).
+
+## Funciones
+
+**Portapapeles**
+- Guarda texto, código, enlaces, colores, imágenes y archivos (los copiados desde Nemo).
+- Se abre junto al puntero del mouse (o centrado, configurable).
+- Fijar elementos, 9 etiquetas de color, filtro por tipo, por etiqueta y solo fijados.
+- Acción por defecto: abrir enlace, abrir archivo o convertir color hex ↔ rgb.
+- Modo incógnito: lo que copies no se guarda.
+- Pega automáticamente en la ventana anterior (Ctrl+V, o Ctrl+Shift+V si es una terminal).
+- Ignora lo que los gestores de contraseñas marcan como secreto.
+
+**Emoji**: todo el set Unicode con nombres y búsqueda **en español e inglés** (sin tildes también: "corazon"), tono de piel y recientes.
+
+**Caracteres**: bloques Unicode, búsqueda por nombre (`arrow`, `euro`) o código (`U+2192`, `0x20AC`), recientes, copiar el carácter o su código.
+
+## Atajos
+
+| Globales (Cinnamon) | |
+|---|---|
+| Super+Shift+V | Portapapeles |
+| Super+Ctrl+V | Emoji |
+| Super+Ctrl+C | Mapa de caracteres |
+| Super+Ctrl+Shift+V | Modo incógnito |
+
+| Dentro de la ventana | |
+|---|---|
+| Enter / Espacio | Copiar (y pegar) |
+| Ctrl+Enter | Acción por defecto · en caracteres: copiar código U+XXXX |
+| ↑ ↓ RePág AvPág | Moverse |
+| Ctrl+1 … Ctrl+0 | Saltar al elemento 1–10 |
+| Ctrl+S | Fijar / quitar fijado |
+| Ctrl+` (o Ctrl+º / Ctrl+\\) | Cambiar etiqueta (con Shift, al revés) |
+| Ctrl+T | Filtrar por etiqueta |
+| Ctrl+Tab / Ctrl+Shift+Tab | Filtrar por tipo |
+| Alt (solo) | Mostrar solo fijados |
+| Supr | Borrar (Shift+Supr para fijados/etiquetados) |
+| Alt+1/2/3 · Ctrl+RePág/AvPág | Cambiar de pestaña |
+| Esc | Limpiar búsqueda / cerrar |
+| Clic derecho | Menú del elemento |
+
+## Línea de comandos y D-Bus
+
+```
+canela                 inicia en segundo plano
+canela --clipboard     abre/cierra el portapapeles   (-c)
+canela --emoji         abre/cierra emoji             (-e)
+canela --chars         abre/cierra caracteres        (-u)
+canela --incognito     alterna incógnito             (-i)
+canela --clear         limpia (conserva fijados/etiquetados)
+canela --clear-all     borra todo
+canela --config        abre la configuración
+canela --quit
+```
+
+Las mismas acciones están en D-Bus (`io.github.canela.Canela`, interfaz `org.gtk.Actions`): `toggle(s)`, `hide`, `incognito`, `clear-history(b)`, `quit`. Ejemplo:
+
+```bash
+gdbus call --session --dest io.github.canela.Canela --object-path /io/github/canela/Canela \
+  --method org.gtk.Actions.Activate 'toggle' '[<"emoji">]' '{}'
+```
+
+## Configuración
+
+`~/.config/canela/config.toml` (se crea solo): tamaño del historial, pegado automático y su demora, posición (`pointer`/`center`), tamaño de ventana, ocultar al perder el foco, tono de piel, versión máxima de emoji (según la fuente instalada), guardar imágenes y la lista de terminales. Los cambios se aplican al reiniciar (`canela --quit && canela &`).
+
+Datos: `~/.local/share/canela/` (`history.db` en SQLite e `images/`).
+
+## Estructura del código
+
+```
+src/main.rs     arranque, instancia única (GApplication), CLI y acciones D-Bus
+src/ui.rs       ventana emergente, las 3 pestañas y el teclado
+src/clip.rs     vigila el portapapeles y clasifica el contenido
+src/db.rs       SQLite: historial y recientes
+src/emoji.rs    datos y búsqueda de emoji (data/emoji.tsv, generado con tools/gen_emoji.py)
+src/chars.rs    bloques Unicode y búsqueda por nombre/código
+src/x11.rs      pegado con XTest, clase de la ventana activa, foco
+packaging/      registro de atajos en Cinnamon
+```
+
+Decisiones: GTK3 porque es el toolkit de Cinnamon (toma el tema Mint-Y/Mint-X y permite posicionar la ventana en X11, cosa que GTK4 ya no deja); un proceso residente para que abrir sea instantáneo; las llamadas `canela --x` se reenvían a ese proceso por D-Bus.
+
+## Pendiente respecto a Glyphous
+
+- Icono en el panel (applet de Cinnamon o icono de bandeja con `ksni`).
+- Ventana de preferencias (hoy es el archivo TOML).
+- Acciones personalizadas por tipo de elemento y sonidos.
+- Wayland nativo (Cinnamon en Wayland aún es experimental; hoy funciona por XWayland con limitaciones).
+
+## Renombrar la app
+
+Cambia `APP_ID`, `APP_NAME` y `BIN` en `src/main.rs`, `name` en `Cargo.toml`, `APP_ID`/rutas en `install.sh` y `uninstall.sh`, y `MARK` en `packaging/shortcuts.py`.
+
+## Licencia de datos
+
+Los nombres de emoji provienen de [emojibase](https://emojibase.dev) (CLDR, licencia MIT/Unicode).
