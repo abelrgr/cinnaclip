@@ -76,4 +76,4 @@ nohup "$BIN" >/dev/null 2>&1 &
 disown || true
 echo
 echo "Listo. Canela ya está corriendo en segundo plano."
-echo "Prueba Super+Shift+V. Los atajos se cambian en Configuración del sistema → Teclado → Atajos → Personalizados."
+echo "Prueba Super+V. Los atajos se cambian en Configuración del sistema → Teclado → Atajos → Personalizados."

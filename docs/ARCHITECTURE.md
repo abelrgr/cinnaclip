@@ -3,7 +3,7 @@
 ## Vista general
 
 ```
- Atajo de Cinnamon (Super+Shift+V)
+ Atajo de Cinnamon (Super+V)
         │  ejecuta
         ▼
  canela --clipboard  ──D-Bus (GApplication, ~35 ms)──►  canela (proceso residente)

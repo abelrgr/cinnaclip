@@ -44,7 +44,7 @@ Desinstalar: `./uninstall.sh` (o `./uninstall.sh --purge` para borrar también e
 
 | Globales (Cinnamon) | |
 |---|---|
-| Super+Shift+V | Portapapeles |
+| Super+V | Portapapeles |
 | Super+Ctrl+V | Emoji |
 | Super+Ctrl+C | Mapa de caracteres |
 | Super+Ctrl+Shift+V | Modo incógnito |

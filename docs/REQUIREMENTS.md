@@ -52,7 +52,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 
 | ID | Requisito | Estado | Fase |
 |---|---|---|---|
-| IN-01 | Atajos globales Super+Shift+V, Super+Ctrl+V, Super+Ctrl+Shift+V | ✅ | 0 |
+| IN-01 | Atajos globales Super+V, Super+Ctrl+V, Super+Ctrl+C, Super+Ctrl+Shift+V | ✅ | 0 |
 | IN-02 | Atajos editables | ✅ (en Configuración de Cinnamon) | 0 |
 | IN-03 | Atajos internos editables desde la app | ⬜ | 3 |
 | IN-04 | Interfaz D-Bus: Toggle, Show, Hide, ClearHistory(b) | ✅ (`org.gtk.Actions`) | 0 |

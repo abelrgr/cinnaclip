@@ -13,7 +13,7 @@ BASE = "/org/cinnamon/desktop/keybindings/custom-keybindings/"
 MARK = "canela --"  # los comandos de Canela contienen esto
 
 SHORTCUTS = [
-    ("Canela: portapapeles", "--clipboard", "<Super><Shift>v"),
+    ("Canela: portapapeles", "--clipboard", "<Super>v"),
     ("Canela: emoji", "--emoji", "<Primary><Super>v"),
     ("Canela: mapa de caracteres", "--chars", "<Primary><Super>c"),
     ("Canela: modo incógnito", "--incognito", "<Primary><Super><Shift>v"),

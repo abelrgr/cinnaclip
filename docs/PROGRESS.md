@@ -5,13 +5,18 @@
 ## Estado actual
 
 - **Fase activa:** 1 — Validación en Cinnamon real (ver `PHASES.md`)
-- **Siguiente tarea:** 1.4 Multimonitor y HiDPI. Pendiente a mano: 1.1 (atajos), 1.2 (pegado en Cinnamon real), 1.3 (Flameshot y KeePassXC); ver registro
+- **Siguiente tarea:** 1.4 Multimonitor y HiDPI. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
 - **Versión:** 0.1.0
 - `make check`: ✅ (26 tests) · `make e2e`: ✅ (12 comprobaciones, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
 
-### 2026-12-17 — 1.3 Captura real (parcial)
+### 2026-12-17 — Atajo del portapapeles: Super+V
+- Pedido de Abel: el portapapeles pasa de Super+Shift+V a **Super+V** (como Win+V en Windows). Antes se comprobó que Super+V no estaba asignado en Cinnamon (`gsettings list-recursively`) ni en los atajos personalizados.
+- Cambiado en `packaging/shortcuts.py`, `install.sh`, README, ARCHITECTURE y REQUIREMENTS. Emoji, caracteres e incógnito siguen igual.
+- Quien ya tenga Canela instalada debe volver a registrar los atajos: `python3 packaging/shortcuts.py install ~/.local/bin/canela` (o `./install.sh`).
+
+### 2026-12-17 — 1.3 Captura real ✅
 **Hecho**
 - `scripts/capture-test.sh` / `make capture` (Xvfb aislado, perfiles temporales, sin red): copia desde apps reales y mira qué guardó Canela en la BD de prueba. Resultado 4/4, estable en 2 corridas:
   - gnome-screenshot `-c` → imagen 1280×800. gnome-screenshot termina en cuanto copia y deja la imagen al gestor del portapapeles (`SAVE_TARGETS`); sin él la imagen se pierde antes de que Canela la lea. En Cinnamon ese gestor es `csd-clipboard` (en tu sesión es el dueño de `CLIPBOARD_MANAGER`), así que la prueba lo arranca también.
@@ -21,10 +26,10 @@
 - Gestores de contraseñas en `make e2e` (ahora 12 comprobaciones): `scripts/e2e/copy-secret.py` copia como KeePassXC (con `x-kde-passwordManagerHint`) y no se guarda; el control sin la pista sí se guarda. Necesita `python3-gi` (agregado a `make setup` y a la CI).
 - Sin cambios en el código de la app.
 
-**Falta para cerrar 1.3 (a mano, Abel)**
-- **Flameshot:** copia una captura con tu Flameshot y mira que aparezca en Canela. No se automatizó: Flameshot es instancia única por usuario, y la orden de la prueba podía llegar a tu Flameshot (se comprobó que no hizo ninguna captura de tu pantalla).
-- **KeePassXC real:** copia una contraseña en tu KeePassXC (2.8.0) y confirma que **no** aparece en Canela.
-- LibreOffice no está instalado.
+**Pruebas a mano (Abel, Cinnamon real)**
+- ~~**Flameshot**~~ ✓ a mano (2026-12-17, Cinnamon real, Flameshot 12.1): la captura copiada (targets de Qt: `application/x-qt-image`, `image/png`…) se guardó como imagen, y al elegirla en Canela se pegó bien. No se automatizó: Flameshot es instancia única por usuario y la orden de la prueba podía llegar al Flameshot de la sesión.
+- ~~**KeePassXC real**~~ ✓ a mano (KeePassXC 2.8.0, Flatpak): la copia trae `x-kde-passwordManagerHint` y Canela no la guardó; al vencer el tiempo, KeePassXC vacía el portapapeles (`targets = []`) y no pasa nada.
+- LibreOffice no está instalado; el texto con formato se cubrió con OnlyOffice.
 
 **Problemas conocidos nuevos**
 - Sin gestor del portapapeles (otros escritorios), lo que copian las apps que terminan enseguida (gnome-screenshot) no llega al historial. En Cinnamon no pasa. Relacionado con ADR-009 / tarea 6.1: Canela podría hacer de `CLIPBOARD_MANAGER` si hace falta fuera de Cinnamon.
@@ -37,7 +42,7 @@
 
 **Falta para cerrar 1.2**
 - LibreOffice Writer y Tilix: no están instalados en esta máquina (OnlyOffice cubre el caso de un procesador de textos). `paste-test.sh` no tiene prueba para ellos todavía.
-- A mano en Cinnamon real (Abel): pegar con Super+Shift+V → Enter en Firefox, LibreOffice, una terminal y VS Code (editor y terminal integrada). Es lo único que el X virtual no cubre: que Muffin devuelva el foco a la app antes de los 120 ms.
+- A mano en Cinnamon real (Abel): pegar con Super+V → Enter en Firefox, LibreOffice, una terminal y VS Code (editor y terminal integrada). Es lo único que el X virtual no cubre: que Muffin devuelva el foco a la app antes de los 120 ms.
 
 ### 2026-12-17 — 1.1 Foco con Muffin (parcial)
 **Hecho**
@@ -46,7 +51,7 @@
 - No hizo falta cambiar código: ADR-007 (`present_with_time` + `_NET_ACTIVE_WINDOW` con fuente pager) funciona en Muffin.
 
 **Falta para cerrar 1.1 (a mano, Abel)**
-- Probar con los **atajos reales** (Super+Shift+V, Super+Ctrl+V, Super+Ctrl+C) desde Firefox, LibreOffice, Nemo y una terminal: ~20 veces, que se pueda escribir de inmediato en el buscador y no aparezca "Canela está lista". La Canela instalada (0.1.0) tiene el mismo código de foco, así que sirve sin reinstalar.
+- Probar con los **atajos reales** (Super+V, Super+Ctrl+V, Super+Ctrl+C) desde Firefox, LibreOffice, Nemo y una terminal: ~20 veces, que se pueda escribir de inmediato en el buscador y no aparezca "Canela está lista". La Canela instalada (0.1.0) tiene el mismo código de foco, así que sirve sin reinstalar.
 - `make focus` con Firefox y LibreOffice abiertos (aquí no lo estaban).
 
 ### 2026-12-17 — Paso 0: reconstruir el kit de desarrollo
