@@ -3,13 +3,14 @@ BIN_DEBUG   := target/debug/canela
 BIN_RELEASE := target/release/canela
 DEB_DIR     := target/deb
 
-.PHONY: help setup build release check fmt test e2e focus dev open-clip open-emoji open-chars install deb emoji-data clean
+.PHONY: help setup build release check fmt test e2e focus paste dev open-clip open-emoji open-chars install deb emoji-data clean
 
 help:
 	@echo "make setup        dependencias apt + clippy/rustfmt (una vez; pide sudo)"
 	@echo "make check        fmt --check + clippy -D warnings + cargo test   <- obligatorio"
 	@echo "make e2e          prueba real en Xvfb (no toca tu sesión ni tu historial)"
 	@echo "make focus        tarea 1.1: 20 aperturas por app abierta en tu sesión real (instancia dev, sin teclear)"
+	@echo "make paste        tarea 1.2: pegado en apps reales instaladas (Xvfb aislado, perfiles temporales, sin red)"
 	@echo "make dev          instancia DEV en primer plano con logs (io.github.canela.Canela.Devel)"
 	@echo "make open-clip    (otra terminal) abre la ventana de la instancia dev; también open-emoji / open-chars"
 	@echo "make install      instala la versión release para tu usuario (toca atajos y autostart)"
@@ -38,6 +39,9 @@ e2e: release
 
 focus: build
 	scripts/focus-test.sh 20
+
+paste: release
+	scripts/paste-test.sh $(BIN_RELEASE)
 
 dev: build
 	$(BIN_DEBUG)

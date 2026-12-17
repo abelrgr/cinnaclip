@@ -5,11 +5,21 @@
 ## Estado actual
 
 - **Fase activa:** 1 — Validación en Cinnamon real (ver `PHASES.md`)
-- **Siguiente tarea:** 1.1 Foco con Muffin — falta la prueba a mano con atajos (ver registro); luego 1.2
+- **Siguiente tarea:** 1.3 Captura real. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real, LibreOffice); ver registro
 - **Versión:** 0.1.0
 - `make check`: ✅ (26 tests) · `make e2e`: ✅ (10 comprobaciones, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — 1.2 Pegado real (parcial)
+**Hecho**
+- `scripts/paste-test.sh` / `make paste`: en Xvfb + Openbox con bus propio, abre las apps reales instaladas con HOME y perfiles temporales y sin red (proxy a 127.0.0.1:9), copia un texto con ñ, tildes y emoji (o una imagen, o un archivo), lo elige en Canela con Enter y lee el resultado real: archivo guardado (xed, VS Code), título de la página (Firefox, Chrome), bytes recibidos (gnome-terminal) o archivo copiado (Nemo).
+- Resultado: **8/8**, estable en 2 corridas seguidas. No hizo falta cambiar `paste_delay_ms` (120 ms) ni `terminal_classes`. Tabla abajo.
+- No corre en CI (necesita esas apps instaladas).
+
+**Falta para cerrar 1.2**
+- LibreOffice Writer y Tilix: no están instalados en esta máquina.
+- A mano en Cinnamon real (Abel): pegar con Super+Shift+V → Enter en Firefox, LibreOffice, una terminal y VS Code (editor y terminal integrada). Es lo único que el X virtual no cubre: que Muffin devuelva el foco a la app antes de los 120 ms.
 
 ### 2026-12-17 — 1.1 Foco con Muffin (parcial)
 **Hecho**
@@ -69,12 +79,15 @@ y traía un binario en `bin/`. Todo lo que este archivo decía de la sesión ini
 
 ## Tabla de pegado por app (Fase 1.2)
 
+Automático = `make paste` (Xvfb + Openbox, apps reales con perfil temporal). A mano = en Cinnamon real (pendiente).
+
 | App | Texto | Imagen | Archivos | Notas |
 |---|---|---|---|---|
-| Firefox | | | — | |
-| Chrome | | | — | |
-| LibreOffice Writer | | | — | |
-| xed | | — | — | |
-| gnome-terminal | | — | — | Ctrl+Shift+V |
-| VS Code | | — | — | |
-| Nemo | — | | | |
+| Firefox | ✓ auto | ✓ auto | — | textarea / contenteditable |
+| Chrome | ✓ auto | ✓ auto | — | |
+| LibreOffice Writer | sin probar | sin probar | — | no instalado aquí |
+| xed | ✓ auto | — | — | |
+| gnome-terminal | ✓ auto | — | — | Ctrl+Shift+V (clase `gnome-terminal-server`) |
+| Tilix | sin probar | — | — | no instalado; la clase `tilix` ya está en `terminal_classes` |
+| VS Code | ✓ auto | — | — | editor; la terminal integrada (clase `code`) recibe Ctrl+V: probar a mano |
+| Nemo | — | sin probar | ✓ auto | pega el archivo como copia |
