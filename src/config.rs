@@ -12,7 +12,8 @@ pub struct Config {
     pub auto_paste: bool,
     /// Espera antes de pegar, para que la ventana anterior recupere el foco.
     pub paste_delay_ms: u64,
-    /// "pointer" (junto al puntero del mouse) o "center" (centro del monitor).
+    /// "pointer" (junto al puntero del mouse), "center" (centro del monitor) o "caret" (junto al
+    /// cursor de texto de la app activa, si expone accesibilidad; si no, junto al puntero).
     pub open_at: String,
     pub width: i32,
     pub height: i32,
@@ -35,6 +36,11 @@ pub struct Config {
     pub excluded_apps: Vec<String>,
     /// Acciones personalizadas (Fase 5): menú del elemento y, la marcada `default`, Ctrl+Enter.
     pub actions: Vec<crate::actions::Action>,
+    /// Si la app de la que copiaste se cierra y el portapapeles queda vacío, volver a poner lo
+    /// último del historial (6.1).
+    pub keep_clipboard: bool,
+    /// Sonido al guardar algo nuevo en el historial (6.6; con canberra-gtk-play).
+    pub sounds: bool,
     /// Mostrar el icono de Canela en el panel (bandeja del sistema).
     pub show_tray_icon: bool,
     /// Atajos globales elegidos por el usuario, por opción: {"--clipboard" = "<Super>v"}.
@@ -78,6 +84,8 @@ impl Default for Config {
             .collect(),
             excluded_apps: vec![],
             show_tray_icon: true,
+            keep_clipboard: true,
+            sounds: false,
             actions: crate::actions::defaults(),
             shortcuts: BTreeMap::new(),
         }
@@ -142,7 +150,7 @@ impl Config {
         self.skin_tone = self.skin_tone.min(5);
         self.emoji_max_version = self.emoji_max_version.clamp(1.0, 99.0);
         self.max_text_bytes = self.max_text_bytes.clamp(1_000, 100_000_000);
-        if self.open_at != "center" {
+        if !matches!(self.open_at.as_str(), "center" | "caret") {
             self.open_at = "pointer".into();
         }
         self.terminal_classes = parse_list(&self.terminal_classes.join("\n"));

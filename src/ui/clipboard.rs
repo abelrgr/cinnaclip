@@ -90,13 +90,27 @@ impl App {
     }
 
     pub(super) fn refresh_clipboard_keep(self: &Rc<Self>, keep: usize) {
+        let query = self.search.text().to_string();
         let filter = Filter {
-            query: self.search.text().to_string(),
+            query: String::new(), // la búsqueda es difusa (6.5): se ordena abajo, no en SQL
             kind: KIND_CYCLE[self.filter_kind.get()],
             tag: self.filter_tag.get(),
             pinned_only: self.pinned_only.get(),
         };
-        let items = self.db.list(&filter, self.cfg.borrow().max_history + 500);
+        let mut items = self.db.list(&filter, self.cfg.borrow().max_history + 500);
+        if !query.trim().is_empty() {
+            // Las imágenes no tienen texto que buscar; los archivos, por su ruta legible.
+            items.retain(|i| i.kind != Kind::Image);
+            let texts: Vec<String> = items
+                .iter()
+                .map(|i| {
+                    crate::actions::variable("{text}", i.kind, &i.content, None).unwrap_or_default()
+                })
+                .collect();
+            let order = crate::fuzzy::rank(&query, &texts);
+            let mut slots: Vec<Option<Item>> = items.into_iter().map(Some).collect();
+            items = order.into_iter().filter_map(|i| slots[i].take()).collect();
+        }
         for c in self.list.children() {
             self.list.remove(&c);
         }
@@ -339,6 +353,17 @@ impl App {
                 p.popdown();
                 if let Some(app) = w.upgrade() {
                     app.run_action(&a, &it);
+                }
+            });
+        }
+        if matches!(item.kind, Kind::File | Kind::Image) {
+            let b = button("Pegar como texto (rutas)  ·  Shift+Enter");
+            let w = Rc::downgrade(self);
+            let p = pop.clone();
+            b.connect_clicked(move |_| {
+                p.popdown();
+                if let Some(app) = w.upgrade() {
+                    app.activate_plain(index);
                 }
             });
         }
@@ -669,5 +694,76 @@ impl App {
         let n = gio::Notification::new(&format!("No se pudo ejecutar «{name}»"));
         n.set_body(Some(msg));
         self.gtk_app.send_notification(Some("accion"), &n);
+    }
+
+    /// Shift+Enter (6.2): pegar como texto plano. Lo guardado ya es texto, salvo los archivos (se
+    /// pegan sus rutas, una por línea) y las imágenes (la ruta del PNG guardado).
+    pub(super) fn activate_plain(self: &Rc<Self>, index: usize) {
+        let Some(item) = self.items.borrow().get(index).cloned() else {
+            return;
+        };
+        let text = match item.kind {
+            Kind::Image => item.content.clone(),
+            k => crate::actions::variable("{text}", k, &item.content, None).unwrap_or_default(),
+        };
+        // Lo pone la propia app: que no vuelva a entrar al historial como texto nuevo.
+        *self.ignore_next.borrow_mut() = Some(text.clone());
+        Self::clipboard().set_text(&text);
+        self.db.touch(item.id);
+        self.finish(true);
+    }
+
+    /// Vuelve a poner en el portapapeles lo último del historial (6.1).
+    pub fn restore_latest(&self) {
+        if let Some(item) = self.db.list(&Filter::default(), 1).first() {
+            crate::debug!(
+                "portapapeles: el dueño se fue; se restaura el último ({})",
+                item.kind.as_str()
+            );
+            self.copy_item(item);
+        }
+    }
+
+    /// Vista previa grande del elemento `index` (6.4): imagen a todo el ancho o el texto completo.
+    pub(super) fn show_preview(&self, index: usize) {
+        if self.preview.is_visible() {
+            return; // la tecla se repite mientras se mantiene: ya está mostrada
+        }
+        let Some(item) = self.items.borrow().get(index).cloned() else {
+            return;
+        };
+        let alloc = self.list_scroll.allocation();
+        let (w, h) = (
+            (alloc.width() - 40).max(100),
+            (alloc.height() - 30).max(100),
+        );
+        if item.kind == Kind::Image {
+            let scale = self.window.scale_factor().max(1);
+            let Ok(p) = Pixbuf::from_file_at_scale(&item.content, w * scale, h * scale, true)
+            else {
+                return;
+            };
+            match p.create_surface(scale, self.window.window().as_ref()) {
+                Some(s) => self.preview_image.set_from_surface(Some(&s)),
+                None => self.preview_image.set_from_pixbuf(Some(&p)),
+            }
+            self.preview_stack.set_visible_child_name("imagen");
+        } else {
+            let text = crate::actions::variable("{text}", item.kind, &item.content, None)
+                .unwrap_or_default();
+            let text: String = text.chars().take(200_000).collect();
+            if let Some(b) = self.preview_text.buffer() {
+                b.set_text(&text);
+            }
+            self.preview_text.set_monospace(item.kind == Kind::Code);
+            self.preview_stack.set_visible_child_name("texto");
+        }
+        self.preview.show();
+        crate::debug!("vista previa: {}", item.kind.as_str());
+    }
+
+    pub(super) fn hide_preview(&self) {
+        self.preview.hide();
+        crate::debug!("vista previa: oculta");
     }
 }

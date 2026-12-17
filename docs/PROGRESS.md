@@ -4,12 +4,31 @@
 
 ## Estado actual
 
-- **Fase activa:** 6 — Pulido (Fase 1 con pruebas a mano pendientes; Fases 2 a 5 hechas)
-- **Siguiente tarea:** 6.1 Conservar el contenido al cerrar la app de origen. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
+- **Fase activa:** 7 — Distribución (Fase 1 con pruebas a mano pendientes; Fases 2 a 6 hechas)
+- **Siguiente tarea:** 7.1 Release en GitHub con .deb. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (65 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (77 tests) · `make e2e`: ✅ (61 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — Fase 6: pulido ✅
+**Hecho**
+- **6.8 Ranking de emoji** (`emoji::search`). Orden: nombre exacto › todas las palabras son etiquetas completas › el nombre empieza por la búsqueda › lo contiene › el resto. Dentro de cada grupo: tus recientes, luego los más usados (`POPULAR`, de la lista de frecuencia de Unicode de 2021), luego el nombre más corto. "corazon", "heart" → ❤️; "pulgar" → 👍; "fuego" → 🔥.
+- **6.7 Emoji favoritos**: botón ★ entre Recientes y las categorías. Ctrl+S sobre un emoji lo marca o desmarca, y la barra de estado indica si es favorito. Tabla `favorites` con la migración 2 (la 1 no se toca). Si no hay recientes, se abre en Favoritos (si hay).
+- **6.2 Shift+Enter = como texto plano**: lo guardado ya es texto, salvo los archivos (se pegan sus rutas) y las imágenes (la ruta del PNG). No vuelve a entrar al historial (`ignore_next`). También está en el menú del elemento.
+- **6.1 Conservar al cerrar la app** (ADR-019): `owner-change` con motivo DESTROY o CLOSE → 300 ms → si el portapapeles sigue vacío (csd-clipboard no lo recuperó), se restaura lo último del historial. No en incógnito. Opción `keep_clipboard` (activada por defecto), en Preferencias → Portapapeles.
+- **6.5 Búsqueda difusa** (`src/fuzzy.rs`, `nucleo-matcher`): "glphus" → glyphous, "cafe" → café, palabras en cualquier orden, a igual puntaje el más reciente; mira los primeros 4000 caracteres de cada elemento. Los archivos se comparan por su ruta legible.
+- **6.4 Vista previa grande**: Espacio mantenido (con el buscador vacío o el foco en la lista) muestra una capa sobre la lista con la imagen a todo el ancho (nítida en HiDPI) o el texto completo. Al soltar se oculta. En el portapapeles, Espacio ya no copia: copia Enter.
+- **6.6 Sonidos**: opción `sounds` (desactivada por defecto). Suena `message` del tema del sistema con `canberra-gtk-play` solo al guardar algo **nuevo**, con 150 ms entre sonidos. Lleva `--property=canberra.enable=1` para que suene aunque los sonidos de eventos del sistema estén apagados (en la máquina de Abel lo están): la opción la activa el usuario a propósito.
+- **6.3 Junto al cursor de texto** (`src/caret.rs`, ADR-020): `open_at = "caret"`.
+  - Toma el PID de la ventana activa (`_NET_WM_PID`) y busca la app de AT-SPI con ese PID; solo se le pregunta a esa, porque Cinnamon tarda más de 1 s en responder.
+  - Pide `Cache.GetItems` (el árbol entero en una llamada) y busca el control enfocado con Text; luego `CaretOffset` y `GetCharacterExtents`. La ventana se abre debajo de la línea, o encima si no cabe.
+  - Si la app no tiene Cache, recorre solo sus nodos visibles. Si falta algo o pasan 150 ms, usa el puntero.
+  - Medido en la sesión real con xed: **10–13 ms**. El primer intento, recorriendo nodo a nodo, tardaba 106 ms. `Collection.GetMatches` devuelve vacío en GTK3, así que se descartó.
+- e2e: 47 → 61 comprobaciones (14 nuevas): ranking y favoritos, Shift+Enter, vista previa de imagen y de texto, búsqueda difusa, restaurar al cerrar la app (y no restaurar con la opción apagada), sonido una sola vez, y junto al cursor de texto (con un bus AT-SPI propio y zenity con accesibilidad) con su caída al puntero. `CANBERRA_DRIVER=null` hace que los sonidos de prueba no se oigan.
+
+**Falta a mano**
+- Probar cada cosa en el uso real: Espacio para la vista previa, Shift+Enter con archivos de Nemo, `open_at = "caret"` en xed o en la terminal, y activar los sonidos para ver si gustan.
 
 ### 2026-12-17 — Fase 5: acciones personalizadas ✅
 **Hecho**
@@ -236,9 +255,9 @@ y traía un binario en `bin/`. Todo lo que este archivo decía de la sesión ini
 **Verificado solo en Xvfb + Openbox (Ubuntu 24.04)**, no en Cinnamon real: foco, pegado, multimonitor y tema oscuro quedan para la Fase 1.
 
 **Problemas conocidos**
-- Buscar "corazon" pone 💔 antes que ❤️ (ranking; tarea 6.8).
+- ~~Buscar "corazon" pone 💔 antes que ❤️~~: resuelto en 6.8.
 - ~~Los cambios en `config.toml` requieren reiniciar~~: recarga en caliente desde la 3.2.
-- Si la app de origen se cierra, lo copiado allí deja de estar en el portapapeles (sigue en el historial; elegirlo lo restaura). ADR-009.
+- ~~Si la app de origen se cierra, lo copiado deja de estar en el portapapeles~~: resuelto en 6.1 (ADR-019).
 - ~~Iconos simbólicos que caen a color~~: verificado en 1.5 con Mint-Y-Sand; solo fallaba el de código (`text-x-script-symbolic` no existe en ningún tema), cambiado.
 
 ## Tabla de pegado por app (Fase 1.2)

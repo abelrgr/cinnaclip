@@ -92,31 +92,73 @@ pub fn by_group(group: u8, max_version: f32) -> Vec<&'static Emoji> {
         .collect()
 }
 
-pub fn search(query: &str, max_version: f32, limit: usize) -> Vec<&'static Emoji> {
+/// Los emoji más usados, según la lista de frecuencia de Unicode (2021), en orden. Desempata
+/// la búsqueda: con "corazón" sale ❤️ antes que 💔, aunque los datos traigan 💔 primero.
+const POPULAR: &[&str] = &[
+    "😂", "❤️", "🤣", "👍", "😭", "🙏", "😘", "🥰", "😍", "😊", "🎉", "😁", "💕", "🥺", "😅", "🔥",
+    "☺️", "🤦", "♥️", "🤷", "🙄", "😆", "🤗", "😉", "🎂", "🤔", "👏", "🙂", "😳", "🥳", "😎", "👌",
+    "💜", "😔", "💪", "✨", "💖", "👀", "😋", "😏", "😢", "👉", "💗", "😩", "💯", "🌹", "💞", "🎈",
+    "💙", "😃", "😡", "💐", "😜", "🙈", "🤞", "😄", "🤤", "🙌", "🤪", "❣️", "😀", "💋", "💀", "👇",
+    "💔", "😌", "💓", "🤩", "🙃", "😬", "😱", "😴", "🤭", "😐", "🌞", "😒", "😇", "🌸", "😈", "🎶",
+];
+
+/// Clave de orden de un resultado: (grupo de coincidencia, posición en recientes, popularidad,
+/// largo del nombre). Menor = antes.
+type Rank = (u8, usize, usize, usize);
+
+fn popularity(base: &str) -> usize {
+    POPULAR
+        .iter()
+        .position(|p| *p == base)
+        .unwrap_or(POPULAR.len())
+}
+
+/// Busca emoji. Orden (6.8): 1) nombre igual a la búsqueda; 2) cada palabra es una etiqueta
+/// completa ("corazon" es etiqueta de ❤️ y de 💔); 3) el nombre empieza por la búsqueda;
+/// 4) el nombre contiene la primera palabra; 5) el resto. Dentro de cada grupo: primero los
+/// usados hace poco (`recent`), luego los más usados en general (`POPULAR`), luego el nombre más
+/// corto y, al final, el orden de Unicode.
+pub fn search(
+    query: &str,
+    max_version: f32,
+    limit: usize,
+    recent: &[String],
+) -> Vec<&'static Emoji> {
     let words: Vec<String> = fold(query).split_whitespace().map(String::from).collect();
     if words.is_empty() {
         return vec![];
     }
-    let mut hits: Vec<(usize, &Emoji)> = all()
+    let q = words.join(" ");
+    let mut hits: Vec<(Rank, &Emoji)> = all()
         .iter()
         .filter(|e| e.version <= max_version && words.iter().all(|w| e.terms.contains(w.as_str())))
         .map(|e| {
-            // Mejor puntuación si el nombre empieza con la búsqueda.
             let label = fold(e.label);
-            let q = words.join(" ");
-            let score = if label == q {
+            let exact_tags = words
+                .iter()
+                .all(|w| e.terms.split_whitespace().any(|t| t == w));
+            let bucket = if label == q {
                 0
+            } else if exact_tags {
+                1
             } else if label.starts_with(&q) {
-                1 + label.len()
+                2
             } else if label.contains(&words[0]) {
-                1000 + label.len()
+                3
             } else {
-                2000
+                4
             };
-            (score, e)
+            let recency = recent
+                .iter()
+                .position(|r| r == e.base)
+                .unwrap_or(usize::MAX);
+            (
+                (bucket, recency, popularity(e.base), label.chars().count()),
+                e,
+            )
         })
         .collect();
-    hits.sort_by_key(|(s, _)| *s); // estable: a igual puntaje se respeta el orden Unicode
+    hits.sort_by_key(|(k, _)| *k); // estable: a igual clave se respeta el orden Unicode
     hits.into_iter().take(limit).map(|(_, e)| e).collect()
 }
 
@@ -139,16 +181,52 @@ mod tests {
 
     #[test]
     fn busca_en_espanol_e_ingles() {
-        assert_eq!(search("taco", 15.1, 10)[0].base, "🌮");
-        assert_eq!(search("Taco", 15.1, 10)[0].base, "🌮");
-        assert!(search("corazon", 15.1, 50).iter().any(|e| e.base == "❤️"));
-        assert!(search("thumbs up", 15.1, 10).iter().any(|e| e.base == "👍"));
-        assert!(search("", 15.1, 10).is_empty());
+        assert_eq!(search("taco", 15.1, 10, &[])[0].base, "🌮");
+        assert_eq!(search("Taco", 15.1, 10, &[])[0].base, "🌮");
+        assert!(
+            search("corazon", 15.1, 50, &[])
+                .iter()
+                .any(|e| e.base == "❤️")
+        );
+        assert!(
+            search("thumbs up", 15.1, 10, &[])
+                .iter()
+                .any(|e| e.base == "👍")
+        );
+        assert!(search("", 15.1, 10, &[]).is_empty());
     }
 
     #[test]
     fn respeta_la_version_maxima() {
-        assert!(search("cara", 1.0, 500).iter().all(|e| e.version <= 1.0));
+        assert!(
+            search("cara", 1.0, 500, &[])
+                .iter()
+                .all(|e| e.version <= 1.0)
+        );
+    }
+
+    #[test]
+    fn ranking_corazon_y_populares() {
+        // 6.8: "corazon" es etiqueta exacta de ❤️ y de 💔; gana el más usado.
+        assert_eq!(search("corazon", 15.1, 10, &[])[0].base, "❤️");
+        assert_eq!(search("corazón", 15.1, 10, &[])[0].base, "❤️");
+        assert_eq!(search("heart", 15.1, 10, &[])[0].base, "❤️");
+        assert_eq!(search("pulgar", 15.1, 10, &[])[0].base, "👍");
+        assert_eq!(search("fuego", 15.1, 10, &[])[0].base, "🔥");
+    }
+
+    #[test]
+    fn etiqueta_exacta_antes_que_prefijo() {
+        // "rojo" es etiqueta completa de ❤️; "corazón rojo" no empieza por "rojo" pero gana a
+        // los que solo lo contienen como parte de otra palabra.
+        let r = search("rojo", 15.1, 30, &[]);
+        assert!(r.iter().position(|e| e.base == "❤️").unwrap() < 10);
+    }
+
+    #[test]
+    fn los_recientes_suben() {
+        let recent = vec!["💔".to_string()];
+        assert_eq!(search("corazon", 15.1, 10, &recent)[0].base, "💔");
     }
 
     #[test]

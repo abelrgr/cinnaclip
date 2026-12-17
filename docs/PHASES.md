@@ -80,16 +80,16 @@ Objetivo: confirmar en el escritorio real lo que en Xvfb no se puede probar, y c
 
 ---
 
-## Fase 6 — Pulido
+## Fase 6 — Pulido ✅ (2026-12-17)
 
-- [ ] 6.1 Conservar contenido al cerrar la app de origen (re-tomar la propiedad del portapapeles tras capturar texto; opción, porque pierde formatos ricos).
-- [ ] 6.2 Pegar como texto plano (Shift+Enter).
-- [ ] 6.3 Abrir junto al cursor de texto (AT-SPI caret) con fallback al puntero.
-- [ ] 6.4 Vista previa grande (imagen / texto largo) con la barra espaciadora presionada.
-- [ ] 6.5 Búsqueda difusa en historial (crate `nucleo` o similar).
-- [ ] 6.6 Sonidos opcionales (`canberra-gtk-play`).
-- [ ] 6.7 Emoji favoritos fijados.
-- [ ] 6.8 Mejorar ranking de emoji (coincidencia exacta de etiqueta/tag antes que prefijo: "corazon" → ❤️).
+- [x] 6.1 Conservar contenido al cerrar la app de origen. *Hecho de otra forma (ADR-019):* no se re-toma la propiedad al capturar (perdería formatos ricos); se restaura lo último solo cuando el dueño desaparece y nadie más lo recupera.
+- [x] 6.2 Pegar como texto plano (Shift+Enter).
+- [x] 6.3 Abrir junto al cursor de texto (AT-SPI caret) con fallback al puntero.
+- [x] 6.4 Vista previa grande (imagen / texto largo) con la barra espaciadora presionada.
+- [x] 6.5 Búsqueda difusa en historial (crate `nucleo` o similar).
+- [x] 6.6 Sonidos opcionales (`canberra-gtk-play`).
+- [x] 6.7 Emoji favoritos fijados.
+- [x] 6.8 Mejorar ranking de emoji (coincidencia exacta de etiqueta/tag antes que prefijo: "corazon" → ❤️).
 
 ---
 

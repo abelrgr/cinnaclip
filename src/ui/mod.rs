@@ -51,8 +51,7 @@ pub const TAG_COLORS: [(&str, &str, &str); 9] = [
     ("Gris", "#6e6d72", "#c0bfbc"),
 ];
 
-const CLIP_HINT: &str =
-    "Enter copiar · Ctrl+Enter acción · Ctrl+S fijar · Ctrl+` etiqueta · Supr borrar";
+const CLIP_HINT: &str = "Enter copiar · Ctrl+Enter acción · ⇧Enter texto · Ctrl+S fijar · Ctrl+` etiqueta · Supr borrar";
 
 pub struct App {
     pub gtk_app: gtk::Application,
@@ -63,6 +62,8 @@ pub struct App {
     pub window: gtk::Window,
     mode: Cell<Mode>,
     shown_at: Cell<Instant>,
+    /// Último sonido (6.6): copias seguidas no suenan en cascada.
+    last_sound: Cell<Option<Instant>>,
     alt_alone: Cell<bool>,
     syncing: Cell<bool>,
     tabs: Vec<gtk::RadioButton>,
@@ -80,6 +81,10 @@ pub struct App {
     clip_status: gtk::Label,
     /// Miniaturas por (id, escala del monitor): en HiDPI se cargan al doble de resolución.
     thumbs: RefCell<HashMap<(i64, i32), Pixbuf>>,
+    preview: gtk::Frame,
+    preview_stack: gtk::Stack,
+    preview_image: gtk::Image,
+    preview_text: gtk::TextView,
     /// CSS de la ventana (se recarga si cambia el tema) y si el tema actual es oscuro.
     css: gtk::CssProvider,
     dark: Cell<bool>,
@@ -146,6 +151,7 @@ const CSS: &str = r#"
 .glyph { font-size: 22px; }
 .cat-btn { padding: 2px 4px; min-width: 0; }
 .status { font-size: 10px; opacity: 0.75; }
+.preview { background: @theme_base_color; border-radius: 6px; box-shadow: 0 2px 10px alpha(black, 0.35); }
 .incog:checked { background: #c01c28; color: white; }
 /* En la fila seleccionada el fondo es el color de acento: sin transparencias, o no se lee. */
 .clip-row:selected .status, .clip-row:selected .idx { opacity: 1; }
@@ -303,7 +309,33 @@ impl App {
         let list_scroll = scrolled(&list);
         list.set_adjustment(Some(&list_scroll.vadjustment()));
         let clip_status = status_label();
-        clip_page.pack_start(&list_scroll, true, true, 0);
+        // Vista previa grande (6.4): una capa sobre la lista, visible mientras se mantiene Espacio.
+        let preview_image = gtk::Image::new();
+        let preview_text = gtk::TextView::new();
+        preview_text.set_editable(false);
+        preview_text.set_cursor_visible(false);
+        preview_text.set_wrap_mode(gtk::WrapMode::WordChar);
+        preview_text.set_left_margin(10);
+        preview_text.set_right_margin(10);
+        preview_text.set_top_margin(8);
+        preview_text.set_bottom_margin(8);
+        let preview_text_scroll = scrolled(&preview_text);
+        let preview_stack = gtk::Stack::new();
+        preview_stack.add_named(&preview_image, "imagen");
+        preview_stack.add_named(&preview_text_scroll, "texto");
+        let preview = gtk::Frame::new(None);
+        preview.style_context().add_class("preview");
+        preview.add(&preview_stack);
+        preview.set_margin_start(10);
+        preview.set_margin_end(10);
+        preview.set_margin_top(6);
+        preview.set_margin_bottom(6);
+        preview.set_no_show_all(true);
+        preview_stack.show_all();
+        let overlay = gtk::Overlay::new();
+        overlay.add(&list_scroll);
+        overlay.add_overlay(&preview);
+        clip_page.pack_start(&overlay, true, true, 0);
         clip_page.pack_start(&clip_status, false, false, 0);
         stack.add_named(&clip_page, Mode::Clipboard.page());
 
@@ -316,7 +348,9 @@ impl App {
         cats_box.style_context().add_class("linked");
         let recent = gtk::RadioButton::with_label("🕘");
         recent.set_tooltip_text(Some("Recientes"));
-        let mut emoji_cats = vec![recent.clone()];
+        let favs = gtk::RadioButton::with_label_from_widget(&recent, "★");
+        favs.set_tooltip_text(Some("Favoritos (Ctrl+S sobre un emoji)"));
+        let mut emoji_cats = vec![recent.clone(), favs];
         for (_, icon, name) in emoji::GROUPS {
             let b = gtk::RadioButton::with_label_from_widget(&recent, icon);
             b.set_tooltip_text(Some(name));
@@ -371,6 +405,7 @@ impl App {
             window,
             mode: Cell::new(Mode::Clipboard),
             shown_at: Cell::new(Instant::now()),
+            last_sound: Cell::new(None),
             alt_alone: Cell::new(false),
             syncing: Cell::new(false),
             tabs,
@@ -386,6 +421,10 @@ impl App {
             pinned_only: Cell::new(false),
             clip_status,
             thumbs: RefCell::new(HashMap::new()),
+            preview,
+            preview_stack,
+            preview_image,
+            preview_text,
             css: provider,
             dark: Cell::new(false),
             config_monitor: RefCell::new(None),
@@ -557,11 +596,7 @@ impl App {
         for (i, b) in self.emoji_cats.iter().enumerate() {
             b.connect_toggled(weak!(self, app, |b| {
                 if b.is_active() && !app.syncing.get() {
-                    app.emoji_group.set(if i == 0 {
-                        -1
-                    } else {
-                        emoji::GROUPS[i - 1].0 as i32
-                    });
+                    app.emoji_group.set(emoji_page::cat_group(i));
                     if !app.search.text().is_empty() {
                         app.search.set_text(""); // dispara refresh
                     } else {
@@ -617,7 +652,39 @@ impl App {
         self.present();
     }
 
+    /// Sonido de evento del tema de sonido del sistema (6.6), si el usuario lo activó.
+    /// `canberra.enable=1`: la opción es explícita de Canela, así que suena aunque los sonidos
+    /// de eventos del sistema estén apagados.
+    pub fn play_sound(&self, id: &str, description: &str) {
+        if !self.cfg.borrow().sounds || glib::find_program_in_path("canberra-gtk-play").is_none() {
+            return;
+        }
+        if self
+            .last_sound
+            .get()
+            .is_some_and(|t| t.elapsed() < Duration::from_millis(150))
+        {
+            return;
+        }
+        self.last_sound.set(Some(Instant::now()));
+        let args = [
+            "canberra-gtk-play",
+            "-i",
+            id,
+            "-d",
+            description,
+            "--property=canberra.enable=1",
+        ];
+        let argv: Vec<&std::ffi::OsStr> = args.iter().map(std::ffi::OsStr::new).collect();
+        let r = gio::Subprocess::newv(&argv, gio::SubprocessFlags::STDERR_SILENCE);
+        crate::debug!(
+            "sonido: {id} ({})",
+            if r.is_ok() { "ok" } else { "no se pudo lanzar" }
+        );
+    }
+
     pub fn hide(&self) {
+        self.preview.hide();
         self.window.hide();
     }
 
@@ -638,6 +705,18 @@ impl App {
                 (g.x(), g.y(), g.width(), g.height())
             })
             .collect();
+        let area_at = |x: i32, y: i32| -> Option<(i32, i32, i32, i32)> {
+            let a = monitors.get(nearest_rect((x, y), &rects)?)?.workarea();
+            Some((a.x(), a.y(), a.width(), a.height()))
+        };
+        // 6.3: junto al cursor de texto de la app activa, si se puede saber (si no, el puntero).
+        if cfg.open_at == "caret"
+            && let Some(c) = crate::caret::position()
+        {
+            let pos = crate::caret::place_below(c, area_at(c.0, c.1)?, (cfg.width, cfg.height));
+            crate::debug!("posición: cursor de texto {c:?}, ventana {pos:?}");
+            return Some(pos);
+        }
         let area = monitors.get(nearest_rect((px, py), &rects)?)?.workarea();
         let pos = place(
             (px, py),
@@ -702,7 +781,9 @@ impl App {
             && self.emoji_group.get() == -1
             && self.db.recents("emoji").is_empty()
         {
-            self.select_emoji_cat(1);
+            // Sin recientes: favoritos si hay, si no la primera categoría.
+            let favs = !self.db.favorites("emoji").is_empty();
+            self.select_emoji_cat(if favs { 1 } else { 2 });
         }
         self.refresh();
     }

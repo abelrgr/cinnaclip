@@ -28,6 +28,7 @@ export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile  # sin bus de accesibilidad (el 
 export HOME="$SANDBOX" XDG_DATA_HOME="$SANDBOX/data" XDG_CONFIG_HOME="$SANDBOX/config"
 # Directorio de ejecución propio: ahí van los archivos temporales de las acciones ({file}).
 export XDG_RUNTIME_DIR="$SANDBOX/run"
+export CANBERRA_DRIVER=null  # los sonidos de prueba (6.6) nunca llegan a los altavoces
 mkdir -p "$OUT" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
 case "$BIN" in
   */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db"; CFG="$XDG_CONFIG_HOME/canela-dev/config.toml" ;;
@@ -43,6 +44,9 @@ copy() { printf '%s' "$1" | xclip -selection clipboard -i; sleep 0.4; }
 clip() { xclip -selection clipboard -o 2>/dev/null; }
 
 openbox >/dev/null 2>&1 &
+# Bus de accesibilidad propio (AT-SPI), para abrir junto al cursor de texto (6.3).
+ATSPI=/usr/libexec/at-spi-bus-launcher
+[ -x "$ATSPI" ] && { "$ATSPI" --launch-immediately >/dev/null 2>&1 & sleep 0.8; }
 # "Panel" falso (StatusNotifierWatcher) para el icono de la Fase 4: tiene que estar antes que Canela.
 SNI="$SANDBOX/sni-items"
 scripts/e2e/sni.py watcher "$SNI" >/dev/null 2>&1 &
@@ -106,6 +110,9 @@ xdotool mousemove 300 200
 xdotool type --delay 20 "glyph"; sleep 0.5; shot 02-busqueda
 xdotool key Return; sleep 0.5
 check "Enter copia el resultado" "$(clip)" "https://github.com/supSugam/glyphous"
+"$BIN" --clipboard; sleep 0.6
+xdotool type --delay 20 "glphus"; sleep 0.5; xdotool key Return; sleep 0.5
+check "búsqueda difusa: «glphus» encuentra «glyphous» (6.5)" "$(clip)" "https://github.com/supSugam/glyphous"
 
 "$BIN" --clipboard; sleep 0.6
 xdotool key Down ctrl+s; sleep 0.3
@@ -115,11 +122,38 @@ check "Ctrl+\` etiqueta" "$(sqlite3 "$DB" "select count(*) from items where tag 
 shot 03-fijar-etiquetar
 xdotool key Escape; sleep 0.3
 
+"$BIN" --clipboard; sleep 0.6
+xdotool type --delay 20 "hostname"; sleep 0.5; xdotool key shift+Return; sleep 0.8
+check "Shift+Enter pega un archivo como su ruta (6.2)" "$(clip)" "/etc/hostname"
+check "y la ruta no entra al historial como texto nuevo" "$(sqlite3 "$DB" "select count(*) from items where content = '/etc/hostname'")" "0"
+
+# Vista previa grande (6.4): Espacio mantenido. Ctrl+Tab ×5 = solo imágenes (todos, texto,
+# código, enlace, color, imagen); luego ×2 para volver a "todos".
+"$BIN" --clipboard; sleep 0.6
+xdotool key ctrl+Tab ctrl+Tab ctrl+Tab ctrl+Tab ctrl+Tab; sleep 0.4
+xdotool keydown space; sleep 0.6; shot 09-vista-previa-imagen
+check "Espacio mantenido: vista previa de la imagen (6.4)" "$(grep -c 'vista previa: image' "$OUT/daemon.log")" "1"
+xdotool keyup space; sleep 0.3
+check "al soltar Espacio se oculta" "$(grep -c 'vista previa: oculta' "$OUT/daemon.log")" "1"
+xdotool key ctrl+Tab ctrl+Tab; sleep 0.3
+xdotool keydown space; sleep 0.6; shot 10-vista-previa-texto; xdotool keyup space; sleep 0.3
+check "y de un texto" "$(grep -cE 'vista previa: (text|code|link|color|file)' "$OUT/daemon.log")" "1"
+xdotool key Escape; sleep 0.3
+
 echo "Emoji"
 "$BIN" --emoji; sleep 0.7; shot 04-emoji
 xdotool type --delay 20 "taco"; sleep 0.5; xdotool key Return; sleep 0.5
 check "busca 'taco' y copia" "$(clip)" "🌮"
 check "el emoji no entra al historial" "$(sqlite3 "$DB" "select count(*) from items where content='🌮'")" "0"
+"$BIN" --emoji; sleep 0.6
+xdotool type --delay 20 "corazon"; sleep 0.5; xdotool key Return; sleep 0.5
+check "ranking: «corazon» → ❤️ primero (6.8)" "$(clip)" "❤️"
+"$BIN" --emoji; sleep 0.6
+xdotool type --delay 20 "taco"; sleep 0.5; xdotool key Down; sleep 0.2; xdotool key ctrl+s; sleep 0.3
+check "Ctrl+S marca el emoji como favorito (6.7)" "$(sqlite3 "$DB" "select group_concat(value) from favorites where kind = 'emoji'")" "🌮"
+xdotool key ctrl+s; sleep 0.3
+check "Ctrl+S otra vez lo quita" "$(sqlite3 "$DB" "select count(*) from favorites")" "0"
+xdotool key ctrl+s; sleep 0.2; xdotool key Escape Escape; sleep 0.3
 
 echo "Caracteres"
 "$BIN" --chars; sleep 0.7; shot 05-caracteres
@@ -133,6 +167,17 @@ sleep 1.5
 "$BIN" --clipboard; sleep 0.6; xdotool key Return; sleep 0.8
 xdotool key Return; sleep 0.5
 check "pega en la ventana anterior" "$(cat "$SANDBOX/zenity.out")" "pegado ok"
+
+echo "Conservar lo copiado al cerrar la app (6.1)"
+# xclip en primer plano (-quiet): su PID es exacto y se puede cerrar como si fuera la app de origen.
+printf '%s' "conservar al cerrar" | xclip -selection clipboard -quiet -i >/dev/null 2>&1 & XC=$!
+sleep 0.6; kill "$XC"; sleep 1
+check "al cerrarse la app de origen, lo copiado sigue disponible" "$(clip)" "conservar al cerrar"
+sed -i 's/^keep_clipboard = .*/keep_clipboard = false/' "$CFG"; sleep 1.2
+printf '%s' "no conservar" | xclip -selection clipboard -quiet -i >/dev/null 2>&1 & XC=$!
+sleep 0.6; kill "$XC"; sleep 1
+check "con keep_clipboard = false no se restaura" "$(clip)" ""
+sed -i 's/^keep_clipboard = .*/keep_clipboard = true/' "$CFG"; sleep 1.2
 
 echo "Incógnito"
 "$BIN" --incognito; sleep 0.3
@@ -185,6 +230,10 @@ check "no guarda lo copiado desde una app excluida" "$(sqlite3 "$DB" "select cou
 kill "$ZPID" 2>/dev/null; sleep 0.5
 copy "copiado sin zenity"
 check "sí guarda lo copiado desde otra app" "$(sqlite3 "$DB" "select count(*) from items where content = 'copiado sin zenity'")" "1"
+sed -i 's/^sounds = .*/sounds = true/' "$CFG"; sleep 1.2
+copy "suena al copiar algo nuevo"; copy "suena al copiar algo nuevo"
+check "sonido al guardar algo nuevo, una sola vez (6.6)" "$(grep -c 'sonido: message (ok)' "$OUT/daemon.log")" "1"
+sed -i 's/^sounds = .*/sounds = false/' "$CFG"; sleep 1.2
 printf 'max_history = "muchos"\n' >"$CFG"; sleep 1.2
 copy "tras config rota"
 check "config con error: se conserva la anterior" \
@@ -250,6 +299,28 @@ copy '{"menu":true}'
 xdotool key shift+F10; sleep 0.6; shot 08-menu-elemento
 xdotool key Tab Tab Tab Return; sleep 1.5
 check "menú del elemento (Shift+F10): «Formatear JSON» formatea" "$(clip | sed -n 2p)" '  "menu": true' 
+
+echo "Junto al cursor de texto (6.3)"
+if [ -x "$ATSPI" ]; then
+  sed -i 's/^open_at = .*/open_at = "caret"/' "$CFG"; sleep 1.2
+  # zenity con accesibilidad (sin NO_AT_BRIDGE), en un lugar conocido, con texto escrito.
+  env -u NO_AT_BRIDGE zenity --entry --title=Cursor --text=Escribe >/dev/null 2>&1 & ZC=$!
+  sleep 2; ZW=$(xdotool search --onlyvisible --name '^Cursor$' | head -1)
+  xdotool windowmove "$ZW" 100 100; sleep 0.5; xdotool type --delay 20 "hola cursor"; sleep 0.3
+  xdotool mousemove 1200 780; sleep 0.2
+  "$BIN" --clipboard; sleep 0.8
+  eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Canela$' | head -1)")"
+  check "se abre junto al cursor de texto, no junto al puntero" "$([ "$X" -lt 400 ] && [ "$Y" -lt 400 ] && echo sí || echo "no ($X,$Y)")" "sí"
+  "$BIN" --clipboard; kill "$ZC" 2>/dev/null; sleep 0.5
+  # Sin un control de texto enfocado con accesibilidad: junto al puntero, como siempre.
+  xdotool mousemove 900 500; sleep 0.2
+  "$BIN" --clipboard; sleep 0.8
+  eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Canela$' | head -1)")"
+  check "sin cursor de texto accesible: junto al puntero" "$([ "$X" -gt 600 ] && echo sí || echo "no ($X,$Y)")" "sí"
+  "$BIN" --clipboard; sed -i 's/^open_at = .*/open_at = "pointer"/' "$CFG"; sleep 1.2
+else
+  echo "  (sin at-spi-bus-launcher, se omite)"
+fi
 
 echo "Preferencias"
 "$BIN" --preferences; sleep 1

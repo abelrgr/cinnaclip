@@ -38,7 +38,7 @@ Sin dependencia del sistema; WAL; esquema versionado con `user_version` (`MIGRAT
 ### ADR-008 · Datos de emoji de emojibase embebidos, filtrados por versión
 **Decisión:** `data/emoji.tsv` generado desde emojibase (CLDR es + en + shortcodes de GitHub), embebido con `include_str!`; `emoji_max_version` (15.1 en Mint 22) oculta los que la fuente no dibuja.
 
-### ADR-009 · No re-tomar la propiedad del portapapeles al capturar
+### ADR-009 · No re-tomar la propiedad del portapapeles al capturar — **reemplazada por ADR-019**
 **Contexto:** algunos gestores copian el contenido y se vuelven dueños para que sobreviva al cierre de la app de origen.
 **Decisión (por ahora):** no hacerlo, para no perder formatos ricos (HTML, LibreOffice). El contenido sí persiste cuando se elige desde el historial (ahí Canela es la dueña).
 **Revisar en:** Fase 6.1 (como opción).
@@ -80,3 +80,13 @@ Ver receta 10 de `EXTENDING.md` para renombrar.
 **Contexto:** la Fase 5 pedía ejecutar con `std::process::Command` pasando argumentos, para evitar inyección. Las acciones de ejemplo (formatear JSON, QR) además necesitan mandar el texto y recoger la salida.
 **Decisión:** `gio::Subprocess::newv` (también argv directo, sin shell) para esperar la salida en el bucle de GTK sin hilos (`communicate_future`). Cada variable se reemplaza dentro de su argumento y nunca crea argumentos nuevos. Dos claves extra: `stdin` (el contenido por la entrada estándar, también para que un texto que empiece por `-` no se lea como opción) y `output` (`copy`, `paste`, `image`).
 **Consecuencias:** quien escriba una acción con `{text}` como argumento suelto tiene que saber que el programa podría leerlo como opción; las de ejemplo usan stdin o URLs codificadas. Lo explica la ayuda de Preferencias → Acciones.
+
+### ADR-019 · Conservar lo copiado al cerrar la app: restaurar solo si el dueño desaparece (reemplaza a ADR-009)
+**Contexto:** en X11 lo copiado vive en la app de origen; si se cierra, se pierde. Re-tomar la propiedad de todo lo que se copia lo conservaría, pero borraría los formatos ricos (HTML, LibreOffice) mientras la app sigue abierta.
+**Decisión:** solo actuar cuando el dueño desaparece (`owner-change` con motivo DESTROY o CLOSE). Se esperan 300 ms: si el portapapeles sigue vacío, se pone lo último del historial. Si el gestor de Cinnamon (csd-clipboard) lo recuperó con todos sus formatos, no se toca. Nunca en incógnito. Opción `keep_clipboard`, activada por defecto.
+**Consecuencias:** se pierden los formatos ricos solo cuando ya se habían perdido igual (la app se cerró sin entregarlos). Si una app vacía el portapapeles a propósito sin cerrarse (KeePassXC al vencer el tiempo), el motivo es NEW_OWNER y no se restaura nada.
+
+### ADR-020 · Cursor de texto por AT-SPI: solo la app activa y Cache.GetItems
+**Contexto:** abrir junto al cursor de texto (6.3) requiere la accesibilidad (AT-SPI). Recorrer el árbol nodo a nodo costaba ~100 ms en xed, preguntarle a todas las apps es lento (Cinnamon tarda >1 s) y `Collection.GetMatches` devuelve vacío en GTK3/at-spi2-atk.
+**Decisión:** el PID de la ventana activa (`_NET_WM_PID`) indica a qué app preguntar. El bus de AT-SPI dice qué conexión tiene ese PID, sin preguntar a las apps. Con `Cache.GetItems` (el árbol entero en una llamada) se busca el control FOCUSED con Text. Si no hay Cache, se recorre solo esa app. Hay un presupuesto de 150 ms y, si algo falla, se usa el puntero.
+**Consecuencias:** 10–13 ms en xed. En Firefox y Chrome solo funciona con la accesibilidad del sistema activada (`toolkit-accessibility`); si no, se usa el puntero. Con escalado HiDPI las coordenadas de AT-SPI pueden venir en píxeles físicos: está sin probar.

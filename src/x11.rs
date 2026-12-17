@@ -65,6 +65,26 @@ pub fn active_window_class() -> Option<String> {
     )
 }
 
+/// PID del proceso de la ventana que tiene el foco (`_NET_WM_PID`), si lo publica.
+pub fn active_window_pid() -> Option<u32> {
+    let (conn, root) = connect()?;
+    let net_active = atom(&conn, "_NET_ACTIVE_WINDOW")?;
+    let win = conn
+        .get_property(false, root, net_active, AtomEnum::WINDOW, 0, 1)
+        .ok()?
+        .reply()
+        .ok()?
+        .value32()?
+        .next()?;
+    let pid_atom = atom(&conn, "_NET_WM_PID")?;
+    conn.get_property(false, win, pid_atom, AtomEnum::CARDINAL, 0, 1)
+        .ok()?
+        .reply()
+        .ok()?
+        .value32()?
+        .next()
+}
+
 /// Simula Ctrl+V (o Ctrl+Shift+V en terminales) en la ventana activa.
 pub fn send_paste(terminal_classes: &[String]) -> Result<(), String> {
     let is_terminal = active_window_class()

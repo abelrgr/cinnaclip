@@ -145,11 +145,47 @@ const TEXT_TARGETS: [&str; 5] = [
 pub fn start(app: &Rc<App>) {
     let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
     let app = Rc::downgrade(app);
-    clipboard.connect_local("owner-change", false, move |_| {
+    clipboard.connect_local("owner-change", false, move |args| {
+        // ¿El dueño se fue (cerró la app o su ventana) en vez de llegar uno nuevo?
+        let gone = args
+            .get(1)
+            .and_then(|v| v.get::<gdk::Event>().ok())
+            .and_then(|e| e.downcast::<gdk::EventOwnerChange>().ok())
+            .is_some_and(|e| {
+                matches!(
+                    e.reason(),
+                    gdk::OwnerChange::Destroy | gdk::OwnerChange::Close
+                )
+            });
         if let Some(app) = app.upgrade() {
-            on_change(&app);
+            if gone {
+                owner_gone(&app);
+            } else {
+                on_change(&app);
+            }
         }
         None
+    });
+}
+
+/// 6.1: la app que tenía el portapapeles se cerró y se lo llevó (X11 no guarda nada solo).
+/// Si nadie lo recupera (el gestor de Cinnamon, csd-clipboard, recupera con todos sus formatos
+/// lo de las apps que lo piden), se restaura lo último del historial. No se toma la propiedad de
+/// todo lo que se copia: así no se pierden formatos ricos mientras la app sigue abierta (ADR-019).
+fn owner_gone(app: &Rc<App>) {
+    if !app.cfg.borrow().keep_clipboard || app.incognito.get() {
+        return;
+    }
+    let app = app.clone();
+    glib::timeout_add_local_once(std::time::Duration::from_millis(300), move || {
+        let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
+        clipboard.request_contents(&gdk::Atom::intern("TARGETS"), move |_, sd| {
+            if sd.targets().is_some_and(|t| !t.is_empty()) {
+                crate::debug!("portapapeles: el dueño se fue, pero otro lo recuperó");
+                return;
+            }
+            app.restore_latest();
+        });
     });
 }
 
@@ -248,7 +284,11 @@ fn store(app: &Rc<App>, kind: Kind, content: &str, hash: &str) {
         content.len()
     );
     // Si el hash ya existe solo se actualiza la fecha (el contenido vacío no se usa).
+    let is_new = !app.db.exists(hash);
     if app.db.add(kind, content, hash).is_ok() {
+        if is_new {
+            app.play_sound("message", "Canela: copiado");
+        }
         app.db.prune(app.cfg.borrow().max_history);
         if app.window.is_visible() {
             let app = app.clone();

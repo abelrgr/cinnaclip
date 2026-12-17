@@ -1,15 +1,24 @@
 //! Pestaña Emoji: categorías, tono de piel, búsqueda y selección.
 use super::*;
 
+/// `emoji_group` especiales (los demás son ids de `emoji::GROUPS`).
+pub(super) const GROUP_RECENT: i32 = -1;
+pub(super) const GROUP_FAVORITES: i32 = -2;
+
+/// Botón de categoría (índice en `emoji_cats`) → grupo: 0 recientes, 1 favoritos, luego GROUPS.
+pub(super) fn cat_group(i: usize) -> i32 {
+    match i {
+        0 => GROUP_RECENT,
+        1 => GROUP_FAVORITES,
+        _ => emoji::GROUPS[i - 2].0 as i32,
+    }
+}
+
 impl App {
     // ---------------- Emoji ----------------
 
     pub(super) fn select_emoji_cat(self: &Rc<Self>, i: usize) {
-        self.emoji_group.set(if i == 0 {
-            -1
-        } else {
-            emoji::GROUPS[i - 1].0 as i32
-        });
+        self.emoji_group.set(cat_group(i));
         self.syncing.set(true);
         self.emoji_cats[i].set_active(true);
         self.syncing.set(false);
@@ -45,10 +54,16 @@ impl App {
             (c.emoji_max_version, c.skin_tone)
         };
         let list: Vec<&'static Emoji> = if !q.trim().is_empty() {
-            emoji::search(&q, maxv, 400)
-        } else if self.emoji_group.get() < 0 {
+            emoji::search(&q, maxv, 400, &self.db.recents("emoji"))
+        } else if self.emoji_group.get() == GROUP_RECENT {
             self.db
                 .recents("emoji")
+                .iter()
+                .filter_map(|s| emoji::find(s))
+                .collect()
+        } else if self.emoji_group.get() == GROUP_FAVORITES {
+            self.db
+                .favorites("emoji")
                 .iter()
                 .filter_map(|s| emoji::find(s))
                 .collect()
@@ -72,13 +87,27 @@ impl App {
             .selected_children()
             .first()
             .map(|c| c.index() as usize);
+        let favs = self.db.favorites("emoji");
         let text = match sel.and_then(|i| shown.get(i)) {
             Some(e) => format!(
-                "{}  {}   ·   Enter: copiar y pegar",
+                "{}  {}{}   ·   Enter: copiar y pegar · Ctrl+S: {}",
                 e.with_tone(self.cfg.borrow().skin_tone),
-                e.label
+                e.label,
+                if favs.iter().any(|f| f == e.base) {
+                    "  ★"
+                } else {
+                    ""
+                },
+                if favs.iter().any(|f| f == e.base) {
+                    "quitar de favoritos"
+                } else {
+                    "favorito"
+                },
             ),
             None if !self.search.text().is_empty() => "Sin resultados".into(),
+            None if self.emoji_group.get() == GROUP_FAVORITES => {
+                "Sin favoritos: Ctrl+S sobre un emoji para agregarlo".into()
+            }
             None => "Aún no hay emoji recientes".into(),
         };
         self.emoji_info.set_text(&text);
@@ -93,5 +122,23 @@ impl App {
         Self::clipboard().set_text(&text);
         self.db.add_recent("emoji", e.base);
         self.finish(true);
+    }
+
+    /// Ctrl+S en la pestaña de emoji: marcar o desmarcar el seleccionado como favorito (6.7).
+    pub(super) fn toggle_favorite_emoji(self: &Rc<Self>) {
+        let sel = self
+            .emoji_flow
+            .selected_children()
+            .first()
+            .map(|c| c.index() as usize);
+        let Some(e) = sel.and_then(|i| self.emoji_shown.borrow().get(i).copied()) else {
+            return;
+        };
+        self.db.toggle_favorite("emoji", e.base);
+        if self.emoji_group.get() == GROUP_FAVORITES && self.search.text().is_empty() {
+            self.refresh_emoji(); // en la vista de favoritos, el quitado desaparece
+        } else {
+            self.update_emoji_info();
+        }
     }
 }

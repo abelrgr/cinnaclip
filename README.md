@@ -29,14 +29,17 @@ Desinstalar: `./uninstall.sh` (o `./uninstall.sh --purge` para borrar también e
 
 **Portapapeles**
 - Guarda texto, código, enlaces, colores, imágenes y archivos (los copiados desde Nemo).
-- Se abre junto al puntero del mouse (o centrado, configurable).
+- Se abre junto al puntero del mouse, centrado o **junto al cursor de texto** de la app donde escribes (`open_at = "caret"`, en las apps que exponen accesibilidad).
+- Búsqueda difusa ("glphus" encuentra "glyphous") y vista previa grande manteniendo Espacio.
+- Si cierras la app de la que copiaste, lo copiado sigue disponible para pegar.
+- Sonido opcional al copiar.
 - Fijar elementos, 9 etiquetas de color, filtro por tipo, por etiqueta y solo fijados.
 - Acción por defecto: abrir enlace, abrir archivo o convertir color hex ↔ rgb.
 - Modo incógnito: lo que copies no se guarda.
 - Pega automáticamente en la ventana anterior (Ctrl+V, o Ctrl+Shift+V si es una terminal).
 - Ignora lo que los gestores de contraseñas marcan como secreto.
 
-**Emoji**: todo el set Unicode con nombres y búsqueda **en español e inglés** (sin tildes también: "corazon"), tono de piel y recientes.
+**Emoji**: todo el set Unicode con nombres y búsqueda **en español e inglés** (sin tildes también: "corazon" → ❤️; los que más usas suben), tono de piel, recientes y **favoritos** (Ctrl+S).
 
 **Caracteres**: bloques Unicode, búsqueda por nombre (`arrow`, `euro`) o código (`U+2192`, `0x20AC`), recientes, copiar el carácter o su código.
 
@@ -55,11 +58,13 @@ Canela pone su icono en el panel de Cinnamon: **clic** abre el historial; el **m
 
 | Dentro de la ventana | |
 |---|---|
-| Enter / Espacio | Copiar (y pegar) |
+| Enter | Copiar (y pegar) |
+| Shift+Enter | Pegar como texto plano (archivos e imágenes: su ruta) |
+| Espacio (mantener) | Vista previa grande (imagen o texto completo) |
 | Ctrl+Enter | Acción por defecto · en caracteres: copiar código U+XXXX |
 | ↑ ↓ RePág AvPág | Moverse |
 | Ctrl+1 … Ctrl+0 | Saltar al elemento 1–10 |
-| Ctrl+S | Fijar / quitar fijado |
+| Ctrl+S | Fijar / quitar fijado · en emoji: favorito (★) |
 | Ctrl+` (o Ctrl+º / Ctrl+\\) | Cambiar etiqueta (con Shift, al revés) |
 | Ctrl+T | Filtrar por etiqueta |
 | Ctrl+Tab / Ctrl+Shift+Tab | Filtrar por tipo |

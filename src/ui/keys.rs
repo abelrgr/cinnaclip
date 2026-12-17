@@ -7,6 +7,10 @@ impl App {
     pub(super) fn on_key_release(self: &Rc<Self>, ev: &gdk::EventKey) -> glib::Propagation {
         use gdk::keys::constants as k;
         let key = ev.keyval();
+        if key == k::space && self.preview.is_visible() {
+            self.hide_preview();
+            return glib::Propagation::Stop;
+        }
         if (key == k::Alt_L || key == k::Alt_R)
             && self.alt_alone.get()
             && self.mode.get() == Mode::Clipboard
@@ -77,12 +81,29 @@ impl App {
         }
 
         let enter = key == k::Return || key == k::KP_Enter || key == k::ISO_Enter;
+        // 6.4: en el portapapeles, Espacio mantenido = vista previa (si no se está escribiendo una
+        // búsqueda: con el buscador vacío un espacio no sirve de nada).
+        if mode == Mode::Clipboard
+            && key == k::space
+            && !ctrl
+            && !alt
+            && (!in_search || self.search.text().is_empty())
+        {
+            if let Some(i) = self.selected_index() {
+                self.show_preview(i);
+            }
+            return Stop;
+        }
         let space = key == k::space && !in_search;
         if enter || space {
             match mode {
                 Mode::Clipboard => {
                     if let Some(i) = self.selected_index() {
-                        self.activate_clip(i, ctrl);
+                        if shift && enter {
+                            self.activate_plain(i); // 6.2: Shift+Enter, como texto plano
+                        } else {
+                            self.activate_clip(i, ctrl);
+                        }
                     }
                 }
                 Mode::Emoji => {
@@ -174,6 +195,10 @@ impl App {
                 }
             }
             Mode::Emoji | Mode::Chars => {
+                if mode == Mode::Emoji && ctrl && (key == k::s || key == k::S) {
+                    self.toggle_favorite_emoji();
+                    return Stop;
+                }
                 if in_search && (key == k::Down || key == k::KP_Down) {
                     let flow = if mode == Mode::Emoji {
                         &self.emoji_flow

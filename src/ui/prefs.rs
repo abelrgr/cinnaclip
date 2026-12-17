@@ -248,12 +248,20 @@ impl App {
         let open_at = gtk::ComboBoxText::new();
         open_at.append(Some("pointer"), "Junto al puntero");
         open_at.append(Some("center"), "Centrada en el monitor");
+        open_at.append(Some("caret"), "Junto al cursor de texto");
         open_at.set_active_id(Some(&cfg.open_at));
         open_at.connect_changed(weak!(self, app, |c| {
             let v = c.active_id().map(|s| s.to_string()).unwrap_or_default();
             app.update_cfg(|cfg| cfg.open_at = v);
         }));
-        row(&g, "Dónde abrir la ventana", None, &open_at);
+        row(
+            &g,
+            "Dónde abrir la ventana",
+            Some(
+                "«Cursor de texto» funciona en las apps que exponen accesibilidad (GTK: xed, Nemo, terminal…); en las demás se usa el puntero.",
+            ),
+            &open_at,
+        );
         let width = spin(320.0, 1600.0, 10.0, cfg.width as f64);
         width.connect_value_changed(weak!(self, app, |s| {
             let v = s.value() as i32;
@@ -302,6 +310,35 @@ impl App {
             "Elementos en el historial",
             Some("Los fijados y etiquetados no cuentan ni se borran."),
             &max,
+        );
+        let keep = switch(cfg.keep_clipboard);
+        keep.connect_active_notify(weak!(self, app, |s| {
+            let v = s.is_active();
+            app.update_cfg(|c| c.keep_clipboard = v);
+        }));
+        row(
+            &g,
+            "Conservar lo copiado al cerrar la app",
+            Some("Si cierras la app de la que copiaste, lo copiado sigue disponible para pegar."),
+            &keep,
+        );
+        let sounds = switch(cfg.sounds);
+        let canberra = glib::find_program_in_path("canberra-gtk-play").is_some();
+        sounds.set_sensitive(canberra);
+        sounds.connect_active_notify(weak!(self, app, |s| {
+            let v = s.is_active();
+            app.update_cfg(|c| c.sounds = v);
+            app.play_sound("message", "Canela: sonido activado");
+        }));
+        row(
+            &g,
+            "Sonido al copiar",
+            Some(if canberra {
+                "Un aviso suave al guardar algo nuevo, con el tema de sonido del sistema."
+            } else {
+                "Necesita canberra-gtk-play (paquete gnome-session-canberra)."
+            }),
+            &sounds,
         );
         let imgs = switch(cfg.save_images);
         imgs.connect_active_notify(weak!(self, app, |s| {

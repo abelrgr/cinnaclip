@@ -10,6 +10,7 @@ async-channel = "2.5.0"
 gdkx11 = "0.18"
 gtk = "0.18"
 ksni = { version = "0.3.9", default-features = false, features = ["async-io", "blocking"] }
+nucleo-matcher = "0.3.1"
 regex-lite = "0.1.9"
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }

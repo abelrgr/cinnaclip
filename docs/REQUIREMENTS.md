@@ -10,7 +10,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 |---|---|---|---|
 | CB-01 | Guardar texto, código, enlaces, colores, imágenes y archivos | ✅ | 0 |
 | CB-02 | Abrir junto al puntero del mouse | ✅ | 0 |
-| CB-03 | Abrir junto al cursor de texto (caret) | ⬜ | 6 |
+| CB-03 | Abrir junto al cursor de texto (caret) | ✅ (`open_at = "caret"`, AT-SPI) | 6 |
 | CB-04 | Fijar elementos | ✅ | 0 |
 | CB-05 | 9 etiquetas de color + filtro por etiqueta | ✅ | 0 |
 | CB-06 | Acciones del portapapeles configurables por el usuario | ✅ (`[[actions]]`, menú y Ctrl+Enter) | 5 |
@@ -23,9 +23,9 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 | CB-13 | Ignorar contenido marcado como secreto por gestores de contraseñas | ✅ | 0 |
 | CB-14 | Límite de historial configurable (fijados/etiquetados no cuentan) | ✅ | 0 |
 | CB-15 | Limpiar historial (todo / conservar fijados y etiquetados) | ✅ | 0 |
-| CB-16 | Conservar el contenido cuando la app de origen se cierra | ⬜ | 6 |
-| CB-17 | Pegar como texto plano | ⬜ | 6 |
-| CB-18 | Sonidos de copiado (opcional) | ⬜ | 6 |
+| CB-16 | Conservar el contenido cuando la app de origen se cierra | ✅ (`keep_clipboard`) | 6 |
+| CB-17 | Pegar como texto plano | ✅ (Shift+Enter) | 6 |
+| CB-18 | Sonidos de copiado (opcional) | ✅ (`sounds`) | 6 |
 | CB-19 | No guardar lo copiado desde ciertas apps (lista de exclusión por WM_CLASS) | ✅ | 3 |
 
 ## Emoji
@@ -38,7 +38,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 | EM-04 | Recientes | ✅ | 0 |
 | EM-05 | Copiar o insertar directamente | ✅ | 0 |
 | EM-06 | Ocultar emoji que la fuente instalada no dibuja | ✅ | 0 (por versión) |
-| EM-07 | Favoritos fijados | ⬜ | 6 |
+| EM-07 | Favoritos fijados | ✅ (Ctrl+S, ★) | 6 |
 
 ## Mapa de caracteres
 

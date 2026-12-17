@@ -126,6 +126,12 @@ const MIGRATIONS: &[&str] = &[
         value TEXT NOT NULL,
         used INTEGER NOT NULL,
         PRIMARY KEY(kind, value));",
+    // 2 — emoji (y en el futuro caracteres) favoritos, en el orden en que se marcaron (6.7)
+    "CREATE TABLE IF NOT EXISTS favorites(
+        kind TEXT NOT NULL,
+        value TEXT NOT NULL,
+        added INTEGER NOT NULL,
+        PRIMARY KEY(kind, value));",
 ];
 
 /// `~/.local/share/canela` (o `canela-dev` en compilaciones debug).
@@ -299,6 +305,38 @@ impl Db {
                (SELECT value FROM recents WHERE kind = ?1 ORDER BY used DESC LIMIT 60)",
             [kind],
         );
+    }
+
+    /// Marca o desmarca un favorito. Devuelve si quedó marcado.
+    pub fn toggle_favorite(&self, kind: &str, value: &str) -> bool {
+        let removed = self
+            .conn
+            .execute(
+                "DELETE FROM favorites WHERE kind = ?1 AND value = ?2",
+                params![kind, value],
+            )
+            .unwrap_or(0);
+        if removed > 0 {
+            return false;
+        }
+        let _ = self.conn.execute(
+            "INSERT INTO favorites(kind, value, added) VALUES(?1, ?2, ?3)",
+            params![kind, value, now_ms()],
+        );
+        true
+    }
+
+    /// Favoritos, en el orden en que se marcaron.
+    pub fn favorites(&self, kind: &str) -> Vec<String> {
+        let Ok(mut stmt) = self
+            .conn
+            .prepare("SELECT value FROM favorites WHERE kind = ?1 ORDER BY added, rowid")
+        else {
+            return vec![];
+        };
+        stmt.query_map([kind], |r| r.get(0))
+            .map(|rows| rows.filter_map(Result::ok).collect())
+            .unwrap_or_default()
     }
 
     pub fn recents(&self, kind: &str) -> Vec<String> {
@@ -515,6 +553,29 @@ mod tests {
         let r = db.recents("char");
         assert_eq!(r.len(), 60);
         assert_eq!(db.recents("emoji"), vec!["🌮"]);
+    }
+
+    #[test]
+    fn favoritos() {
+        let d = TmpDir::new();
+        let db = Db::open_at(&d.0).unwrap();
+        assert!(db.toggle_favorite("emoji", "🌮"));
+        assert!(db.toggle_favorite("emoji", "❤️"));
+        assert!(db.toggle_favorite("char", "→"));
+        assert_eq!(
+            db.favorites("emoji"),
+            vec!["🌮", "❤️"],
+            "en el orden en que se marcaron"
+        );
+        assert!(
+            !db.toggle_favorite("emoji", "🌮"),
+            "segunda vez: se desmarca"
+        );
+        assert_eq!(db.favorites("emoji"), vec!["❤️"]);
+        assert_eq!(db.favorites("char"), vec!["→"]);
+        // Sobrevive a volver a abrir (migración 2 aplicada una sola vez).
+        drop(db);
+        assert_eq!(Db::open_at(&d.0).unwrap().favorites("emoji"), vec!["❤️"]);
     }
 
     #[test]
