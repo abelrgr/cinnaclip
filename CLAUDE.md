@@ -53,6 +53,7 @@ make emoji-data   # regenera data/emoji.tsv desde emojibase
 | `src/x11.rs` | XTest (Ctrl+V simulado), clase de la ventana activa, `_NET_ACTIVE_WINDOW` |
 | `src/shortcuts.rs` | atajos globales de Cinnamon con `gio::Settings` (`--setup-shortcuts`, `--remove-shortcuts`, primer arranque), detección de conflictos |
 | `src/ui/prefs.rs` | ventana de preferencias (`--preferences [PÁGINA]`), atajos editables, recarga en caliente de `config.toml` (`gio::FileMonitor`) |
+| `src/ui/tray.rs` | icono del panel (StatusNotifierItem con `ksni`, hilo propio → `async_channel` → hilo de GTK), opción `show_tray_icon` |
 | `src/ui/theme.rs` | contraste WCAG, paleta de etiquetas clara/oscura según el tema, CSS de la ventana |
 | `packaging/` | plantillas `.desktop.in` (`@BIN@`) |
 | `scripts/e2e.sh` | prueba de punta a punta con asserts (bus D-Bus propio sin activación: `scripts/e2e/session-bus.conf`, ADR-013) |

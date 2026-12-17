@@ -33,6 +33,8 @@ pub struct Config {
     /// No guardar lo que se copie mientras la ventana activa sea de estas apps (WM_CLASS, sin
     /// distinguir mayúsculas; basta con que la contenga). Ej.: ["keepassxc", "bitwarden"].
     pub excluded_apps: Vec<String>,
+    /// Mostrar el icono de Canela en el panel (bandeja del sistema).
+    pub show_tray_icon: bool,
     /// Atajos globales elegidos por el usuario, por opción: {"--clipboard" = "<Super>v"}.
     /// Lo que falte usa el atajo por defecto de `shortcuts::SHORTCUTS`.
     pub shortcuts: BTreeMap<String, String>,
@@ -73,6 +75,7 @@ impl Default for Config {
             .map(|s| s.to_string())
             .collect(),
             excluded_apps: vec![],
+            show_tray_icon: true,
             shortcuts: BTreeMap::new(),
         }
     }

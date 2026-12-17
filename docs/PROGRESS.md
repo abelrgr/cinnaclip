@@ -4,12 +4,35 @@
 
 ## Estado actual
 
-- **Fase activa:** 4 — Indicador en el panel (Fase 1 con pruebas a mano pendientes; Fases 2 y 3 hechas)
-- **Siguiente tarea:** 4.1 Icono de bandeja. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
+- **Fase activa:** 5 — Acciones personalizadas (Fase 1 con pruebas a mano pendientes; Fases 2, 3 y 4 hechas)
+- **Siguiente tarea:** 5.1 Modelo de acciones en config. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (54 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (56 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — Fase 4: icono en el panel ✅
+**Hecho**
+- **4.1** `src/ui/tray.rs`: StatusNotifierItem con `ksni` 0.3.9 (`default-features = false`, `async-io` + `blocking`: zbus sin tokio). Cinnamon lo muestra con `xapp-sn-watcher`.
+  - Clic izquierdo: abrir/cerrar el portapapeles.
+  - Menú: Portapapeles, Emoji, Caracteres, Modo incógnito (casilla), Limpiar historial, Preferencias… y Salir.
+  - Icono simbólico `edit-paste-symbolic`; en incógnito, `view-conceal-symbolic`. El título y el tooltip cambian según el estado.
+  - `ksni` corre en su hilo: cada clic manda un `Cmd` por `async_channel`, y un `spawn_local` en el hilo de GTK lo atiende (ARCHITECTURE: nunca se tocan widgets desde otro hilo). `set_incognito` actualiza el icono con `Handle::update`, así que el atajo, la ventana y el panel están siempre de acuerdo.
+  - Sin StatusNotifierWatcher (otros escritorios), `spawn` falla y simplemente no hay icono, sin error.
+- **4.2** `show_tray_icon` (por defecto `true`), en Preferencias → General. Se aplica en caliente: `shutdown` del handle o un `spawn` nuevo.
+- **4.3** (applet nativo de Cinnamon): no hace falta, el icono SNI se ve bien con `xapp-sn-watcher`.
+- Tests: `ui::tray::tests` (icono distinto en incógnito; menú completo; un clic en "Emoji" manda la orden por el canal).
+- e2e: `scripts/e2e/sni.py` hace de panel en el bus de prueba: un StatusNotifierWatcher falso, más llamadas a las propiedades del icono, `Activate` y `com.canonical.dbusmenu` (`GetLayout` y `Event clicked` por etiqueta). Sección "Icono del panel", 10 comprobaciones:
+  - el icono se registra, con su icono normal y el menú completo;
+  - el clic abre el portapapeles;
+  - incógnito desde el menú cambia el icono, marca la casilla y no guarda, y se puede desactivar;
+  - `show_tray_icon = false/true` en caliente.
+- **En tu sesión real** (instancia dev, unos segundos): `xapp-sn-watcher` registró `io.github.canela.Canela.Devel` con `edit-paste-symbolic`; un `Activate` por D-Bus abrió la ventana, y al cerrar la instancia el icono salió de la lista.
+
+- Tamaño y memoria: `ksni` + zbus suman 54 crates. El binario sin símbolos pasa de 4,1 a 7,4 MB, y el icono suma ~0,1 MB de RAM propia y 2 hilos (medido en Xvfb con y sin panel). Para compensar: `[profile.release]` con `strip` y LTO "thin" (7,2 MB, recompila en ~10 s; lo usa `make e2e`) y un perfil nuevo `[profile.dist]` con LTO completo (6,0 MB) para `install.sh` y `make deb` (`target/dist/canela`).
+
+**Falta a mano**
+- Ver el icono en tu panel y usar su menú con el ratón (y probar incógnito: el icono cambia). Hace falta reinstalar (`./install.sh`): la Canela instalada todavía no tiene icono.
 
 ### 2026-12-17 — Fase 3: preferencias ✅
 **Hecho**

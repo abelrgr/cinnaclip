@@ -45,10 +45,18 @@ impl App {
 
     /// Aplica lo que no se lee solo al usarse (casi todo se lee con `cfg.borrow()` en el momento).
     fn apply_config(self: &Rc<Self>, old: &Config) {
-        let (tone, max, size) = {
+        let (tone, max, size, tray) = {
             let c = self.cfg.borrow();
-            (c.skin_tone, c.max_history, (c.width, c.height))
+            (
+                c.skin_tone,
+                c.max_history,
+                (c.width, c.height),
+                c.show_tray_icon,
+            )
         };
+        if tray != old.show_tray_icon {
+            self.set_tray(tray);
+        }
         if tone != old.skin_tone {
             self.tone_btn.set_label(emoji::TONES[tone as usize]);
         }
@@ -263,6 +271,17 @@ impl App {
             let v = s.is_active();
             app.update_cfg(|c| c.hide_on_focus_out = v);
         }));
+        let tray = switch(cfg.show_tray_icon);
+        tray.connect_active_notify(weak!(self, app, |s| {
+            let v = s.is_active();
+            app.update_cfg(|c| c.show_tray_icon = v);
+        }));
+        row(
+            &g,
+            "Icono en el panel",
+            Some("Clic: historial. Menú: emoji, caracteres, incógnito, limpiar y preferencias."),
+            &tray,
+        );
         row(
             &g,
             "Ocultar al perder el foco",

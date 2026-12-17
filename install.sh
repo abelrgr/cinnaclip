@@ -29,8 +29,8 @@ if ! command -v cargo >/dev/null 2>&1; then
   echo "    y vuelve a ejecutar ./install.sh"
   exit 1
 fi
-cargo build --release
-SRC=./target/release/canela
+cargo build --profile dist   # release con LTO completo (Cargo.toml)
+SRC=./target/dist/canela
 
 # Fuente de emoji a color (viene con Mint, pero por si acaso).
 dpkg -s fonts-noto-color-emoji >/dev/null 2>&1 || sudo apt-get install -y fonts-noto-color-emoji || true

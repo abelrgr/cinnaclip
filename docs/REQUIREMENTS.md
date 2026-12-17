@@ -57,7 +57,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 | IN-02 | Atajos editables | ✅ (en Configuración de Cinnamon) | 0 |
 | IN-03 | Atajos globales editables desde la app | ✅ (Preferencias → Atajos) | 3 |
 | IN-04 | Interfaz D-Bus: Toggle, Show, Hide, ClearHistory(b) | ✅ (`org.gtk.Actions`) | 0 |
-| IN-05 | Indicador en el panel | ⬜ | 4 |
+| IN-05 | Indicador en el panel | ✅ (StatusNotifierItem; `show_tray_icon`) | 4 |
 | IN-06 | Ventana de preferencias | ✅ (`canela --preferences`) | 3 |
 | IN-07 | Arranque automático | ✅ | 0 |
 | IN-08 | Instalación sin root para el usuario | ✅ | 0 |

@@ -6,8 +6,10 @@ license = "GPL-3.0-or-later"
 edition = "2024"
 
 [dependencies]
+async-channel = "2.5.0"
 gdkx11 = "0.18"
 gtk = "0.18"
+ksni = { version = "0.3.9", default-features = false, features = ["async-io", "blocking"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
 toml = "0.8"
@@ -20,7 +22,18 @@ section = "utils"
 depends = "$auto, fonts-noto-color-emoji"
 extended-description = "Historial del portapapeles, selector de emoji y mapa de caracteres para Linux Mint / Cinnamon (X11)."
 assets = [
-    ["target/release/canela", "usr/bin/", "755"],
+    ["target/dist/canela", "usr/bin/", "755"],
     ["target/deb/io.github.canela.Canela.desktop", "usr/share/applications/", "644"],
     ["target/deb/canela-autostart.desktop", "etc/xdg/autostart/canela.desktop", "644"],
 ]
+
+[profile.release]
+# Sin símbolos de depuración y con LTO "thin": rápido de recompilar (make e2e usa este perfil).
+strip = true
+lto = "thin"
+
+# Para instalar y empaquetar (install.sh, make deb): LTO completo; tarda más en compilar.
+[profile.dist]
+inherits = "release"
+lto = true
+codegen-units = 1

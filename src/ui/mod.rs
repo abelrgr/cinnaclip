@@ -90,6 +90,8 @@ pub struct App {
     prefs: RefCell<Option<Prefs>>,
     /// Atajo (índice en `shortcuts::SHORTCUTS`) que espera una combinación nueva (3.3).
     capturing: Cell<Option<usize>>,
+    /// Icono del panel (4.1), si está activo.
+    tray: RefCell<Option<ksni::blocking::Handle<tray::CanelaTray>>>,
     // Emoji
     emoji_flow: gtk::FlowBox,
     emoji_scroll: gtk::ScrolledWindow,
@@ -134,6 +136,7 @@ mod emoji_page;
 mod keys;
 mod prefs;
 mod theme;
+mod tray;
 
 const CSS: &str = r#"
 .canela-window { border: 1px solid alpha(@theme_fg_color, 0.18); }
@@ -389,6 +392,7 @@ impl App {
             reload_pending: Cell::new(false),
             prefs: RefCell::new(None),
             capturing: Cell::new(None),
+            tray: RefCell::new(None),
             emoji_flow,
             emoji_scroll,
             emoji_cats,
@@ -405,6 +409,8 @@ impl App {
         app.apply_theme_css();
         app.watch_theme();
         app.watch_config();
+        let tray_on = app.cfg.borrow().show_tray_icon;
+        app.set_tray(tray_on);
         app.build_menu();
         app.connect_signals();
         app.window.realize();
@@ -696,6 +702,7 @@ impl App {
 
     pub fn set_incognito(&self, on: bool) {
         self.incognito.set(on);
+        self.tray_incognito(on);
         self.syncing.set(true);
         self.incog_btn.set_active(on);
         self.syncing.set(false);

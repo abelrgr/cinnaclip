@@ -54,11 +54,11 @@ Objetivo: confirmar en el escritorio real lo que en Xvfb no se puede probar, y c
 
 ---
 
-## Fase 4 — Indicador en el panel
+## Fase 4 — Indicador en el panel ✅ (2026-12-17; 4.3 opcional, no hizo falta)
 
-- [ ] **4.1 Icono de bandeja** con StatusNotifierItem (crate `ksni`; Cinnamon lo muestra vía `xapp-sn-watcher`). Menú: Portapapeles, Emoji, Caracteres, Incógnito (casilla), Limpiar, Preferencias, Salir. Icono distinto en incógnito.
+- [x] **4.1 Icono de bandeja** con StatusNotifierItem (crate `ksni`; Cinnamon lo muestra vía `xapp-sn-watcher`). Menú: Portapapeles, Emoji, Caracteres, Incógnito (casilla), Limpiar, Preferencias, Salir. Icono distinto en incógnito.
   *Nota:* `ksni` corre en su propio hilo → comunicar con GTK por `async_channel` + `glib::MainContext::spawn_local`.
-- [ ] **4.2 Opción `show_tray_icon`** en config.
+- [x] **4.2 Opción `show_tray_icon`** en config.
 - [ ] **4.3 (Opcional)** Applet nativo de Cinnamon (JS, "spice") que hable por D-Bus, si el icono de bandeja no convence.
 
 ---

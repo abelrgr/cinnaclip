@@ -1,7 +1,7 @@
 # Canela
 
 Gestor de portapapeles, selector de emoji y mapa de caracteres para **Linux Mint / Cinnamon**.
-Hace lo mismo que [Glyphous](https://github.com/supSugam/glyphous) (que es una extensión de GNOME Shell y no funciona en Cinnamon), pero como app nativa en **Rust + GTK3**: un solo binario de ~4 MB, ~45 MB de RAM y unos 35 ms en abrir.
+Hace lo mismo que [Glyphous](https://github.com/supSugam/glyphous) (que es una extensión de GNOME Shell y no funciona en Cinnamon), pero como app nativa en **Rust + GTK3**: un solo binario de ~6 MB, ~20 MB de RAM real (PSS) y unos 35 ms en abrir.
 
 > "Canela" es un nombre provisional (canela = cinnamon). Para renombrarla, ver al final.
 
@@ -39,6 +39,10 @@ Desinstalar: `./uninstall.sh` (o `./uninstall.sh --purge` para borrar también e
 **Emoji**: todo el set Unicode con nombres y búsqueda **en español e inglés** (sin tildes también: "corazon"), tono de piel y recientes.
 
 **Caracteres**: bloques Unicode, búsqueda por nombre (`arrow`, `euro`) o código (`U+2192`, `0x20AC`), recientes, copiar el carácter o su código.
+
+## Icono en el panel
+
+Canela pone su icono en el panel de Cinnamon: **clic** abre el historial; el **menú** tiene Emoji, Caracteres, Modo incógnito (el icono cambia mientras está activo), Limpiar historial, Preferencias y Salir. Se quita en Preferencias → General → Icono en el panel.
 
 ## Atajos
 

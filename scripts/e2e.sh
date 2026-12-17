@@ -41,6 +41,10 @@ copy() { printf '%s' "$1" | xclip -selection clipboard -i; sleep 0.4; }
 clip() { xclip -selection clipboard -o 2>/dev/null; }
 
 openbox >/dev/null 2>&1 &
+# "Panel" falso (StatusNotifierWatcher) para el icono de la Fase 4: tiene que estar antes que Canela.
+SNI="$SANDBOX/sni-items"
+scripts/e2e/sni.py watcher "$SNI" >/dev/null 2>&1 &
+sleep 0.5
 CANELA_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
 # Esperar a que la instancia termine de arrancar (crea la BD en el arranque).
 t0=$(date +%s%N)
@@ -142,6 +146,26 @@ check "no guarda lo marcado como secreto" "$(sqlite3 "$DB" "select count(*) from
 scripts/e2e/copy-secret.py "control-sin-pista" --no-hint & s2=$!; sleep 1
 check "sin la pista sí se guarda" "$(sqlite3 "$DB" "select count(*) from items where content='control-sin-pista'")" "1"
 copy "fin de secretos"; wait "$s1" "$s2" 2>/dev/null  # al perder el portapapeles terminan
+
+echo "Icono del panel (Fase 4)"
+sni() { scripts/e2e/sni.py "$1" "$SNI" "${@:2}" 2>/dev/null; }
+check "el icono se registra en el panel" "$([ -s "$SNI" ] && echo sí)" "sí"
+check "icono normal" "$(sni prop IconName)" "edit-paste-symbolic"
+check "menú completo" "$(sni menu | grep -cE '^(\[x\] )?(Portapapeles|Emoji|Caracteres|Modo incógnito|Limpiar|Preferencias|Salir)')" "7"
+sni activate; sleep 0.7
+check "clic en el icono abre el portapapeles" "$([ -n "$(xdotool search --onlyvisible --name '^Canela$' | head -1)" ] && echo sí)" "sí"
+"$BIN" --clipboard; sleep 0.3
+sni click "Modo incógnito"; sleep 0.5
+check "incógnito desde el menú: cambia el icono" "$(sni prop IconName)" "view-conceal-symbolic"
+check "y marca la casilla" "$(sni menu | grep -c '^\[x\] Modo incógnito')" "1"
+copy "copiado en incógnito por el panel"
+check "y no guarda" "$(sqlite3 "$DB" "select count(*) from items where content like 'copiado en incógnito%'")" "0"
+sni click "Modo incógnito"; sleep 0.5
+check "incógnito desactivado desde el menú" "$(sni prop IconName)" "edit-paste-symbolic"
+sed -i 's/^show_tray_icon = .*/show_tray_icon = false/' "$CFG"; sleep 1.5
+check "show_tray_icon = false quita el icono (en caliente)" "$(sni prop IconName || echo quitado)" "quitado"
+sed -i 's/^show_tray_icon = .*/show_tray_icon = true/' "$CFG"; sleep 1.5
+check "show_tray_icon = true lo vuelve a poner" "$(sni prop IconName)" "edit-paste-symbolic"
 
 echo "Configuración en vivo (Fase 3)"
 cp "$CFG" "$SANDBOX/config.bak"

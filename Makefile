@@ -3,7 +3,7 @@ BIN_DEBUG   := target/debug/canela
 BIN_RELEASE := target/release/canela
 DEB_DIR     := target/deb
 
-.PHONY: help setup build release check fmt test e2e focus paste capture screens themes soak memlog dev open-clip open-emoji open-chars install deb emoji-data clean
+.PHONY: help setup build release dist check fmt test e2e focus paste capture screens themes soak memlog dev open-clip open-emoji open-chars install deb emoji-data clean
 
 help:
 	@echo "make setup        dependencias apt + clippy/rustfmt (una vez; pide sudo)"
@@ -80,7 +80,10 @@ install:
 	./install.sh
 
 # Las plantillas de packaging/ llevan @BIN@; aquí se rellenan con la ruta del paquete.
-deb: release
+dist:
+	cargo build --profile dist
+
+deb: dist
 	@command -v cargo-deb >/dev/null || { echo "Falta cargo-deb: cargo install cargo-deb"; exit 2; }
 	mkdir -p $(DEB_DIR)
 	sed 's|@BIN@|/usr/bin/canela|g' packaging/io.github.canela.Canela.desktop.in > $(DEB_DIR)/io.github.canela.Canela.desktop

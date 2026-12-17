@@ -58,7 +58,7 @@ recents(kind TEXT /*'emoji'|'char'*/, value TEXT, used INT, PRIMARY KEY(kind, va
 ## Estado y concurrencia
 
 - Todo corre en el hilo principal de GTK. El estado vive en `Rc<App>` con `Cell/RefCell`.
-- Único hilo extra: `chars::warm_up()` construye el índice de nombres Unicode (`OnceLock`) al arrancar.
+- Hilos extra: `chars::warm_up()` construye el índice de nombres Unicode (`OnceLock`) al arrancar, y el servicio del icono del panel (`ksni`), que manda las órdenes al hilo de GTK por `async_channel` (ADR-017).
 - Señales conectadas con referencias débiles (`weak!`) para evitar ciclos.
 - Si una tarea futura necesita trabajo pesado (p. ej. OCR de imágenes), hacerlo en un hilo y volver al hilo de GTK con `glib::MainContext::default().spawn_local` + `async_channel`, nunca tocando widgets desde otro hilo.
 
@@ -71,11 +71,11 @@ recents(kind TEXT /*'emoji'|'char'*/, value TEXT, used INT, PRIMARY KEY(kind, va
 
 | | |
 |---|---|
-| Binario release | ~4 MB |
+| Binario instalado (`dist`: LTO completo, sin símbolos) | ~6 MB |
 | RAM residente | ~45 MB (12 MB anónima) |
 | `canela --clipboard` hasta la ventana | ~35 ms |
 | Tests unitarios | 26, < 0,2 s |
 
 ## Dependencias
 
-`gtk 0.18` (GTK3), `gdkx11 0.18` (XID y hora del servidor X), `rusqlite` (SQLite embebido, `bundled`), `x11rb` (XTest, propiedades X), `unicode_names2`, `serde` + `toml`.
+`gtk 0.18` (GTK3), `gdkx11 0.18` (XID y hora del servidor X), `rusqlite` (SQLite embebido, `bundled`), `x11rb` (XTest, propiedades X), `unicode_names2`, `serde` + `toml`, `ksni` (icono del panel, sobre zbus con async-io) + `async-channel`.
