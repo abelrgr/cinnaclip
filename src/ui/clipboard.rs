@@ -39,6 +39,12 @@ fn preview(item: &Item) -> String {
     }
 }
 
+/// Icono simbólico del tipo, con respaldo genérico por si el tema de iconos no lo tiene.
+fn kind_image(kind: Kind) -> gtk::Image {
+    let icon = gio::ThemedIcon::from_names(&[kind.icon(), "text-x-generic-symbolic"]);
+    gtk::Image::from_gicon(&icon, gtk::IconSize::Menu)
+}
+
 impl App {
     // ---------------- Portapapeles ----------------
 
@@ -168,19 +174,9 @@ impl App {
                     };
                     hb.pack_start(&img, false, false, 0);
                 }
-                None => hb.pack_start(
-                    &gtk::Image::from_icon_name(Some(item.kind.icon()), gtk::IconSize::Menu),
-                    false,
-                    false,
-                    0,
-                ),
+                None => hb.pack_start(&kind_image(item.kind), false, false, 0),
             },
-            _ => hb.pack_start(
-                &gtk::Image::from_icon_name(Some(item.kind.icon()), gtk::IconSize::Menu),
-                false,
-                false,
-                0,
-            ),
+            _ => hb.pack_start(&kind_image(item.kind), false, false, 0),
         }
 
         let vb = gtk::Box::new(gtk::Orientation::Vertical, 1);
@@ -300,7 +296,7 @@ impl App {
         #[allow(clippy::needless_range_loop)] // incluye la opción extra "sin etiqueta"
         for t in 0..=TAG_COLORS.len() {
             let (name, label) = if t < TAG_COLORS.len() {
-                let (name, color) = TAG_COLORS[t];
+                let (name, color) = (TAG_COLORS[t].0, theme::tag_color(t, self.dark.get()));
                 (
                     name,
                     format!("<span foreground=\"{color}\" size=\"large\">●</span>"),

@@ -101,6 +101,7 @@ make e2e      # prueba de punta a punta en Xvfb (no toca tu sesión)
 make focus    # comprueba en tu sesión que la ventana recibe el foco (instancia dev, no teclea)
 make paste    # pega en las apps reales instaladas (Firefox, Chrome, VS Code…) dentro de un X virtual
 make screens  # en tu sesión: la ventana se abre entera en el monitor del puntero (instancia dev)
+make themes   # contraste y capturas con cada tema de Mint instalado (claros y oscuros)
 make capture  # comprueba qué guarda Canela al copiar desde apps reales, dentro de un X virtual
 make dev      # instancia de desarrollo con logs; en otra terminal: make open-clip
 ```

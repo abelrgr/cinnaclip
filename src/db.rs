@@ -57,7 +57,8 @@ impl Kind {
     pub fn icon(self) -> &'static str {
         match self {
             Kind::Text => "text-x-generic-symbolic",
-            Kind::Code => "text-x-script-symbolic",
+            // text-x-script-symbolic no existe en Mint-Y ni Adwaita: GTK caía a un icono de color.
+            Kind::Code => "utilities-terminal-symbolic",
             Kind::Link => "insert-link-symbolic",
             Kind::Color => "applications-graphics-symbolic",
             Kind::Image => "image-x-generic-symbolic",

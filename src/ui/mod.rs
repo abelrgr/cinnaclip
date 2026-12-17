@@ -37,16 +37,18 @@ impl Mode {
     }
 }
 
-pub const TAG_COLORS: [(&str, &str); 9] = [
-    ("Rojo", "#e01b24"),
-    ("Naranja", "#ff7800"),
-    ("Amarillo", "#f6d32d"),
-    ("Verde", "#33d17a"),
-    ("Azul", "#3584e4"),
-    ("Morado", "#9141ac"),
-    ("Rosa", "#e66ba3"),
-    ("Marrón", "#986a44"),
-    ("Gris", "#9a9996"),
+/// (nombre, color para temas claros, color para temas oscuros). Ambas variantes tienen al menos
+/// 3:1 de contraste con el fondo de la lista de los temas de Mint (ver `theme::tests`).
+pub const TAG_COLORS: [(&str, &str, &str); 9] = [
+    ("Rojo", "#c01c28", "#ff7b72"),
+    ("Naranja", "#c64600", "#ffa348"),
+    ("Amarillo", "#946800", "#f8e45c"),
+    ("Verde", "#1f8a4c", "#57e389"),
+    ("Azul", "#1c71d8", "#78aeed"),
+    ("Morado", "#813d9c", "#dc8add"),
+    ("Rosa", "#c2337a", "#f59cc5"),
+    ("Marrón", "#865e3c", "#cdab8f"),
+    ("Gris", "#6e6d72", "#c0bfbc"),
 ];
 
 const CLIP_HINT: &str =
@@ -78,6 +80,9 @@ pub struct App {
     clip_status: gtk::Label,
     /// Miniaturas por (id, escala del monitor): en HiDPI se cargan al doble de resolución.
     thumbs: RefCell<HashMap<(i64, i32), Pixbuf>>,
+    /// CSS de la ventana (se recarga si cambia el tema) y si el tema actual es oscuro.
+    css: gtk::CssProvider,
+    dark: Cell<bool>,
     // Emoji
     emoji_flow: gtk::FlowBox,
     emoji_scroll: gtk::ScrolledWindow,
@@ -112,26 +117,21 @@ mod chars_page;
 mod clipboard;
 mod emoji_page;
 mod keys;
+mod theme;
 
 const CSS: &str = r#"
 .canela-window { border: 1px solid alpha(@theme_fg_color, 0.18); }
 .clip-row { border-left: 4px solid transparent; }
-.tag-0 { border-left-color: #e01b24; }
-.tag-1 { border-left-color: #ff7800; }
-.tag-2 { border-left-color: #f6d32d; }
-.tag-3 { border-left-color: #33d17a; }
-.tag-4 { border-left-color: #3584e4; }
-.tag-5 { border-left-color: #9141ac; }
-.tag-6 { border-left-color: #e66ba3; }
-.tag-7 { border-left-color: #986a44; }
-.tag-8 { border-left-color: #9a9996; }
 .idx { font-family: monospace; opacity: 0.55; }
 .mono { font-family: monospace; }
 .glyph { font-size: 22px; }
 .cat-btn { padding: 2px 4px; min-width: 0; }
 .status { font-size: 10px; opacity: 0.75; }
 .incog:checked { background: #c01c28; color: white; }
+/* En la fila seleccionada el fondo es el color de acento: sin transparencias, o no se lee. */
+.clip-row:selected .status, .clip-row:selected .idx { opacity: 1; }
 "#;
+/* Los bordes .tag-N se agregan en theme::css según el tema sea claro u oscuro. */
 
 /// Dónde abrir la ventana (coordenadas lógicas de GDK). `area` es el área de trabajo
 /// (x, y, ancho, alto) del monitor del puntero. Junto al puntero (o centrada, un poco arriba),
@@ -205,7 +205,6 @@ impl App {
         let db = Db::open().expect("no se pudo abrir la base de datos");
 
         let provider = gtk::CssProvider::new();
-        let _ = provider.load_from_data(CSS.as_bytes());
         if let Some(screen) = gdk::Screen::default() {
             gtk::StyleContext::add_provider_for_screen(
                 &screen,
@@ -368,6 +367,8 @@ impl App {
             pinned_only: Cell::new(false),
             clip_status,
             thumbs: RefCell::new(HashMap::new()),
+            css: provider,
+            dark: Cell::new(false),
             emoji_flow,
             emoji_scroll,
             emoji_cats,
@@ -381,6 +382,8 @@ impl App {
             char_shown: RefCell::new(vec![]),
             char_info,
         });
+        app.apply_theme_css();
+        app.watch_theme();
         app.build_menu();
         app.connect_signals();
         app.window.realize();

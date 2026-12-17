@@ -60,3 +60,8 @@ Ver receta 10 de `EXTENDING.md` para renombrar.
 ### ADR-014 · `install.sh` siempre compila; sin binarios en el repo
 **Contexto:** el commit inicial traía `bin/canela` y el instalador lo prefería al código, así que podía instalar un binario más viejo que el código.
 **Decisión:** `bin/` en `.gitignore`; `install.sh` hace `cargo build --release`. Los binarios se distribuirán como `.deb` en releases (Fase 7.1).
+
+### ADR-015 · Colores de etiqueta según el tema; la selección es del tema
+**Contexto:** con un solo color por etiqueta, ningún juego de 9 colores reconocibles pasa 3:1 (WCAG, elementos no textuales) a la vez sobre fondos blancos y sobre los grises oscuros de Mint-Y-Dark y Mint-L-Dark.
+**Decisión:** dos variantes por etiqueta en `TAG_COLORS` (clara y oscura). La que se usa depende de la luminancia de `theme_base_color` (< 0,18 = oscuro), y el CSS se regenera si cambia el tema. Los colores de selección y de texto son del tema: Canela no los cambia, solo evita empeorarlos (sin opacidad en la fila seleccionada).
+**Consecuencias:** la misma etiqueta cambia un poco de tono entre temas claros y oscuros. El contraste se verifica en tests (`theme::tests`) y con `make themes`.

@@ -5,11 +5,27 @@
 ## Estado actual
 
 - **Fase activa:** 1 — Validación en Cinnamon real (ver `PHASES.md`)
-- **Siguiente tarea:** 1.5 Tema oscuro. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
+- **Siguiente tarea:** 1.6 Uso prolongado. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (32 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (36 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — 1.5 Tema oscuro ✅
+**Hecho**
+- `scripts/themes/contrast.py`: mide el contraste WCAG con los colores reales de cada tema (`theme_base_color`, `theme_selected_bg_color`…). Aplica las opacidades del CSS y la paleta de etiquetas, leídas de `src/ui/mod.rs`.
+- `scripts/themes-test.sh` / `make themes` (Xvfb, `settings.ini` con el tema y los iconos Mint-Y-Sand): mide el contraste y deja capturas de las 3 pestañas por tema, más `target/themes/resumen.png`. Probados Mint-Y, Mint-Y-Dark, **Mint-Y-Dark-Aqua (el de Abel)**, Mint-X, Mint-L-Dark, Mint-L-Darker y Adwaita-dark: **7/7 AA**.
+- Problemas encontrados y corregidos:
+  - **Etiquetas:** con un solo color por etiqueta, en temas oscuros fallaban rojo, morado y marrón (≈2,3–2,9:1), y en claros naranja, amarillo, verde y gris (hasta 1,37:1). Ahora `TAG_COLORS` tiene una variante para fondo claro y otra para fondo oscuro, las dos ≥ 3:1. `ui/theme.rs` elige según la luminancia de `theme_base_color` y genera el CSS de `.tag-N`. El menú de etiquetas usa el mismo color. Si cambia `gtk-theme-name` o `gtk-application-prefer-dark-theme`, se vuelve a aplicar (ADR-015).
+  - **Fila seleccionada:** el subtítulo (opacidad 0,75) y el número (0,55) bajaban a 1,6–2,4:1 sobre el color de acento. Ahora van con opacidad 1, igual que el texto del tema.
+  - **Icono de código:** `text-x-script-symbolic` no existe en Mint-Y ni en Adwaita, y GTK caía a un icono de color. Ahora usa `utilities-terminal-symbolic`, con respaldo `text-x-generic-symbolic`.
+- Tests: `theme::tests` comprueba las 9 etiquetas contra los fondos reales de los temas claros y oscuros, la detección de tema oscuro y el CSS generado.
+
+**Límite (del tema, no de Canela)**
+- El texto de la fila seleccionada (blanco sobre el acento) da 2,2–3,05:1 en los temas Mint. Lo define el tema y es igual en todas las apps de Mint; Canela no lo cambia (ADR-015).
+
+**Falta a mano**
+- Cambiar de tema en Configuración → Temas con Canela abierta: las franjas de etiqueta deben pasar a la paleta clara u oscura sin reiniciar. En Xvfb no hay `xsettings` para probarlo.
 
 ### 2026-12-17 — 1.4 Multimonitor y HiDPI ✅
 **Hecho**
@@ -111,7 +127,7 @@ y traía un binario en `bin/`. Todo lo que este archivo decía de la sesión ini
 - Buscar "corazon" pone 💔 antes que ❤️ (ranking; tarea 6.8).
 - Los cambios en `config.toml` requieren reiniciar (`canela --quit && canela &`) hasta la tarea 3.2.
 - Si la app de origen se cierra, lo copiado allí deja de estar en el portapapeles (sigue en el historial; elegirlo lo restaura). ADR-009.
-- En el entorno de pruebas los iconos simbólicos caen a iconos de color; con Mint-Y deberían verse simbólicos (verificar en 1.5).
+- ~~Iconos simbólicos que caen a color~~: verificado en 1.5 con Mint-Y-Sand; solo fallaba el de código (`text-x-script-symbolic` no existe en ningún tema), cambiado.
 
 ## Tabla de pegado por app (Fase 1.2)
 

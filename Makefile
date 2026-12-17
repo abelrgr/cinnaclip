@@ -3,7 +3,7 @@ BIN_DEBUG   := target/debug/canela
 BIN_RELEASE := target/release/canela
 DEB_DIR     := target/deb
 
-.PHONY: help setup build release check fmt test e2e focus paste capture screens dev open-clip open-emoji open-chars install deb emoji-data clean
+.PHONY: help setup build release check fmt test e2e focus paste capture screens themes dev open-clip open-emoji open-chars install deb emoji-data clean
 
 help:
 	@echo "make setup        dependencias apt + clippy/rustfmt (una vez; pide sudo)"
@@ -13,6 +13,7 @@ help:
 	@echo "make paste        tarea 1.2: pegado en apps reales instaladas (Xvfb aislado, perfiles temporales, sin red)"
 	@echo "make capture      tarea 1.3: captura desde apps reales (capturas de pantalla, Firefox, Nemo, OnlyOffice) en Xvfb"
 	@echo "make screens      tarea 1.4: en tu sesión real, abre Canela en cada monitor y esquina (instancia dev, sin clics)"
+	@echo "make themes       tarea 1.5: contraste WCAG y capturas con los temas de Mint instalados (Xvfb)"
 	@echo "make dev          instancia DEV en primer plano con logs (io.github.canela.Canela.Devel)"
 	@echo "make open-clip    (otra terminal) abre la ventana de la instancia dev; también open-emoji / open-chars"
 	@echo "make install      instala la versión release para tu usuario (toca atajos y autostart)"
@@ -51,6 +52,9 @@ capture: release
 
 screens: build
 	scripts/screens-test.sh
+
+themes: release
+	scripts/themes-test.sh $(BIN_RELEASE)
 
 dev: build
 	$(BIN_DEBUG)
