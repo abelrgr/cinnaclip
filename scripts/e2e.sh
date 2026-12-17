@@ -7,7 +7,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 
 if [ -z "${CANELA_E2E_INNER:-}" ]; then
-  for t in Xvfb openbox xdotool xclip import zenity dbus-run-session sqlite3; do
+  for t in Xvfb openbox xdotool xclip import zenity dbus-run-session sqlite3 python3; do
     command -v "$t" >/dev/null || { echo "Falta '$t'. Ejecuta: make setup"; exit 2; }
   done
   DISP=":$(( 90 + RANDOM % 9 ))"
@@ -94,6 +94,15 @@ echo "Incógnito"
 copy "secreto incógnito"
 check "no guarda en incógnito" "$(sqlite3 "$DB" "select count(*) from items where content like 'secreto%'")" "0"
 "$BIN" --incognito; sleep 0.3
+
+echo "Gestores de contraseñas"
+# Como KeePassXC: el texto lleva la pista x-kde-passwordManagerHint y no debe guardarse.
+scripts/e2e/copy-secret.py "clave-ultrasecreta-123" & s1=$!; sleep 1
+check "no guarda lo marcado como secreto" "$(sqlite3 "$DB" "select count(*) from items where content='clave-ultrasecreta-123'")" "0"
+# Control: lo mismo sin la pista sí se guarda (si no, la prueba de arriba no probaría nada).
+scripts/e2e/copy-secret.py "control-sin-pista" --no-hint & s2=$!; sleep 1
+check "sin la pista sí se guarda" "$(sqlite3 "$DB" "select count(*) from items where content='control-sin-pista'")" "1"
+copy "fin de secretos"; wait "$s1" "$s2" 2>/dev/null  # al perder el portapapeles terminan
 
 echo "Limpiar"
 "$BIN" --clear; sleep 0.3

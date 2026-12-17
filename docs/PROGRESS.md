@@ -5,11 +5,29 @@
 ## Estado actual
 
 - **Fase activa:** 1 — Validación en Cinnamon real (ver `PHASES.md`)
-- **Siguiente tarea:** 1.3 Captura real. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real, LibreOffice); ver registro
+- **Siguiente tarea:** 1.4 Multimonitor y HiDPI. Pendiente a mano: 1.1 (atajos), 1.2 (pegado en Cinnamon real), 1.3 (Flameshot y KeePassXC); ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (26 tests) · `make e2e`: ✅ (10 comprobaciones, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (26 tests) · `make e2e`: ✅ (12 comprobaciones, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — 1.3 Captura real (parcial)
+**Hecho**
+- `scripts/capture-test.sh` / `make capture` (Xvfb aislado, perfiles temporales, sin red): copia desde apps reales y mira qué guardó Canela en la BD de prueba. Resultado 4/4, estable en 2 corridas:
+  - gnome-screenshot `-c` → imagen 1280×800. gnome-screenshot termina en cuanto copia y deja la imagen al gestor del portapapeles (`SAVE_TARGETS`); sin él la imagen se pierde antes de que Canela la lea. En Cinnamon ese gestor es `csd-clipboard` (en tu sesión es el dueño de `CLIPBOARD_MANAGER`), así que la prueba lo arranca también.
+  - Firefox, clic derecho → Copy Image → imagen 200×120. Firefox ofrece `text/html` + `image/*` sin `text/plain`, así que se guarda como imagen (correcto).
+  - Nemo, 2 archivos (uno con espacio y ñ) + Ctrl+C → un elemento de tipo archivo con las 2 URIs.
+  - OnlyOffice (en lugar de LibreOffice), texto en negrita → texto.
+- Gestores de contraseñas en `make e2e` (ahora 12 comprobaciones): `scripts/e2e/copy-secret.py` copia como KeePassXC (con `x-kde-passwordManagerHint`) y no se guarda; el control sin la pista sí se guarda. Necesita `python3-gi` (agregado a `make setup` y a la CI).
+- Sin cambios en el código de la app.
+
+**Falta para cerrar 1.3 (a mano, Abel)**
+- **Flameshot:** copia una captura con tu Flameshot y mira que aparezca en Canela. No se automatizó: Flameshot es instancia única por usuario, y la orden de la prueba podía llegar a tu Flameshot (se comprobó que no hizo ninguna captura de tu pantalla).
+- **KeePassXC real:** copia una contraseña en tu KeePassXC (2.8.0) y confirma que **no** aparece en Canela.
+- LibreOffice no está instalado.
+
+**Problemas conocidos nuevos**
+- Sin gestor del portapapeles (otros escritorios), lo que copian las apps que terminan enseguida (gnome-screenshot) no llega al historial. En Cinnamon no pasa. Relacionado con ADR-009 / tarea 6.1: Canela podría hacer de `CLIPBOARD_MANAGER` si hace falta fuera de Cinnamon.
 
 ### 2026-12-17 — 1.2 Pegado real (parcial)
 **Hecho**
