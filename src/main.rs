@@ -16,9 +16,35 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use ui::{App, Mode};
 
+/// Las compilaciones debug usan otro ID y otras carpetas para no chocar con la Canela
+/// instalada: si compartieran ID, `cargo run` reenviaría la orden a la instalada (ADR-010).
+#[cfg(not(debug_assertions))]
 pub const APP_ID: &str = "io.github.canela.Canela";
+#[cfg(debug_assertions)]
+pub const APP_ID: &str = "io.github.canela.Canela.Devel";
 pub const APP_NAME: &str = "Canela";
 pub const BIN: &str = "canela";
+/// Nombre de las carpetas de datos y configuración (`~/.local/share/<DIR_NAME>`, `~/.config/<DIR_NAME>`).
+#[cfg(not(debug_assertions))]
+pub const DIR_NAME: &str = "canela";
+#[cfg(debug_assertions)]
+pub const DIR_NAME: &str = "canela-dev";
+
+/// Los mensajes de `debug!` salen siempre en dev y en release solo con `CANELA_DEBUG=1`.
+pub fn debug_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| cfg!(debug_assertions) || std::env::var_os("CANELA_DEBUG").is_some())
+}
+
+/// `crate::debug!("x = {x}")`: log de depuración a stderr (ver `debug_enabled`).
+#[macro_export]
+macro_rules! debug {
+    ($($arg:tt)*) => {
+        if $crate::debug_enabled() {
+            eprintln!("[canela] {}", format_args!($($arg)*));
+        }
+    };
+}
 
 const HELP: &str = "Canela — portapapeles, emoji y caracteres para Cinnamon
 
@@ -36,7 +62,7 @@ Uso: canela [OPCIÓN]
   -h, --help         Mostrar esta ayuda
   -v, --version      Mostrar la versión
 
-D-Bus (acciones de GApplication en io.github.canela.Canela):
+D-Bus (acciones de GApplication en io.github.canela.Canela; en dev, ...Canela.Devel):
   toggle(s: clipboard|emoji|chars), hide, incognito, clear-history(b), quit
 ";
 
@@ -133,6 +159,7 @@ fn main() -> glib::ExitCode {
 
     let s = state.clone();
     gapp.connect_startup(move |gapp| {
+        debug!("arranque: {APP_ID}, datos en {}", db::data_dir().display());
         let app = App::new(gapp);
         clip::start(&app);
         add_actions(&app);
@@ -149,6 +176,7 @@ fn main() -> glib::ExitCode {
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
         if let Some(app) = s.borrow().as_ref() {
+            debug!("orden {:?} (remota: {})", args, cl.is_remote());
             handle(app, &args, cl.is_remote());
         }
         0

@@ -1,4 +1,4 @@
-//! Configuración en ~/.config/canela/config.toml (se crea con valores por defecto).
+//! Configuración en ~/.config/canela/config.toml (`canela-dev` en dev; se crea con valores por defecto).
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -70,7 +70,7 @@ impl Default for Config {
 }
 
 pub fn dir() -> PathBuf {
-    gtk::glib::user_config_dir().join(crate::BIN)
+    gtk::glib::user_config_dir().join(crate::DIR_NAME)
 }
 
 pub fn path() -> PathBuf {
@@ -97,5 +97,39 @@ impl Config {
         if let Ok(s) = toml::to_string_pretty(self) {
             let _ = std::fs::write(path(), s);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn valores_por_defecto() {
+        let c = Config::default();
+        assert!(c.max_history > 0 && c.width > 0 && c.height > 0);
+        assert!(c.skin_tone <= 5);
+        assert!(c.terminal_classes.iter().any(|t| t == "terminal"));
+    }
+
+    #[test]
+    fn archivo_parcial_o_viejo_sigue_funcionando() {
+        let c: Config = toml::from_str("max_history = 50\nclave_que_ya_no_existe = 1\n").unwrap();
+        assert_eq!(c.max_history, 50);
+        assert_eq!(c.width, Config::default().width);
+        let vacio: Config = toml::from_str("").unwrap();
+        assert_eq!(vacio.paste_delay_ms, Config::default().paste_delay_ms);
+    }
+
+    #[test]
+    fn ida_y_vuelta() {
+        let c = Config {
+            open_at: "center".into(),
+            skin_tone: 4,
+            ..Default::default()
+        };
+        let back: Config = toml::from_str(&toml::to_string_pretty(&c).unwrap()).unwrap();
+        assert_eq!(back.open_at, "center");
+        assert_eq!(back.skin_tone, 4);
     }
 }

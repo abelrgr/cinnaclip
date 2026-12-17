@@ -117,10 +117,10 @@ pub fn search(query: &str, limit: usize) -> Vec<char> {
         out.push(c);
     }
     let mut it = q.chars();
-    if let (Some(c), None) = (it.next(), it.next()) {
-        if !out.contains(&c) {
-            out.push(c); // se escribió el propio carácter
-        }
+    if let (Some(c), None) = (it.next(), it.next())
+        && !out.contains(&c)
+    {
+        out.push(c); // se escribió el propio carácter
     }
     let words: Vec<String> = q
         .to_uppercase()
@@ -147,4 +147,39 @@ pub fn search(query: &str, limit: usize) -> Vec<char> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bloques_validos() {
+        for (i, (name, start, end)) in BLOCKS.iter().enumerate() {
+            assert!(start <= end, "{name}");
+            assert!(!block_chars(i).is_empty(), "bloque vacío: {name}");
+        }
+    }
+
+    #[test]
+    fn codigos() {
+        assert_eq!(parse_codepoint("U+2192"), Some('→'));
+        assert_eq!(parse_codepoint("u+00e9"), Some('é'));
+        assert_eq!(parse_codepoint("0x20AC"), Some('€'));
+        assert_eq!(parse_codepoint("2192"), Some('→'));
+        assert_eq!(parse_codepoint("add"), None, "palabra corta, no código");
+        assert_eq!(parse_codepoint("U+ZZZZ"), None);
+        assert_eq!(codepoint('é'), "U+00E9");
+    }
+
+    #[test]
+    fn busqueda() {
+        assert_eq!(search("U+00E9", 10)[0], 'é');
+        assert_eq!(search("ñ", 10)[0], 'ñ');
+        assert!(search("rightwards arrow", 50).contains(&'→'));
+        assert!(search("euro", 50).contains(&'€'));
+        assert!(search("  ", 10).is_empty());
+        assert!(search("arrow", 5).len() <= 5);
+        assert_eq!(name('€').as_deref(), Some("EURO SIGN"));
+    }
 }

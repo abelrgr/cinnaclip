@@ -44,10 +44,19 @@ Sin dependencia del sistema; WAL; esquema versionado con `user_version` (`MIGRAT
 **Revisar en:** Fase 6.1 (como opción).
 
 ### ADR-010 · Instancia de desarrollo separada
-Las compilaciones debug usan `io.github.canela.Canela.Devel` y carpetas `canela-dev`, para desarrollar con la versión instalada activa.
+**Estado:** implementada en el Paso 0 (no estaba en el commit inicial). Las compilaciones debug usan `io.github.canela.Canela.Devel` y carpetas `canela-dev`, para desarrollar con la versión instalada activa.
 
 ### ADR-011 · Licencia GPL-3.0-or-later — **pendiente de confirmar por Abel**
 Misma familia que Glyphous/Copyous/Pano (no se copió su código). Cambiar en `Cargo.toml` y `LICENSE` si se prefiere MIT/Apache.
 
 ### ADR-012 · Nombre "Canela" — **provisional**
 Ver receta 10 de `EXTENDING.md` para renombrar.
+
+### ADR-013 · El e2e usa un bus de sesión sin activación de servicios
+**Contexto:** con `dbus-run-session` normal, GTK activa `xdg-desktop-portal`, que espera 25 s (timeout de D-Bus) a `org.freedesktop.secrets`; la instancia tardaba 25 s en arrancar y el e2e fallaba por copiar antes. `GTK_USE_PORTAL=0` no lo evita.
+**Decisión:** `scripts/e2e/session-bus.conf` (sin `servicedir`) + esperar a que exista la BD antes de copiar.
+**Consecuencias:** arranque en ~100 ms y resultado independiente de lo que haya instalado en la máquina. El e2e no prueba portales, gvfs ni notificaciones (ya no se mostraban en Xvfb).
+
+### ADR-014 · `install.sh` siempre compila; sin binarios en el repo
+**Contexto:** el commit inicial traía `bin/canela` y el instalador lo prefería al código, así que podía instalar un binario más viejo que el código.
+**Decisión:** `bin/` en `.gitignore`; `install.sh` hace `cargo build --release`. Los binarios se distribuirán como `.deb` en releases (Fase 7.1).

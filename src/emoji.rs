@@ -119,3 +119,43 @@ pub fn search(query: &str, max_version: f32, limit: usize) -> Vec<&'static Emoji
     hits.sort_by_key(|(s, _)| *s); // estable: a igual puntaje se respeta el orden Unicode
     hits.into_iter().take(limit).map(|(_, e)| e).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sin_tildes() {
+        assert_eq!(fold("Corazón Ñandú Pingüino"), "corazon nandu pinguino");
+    }
+
+    #[test]
+    fn datos_cargados_y_grupos_no_vacios() {
+        assert!(all().len() > 1500);
+        for (g, _, name) in GROUPS {
+            assert!(!by_group(g, 15.1).is_empty(), "grupo vacío: {name}");
+        }
+    }
+
+    #[test]
+    fn busca_en_espanol_e_ingles() {
+        assert_eq!(search("taco", 15.1, 10)[0].base, "🌮");
+        assert_eq!(search("Taco", 15.1, 10)[0].base, "🌮");
+        assert!(search("corazon", 15.1, 50).iter().any(|e| e.base == "❤️"));
+        assert!(search("thumbs up", 15.1, 10).iter().any(|e| e.base == "👍"));
+        assert!(search("", 15.1, 10).is_empty());
+    }
+
+    #[test]
+    fn respeta_la_version_maxima() {
+        assert!(search("cara", 1.0, 500).iter().all(|e| e.version <= 1.0));
+    }
+
+    #[test]
+    fn tonos_de_piel() {
+        let up = find("👍").unwrap();
+        assert_eq!(up.with_tone(0), "👍");
+        assert_eq!(up.with_tone(3), "👍🏽");
+        assert_eq!(find("🌮").unwrap().with_tone(3), "🌮");
+    }
+}

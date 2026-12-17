@@ -14,28 +14,23 @@ if [ "${XDG_SESSION_TYPE:-x11}" = "wayland" ]; then
   echo "       por defecto de Mint). En Wayland funcionará por XWayland con limitaciones."
 fi
 
-# 1) Binario: usar el precompilado si funciona en este sistema; si no, compilar.
-if [ -x ./bin/canela ] && ./bin/canela --version >/dev/null 2>&1 && [ "${1:-}" != "--build" ]; then
-  echo "==> Usando el binario precompilado (Mint 22.x / Ubuntu 24.04)"
-  SRC=./bin/canela
-else
-  echo "==> Compilando desde el código fuente"
-  missing=()
-  for p in build-essential pkg-config libgtk-3-dev; do
-    dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
-  done
-  if [ ${#missing[@]} -gt 0 ]; then
-    echo "    Faltan paquetes: ${missing[*]}"
-    sudo apt-get install -y "${missing[@]}"
-  fi
-  if ! command -v cargo >/dev/null 2>&1; then
-    echo "    Falta Rust. Instálalo con:  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
-    echo "    y vuelve a ejecutar ./install.sh"
-    exit 1
-  fi
-  cargo build --release
-  SRC=./target/release/canela
+# 1) Binario: siempre se compila desde el código (release), para no instalar un binario viejo.
+echo "==> Compilando desde el código fuente"
+missing=()
+for p in build-essential pkg-config libgtk-3-dev; do
+  dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
+done
+if [ ${#missing[@]} -gt 0 ]; then
+  echo "    Faltan paquetes: ${missing[*]}"
+  sudo apt-get install -y "${missing[@]}"
 fi
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "    Falta Rust. Instálalo con:  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+  echo "    y vuelve a ejecutar ./install.sh"
+  exit 1
+fi
+cargo build --release
+SRC=./target/release/canela
 
 # Fuente de emoji a color (viene con Mint, pero por si acaso).
 dpkg -s fonts-noto-color-emoji >/dev/null 2>&1 || sudo apt-get install -y fonts-noto-color-emoji || true

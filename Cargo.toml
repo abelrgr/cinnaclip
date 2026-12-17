@@ -1,6 +1,8 @@
 [package]
 name = "canela"
 version = "0.1.0"
+description = "Portapapeles, emoji y mapa de caracteres para Linux Mint / Cinnamon"
+license = "GPL-3.0-or-later"
 edition = "2024"
 
 [dependencies]
@@ -11,3 +13,14 @@ serde = { version = "1.0.230", features = ["derive"] }
 toml = "0.8"
 unicode_names2 = "1"
 x11rb = { version = "0.13", features = ["xtest"] }
+
+[package.metadata.deb]
+maintainer = "Abel"
+section = "utils"
+depends = "$auto, fonts-noto-color-emoji"
+extended-description = "Historial del portapapeles, selector de emoji y mapa de caracteres para Linux Mint / Cinnamon (X11)."
+assets = [
+    ["target/release/canela", "usr/bin/", "755"],
+    ["target/deb/io.github.canela.Canela.desktop", "usr/share/applications/", "644"],
+    ["target/deb/canela-autostart.desktop", "etc/xdg/autostart/canela.desktop", "644"],
+]

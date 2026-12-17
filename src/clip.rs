@@ -94,21 +94,44 @@ pub fn detect_kind(t: &str) -> Kind {
 
 /// Convierte #hex ↔ rgb() para la acción por defecto de los colores.
 pub fn convert_color(t: &str) -> Option<String> {
-    let rgba = gdk::RGBA::parse(t.trim()).ok()?;
-    let (r, g, b) = (
-        (rgba.red() * 255.0).round() as u8,
-        (rgba.green() * 255.0).round() as u8,
-        (rgba.blue() * 255.0).round() as u8,
-    );
+    let (r, g, b, a) = match hex_with_alpha(t.trim()) {
+        Some(c) => c,
+        None => {
+            let rgba = gdk::RGBA::parse(t.trim()).ok()?;
+            (
+                (rgba.red() * 255.0).round() as u8,
+                (rgba.green() * 255.0).round() as u8,
+                (rgba.blue() * 255.0).round() as u8,
+                rgba.alpha(),
+            )
+        }
+    };
     if t.trim().starts_with('#') {
-        if rgba.alpha() < 1.0 {
-            Some(format!("rgba({r}, {g}, {b}, {:.2})", rgba.alpha()))
+        if a < 1.0 {
+            Some(format!("rgba({r}, {g}, {b}, {a:.2})"))
         } else {
             Some(format!("rgb({r}, {g}, {b})"))
         }
     } else {
         Some(format!("#{r:02x}{g:02x}{b:02x}"))
     }
+}
+
+/// `#rgba` y `#rrggbbaa`, que `gdk::RGBA::parse` de GTK3 no entiende.
+fn hex_with_alpha(t: &str) -> Option<(u8, u8, u8, f64)> {
+    let h = t.strip_prefix('#').filter(|h| h.is_ascii())?;
+    let byte = |s: &str| u8::from_str_radix(s, 16).ok();
+    let v: Vec<u8> = match h.len() {
+        4 => h
+            .chars()
+            .map(|c| byte(&c.to_string()).map(|n| n * 17))
+            .collect::<Option<_>>()?,
+        8 => (0..4)
+            .map(|i| byte(&h[i * 2..i * 2 + 2]))
+            .collect::<Option<_>>()?,
+        _ => return None,
+    };
+    Some((v[0], v[1], v[2], v[3] as f64 / 255.0))
 }
 
 const TEXT_TARGETS: [&str; 5] = [
@@ -132,6 +155,7 @@ pub fn start(app: &Rc<App>) {
 
 fn on_change(app: &Rc<App>) {
     if app.incognito.get() {
+        crate::debug!("portapapeles: cambio ignorado (incógnito)");
         return;
     }
     let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
@@ -143,6 +167,7 @@ fn on_change(app: &Rc<App>) {
             .iter()
             .map(|a| a.name().to_string())
             .collect();
+        crate::debug!("portapapeles: owner-change, targets = {targets:?}");
         if targets.is_empty() {
             return;
         }
@@ -197,6 +222,11 @@ fn on_change(app: &Rc<App>) {
 }
 
 fn store(app: &Rc<App>, kind: Kind, content: &str, hash: &str) {
+    crate::debug!(
+        "portapapeles: guardar {} ({} bytes)",
+        kind.as_str(),
+        content.len()
+    );
     // Si el hash ya existe solo se actualiza la fecha (el contenido vacío no se usa).
     if app.db.add(kind, content, hash).is_ok() {
         app.db.prune(app.cfg.borrow().max_history);
@@ -204,5 +234,94 @@ fn store(app: &Rc<App>, kind: Kind, content: &str, hash: &str) {
             let app = app.clone();
             glib::idle_add_local_once(move || app.refresh_clipboard());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colores() {
+        for t in [
+            "#ff7800",
+            "#abc",
+            "#ff7800cc",
+            " #ABCDEF ",
+            "rgb(1, 2, 3)",
+            "hsla(10, 50%, 50%, 0.5)",
+        ] {
+            assert!(is_color(t), "{t} debería ser color");
+        }
+        for t in [
+            "#gg0000",
+            "ff7800",
+            "#12345",
+            "rgb(1, 2, 3",
+            "#ff7800\n#000",
+        ] {
+            assert!(!is_color(t), "{t} no debería ser color");
+        }
+    }
+
+    #[test]
+    fn enlaces() {
+        for t in [
+            "https://github.com/x",
+            "http://a.b",
+            "www.ejemplo.com",
+            "mailto:a@b.c",
+            "ftp://x.org",
+        ] {
+            assert!(is_link(t), "{t} debería ser enlace");
+        }
+        for t in ["https://a b", "http", "ver https://x.org", "github.com"] {
+            assert!(!is_link(t), "{t} no debería ser enlace");
+        }
+    }
+
+    #[test]
+    fn codigo() {
+        assert!(is_code(
+            "fn main() {\n    let x = 5;\n    println!(\"{}\", x);\n}"
+        ));
+        assert!(is_code("def f(x):\n    return x + 1\n"));
+        assert!(is_code("let x = foo(); return x;"));
+        assert!(!is_code("Hola, ¿cómo estás? Nos vemos mañana."));
+        assert!(!is_code("Lista:\n- pan\n- leche"));
+    }
+
+    #[test]
+    fn tipo_detectado_por_prioridad() {
+        assert_eq!(detect_kind("#ff7800"), Kind::Color);
+        assert_eq!(detect_kind("https://x.org"), Kind::Link);
+        assert_eq!(detect_kind("const a = 1;\nexport default a;"), Kind::Code);
+        assert_eq!(detect_kind("Texto normal con acentos: café."), Kind::Text);
+    }
+
+    #[test]
+    fn convertir_color() {
+        assert_eq!(
+            convert_color("#ff7800").as_deref(),
+            Some("rgb(255, 120, 0)")
+        );
+        assert_eq!(
+            convert_color("rgb(255, 120, 0)").as_deref(),
+            Some("#ff7800")
+        );
+        assert_eq!(
+            convert_color("#ff780080").as_deref(),
+            Some("rgba(255, 120, 0, 0.50)")
+        );
+        assert_eq!(
+            convert_color("#f708").as_deref(),
+            Some("rgba(255, 119, 0, 0.53)")
+        );
+        assert_eq!(
+            convert_color("#ff7800ff").as_deref(),
+            Some("rgb(255, 120, 0)")
+        );
+        assert_eq!(convert_color("no es un color"), None);
+        assert_eq!(convert_color("#ñañaña"), None);
     }
 }

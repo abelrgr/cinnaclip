@@ -10,12 +10,12 @@ Hace lo mismo que [Glyphous](https://github.com/supSugam/glyphous) (que es una e
 ## Instalación
 
 ```bash
-unzip canela.zip && cd canela
-./install.sh            # usa el binario precompilado (Mint 22.x); si no sirve, compila
-./install.sh --build    # fuerza la compilación desde el código
+cd canela
+./install.sh            # compila la versión release e instala para tu usuario
 ```
 
 El instalador (sin root, todo en tu usuario):
+- instala `build-essential pkg-config libgtk-3-dev` si faltan (pide sudo) y compila con `cargo build --release`
 - copia el binario a `~/.local/bin/canela`
 - crea la entrada de menú y el arranque automático al iniciar sesión
 - registra los atajos en Cinnamon (Configuración → Teclado → Atajos → Personalizados)
@@ -92,11 +92,22 @@ gdbus call --session --dest io.github.canela.Canela --object-path /io/github/can
 
 Datos: `~/.local/share/canela/` (`history.db` en SQLite e `images/`).
 
+## Desarrollo
+
+```bash
+make setup    # dependencias (una vez)
+make check    # fmt + clippy + tests
+make e2e      # prueba de punta a punta en Xvfb (no toca tu sesión)
+make dev      # instancia de desarrollo con logs; en otra terminal: make open-clip
+```
+
+Las compilaciones debug usan otro ID (`io.github.canela.Canela.Devel`) y otras carpetas (`~/.config/canela-dev`, `~/.local/share/canela-dev`), así que no chocan con la Canela instalada. `CANELA_DEBUG=1` activa los logs en la versión release. Guía para agentes: `CLAUDE.md` y `docs/`.
+
 ## Estructura del código
 
 ```
 src/main.rs     arranque, instancia única (GApplication), CLI y acciones D-Bus
-src/ui.rs       ventana emergente, las 3 pestañas y el teclado
+src/ui/         ventana emergente: mod.rs (App, ventana), clipboard.rs, emoji_page.rs, chars_page.rs, keys.rs
 src/clip.rs     vigila el portapapeles y clasifica el contenido
 src/db.rs       SQLite: historial y recientes
 src/emoji.rs    datos y búsqueda de emoji (data/emoji.tsv, generado con tools/gen_emoji.py)

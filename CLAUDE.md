@@ -52,7 +52,7 @@ make emoji-data   # regenera data/emoji.tsv desde emojibase
 | `src/chars.rs` | bloques Unicode, índice de nombres (perezoso), búsqueda por nombre/código |
 | `src/x11.rs` | XTest (Ctrl+V simulado), clase de la ventana activa, `_NET_ACTIVE_WINDOW` |
 | `packaging/` | plantillas `.desktop.in` (`@BIN@`) y `shortcuts.py` (atajos de Cinnamon vía gsettings) |
-| `scripts/e2e.sh` | prueba de punta a punta con asserts |
+| `scripts/e2e.sh` | prueba de punta a punta con asserts (bus D-Bus propio sin activación: `scripts/e2e/session-bus.conf`, ADR-013) |
 
 ## Reglas y trampas conocidas
 

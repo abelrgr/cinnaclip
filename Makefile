@@ -1,0 +1,65 @@
+# Canela — tareas de desarrollo. `make help` lista los objetivos.
+BIN_DEBUG   := target/debug/canela
+BIN_RELEASE := target/release/canela
+DEB_DIR     := target/deb
+
+.PHONY: help setup build release check fmt test e2e dev open-clip open-emoji open-chars install deb emoji-data clean
+
+help:
+	@echo "make setup        dependencias apt + clippy/rustfmt (una vez; pide sudo)"
+	@echo "make check        fmt --check + clippy -D warnings + cargo test   <- obligatorio"
+	@echo "make e2e          prueba real en Xvfb (no toca tu sesión ni tu historial)"
+	@echo "make dev          instancia DEV en primer plano con logs (io.github.canela.Canela.Devel)"
+	@echo "make open-clip    (otra terminal) abre la ventana de la instancia dev; también open-emoji / open-chars"
+	@echo "make install      instala la versión release para tu usuario (toca atajos y autostart)"
+	@echo "make deb          paquete .deb (necesita cargo-deb)"
+	@echo "make emoji-data   regenera data/emoji.tsv desde emojibase (necesita npm)"
+
+setup:
+	scripts/dev-setup.sh
+
+build:
+	cargo build
+
+release:
+	cargo build --release
+
+fmt:
+	cargo fmt
+
+check:
+	cargo fmt --check
+	cargo clippy --all-targets -- -D warnings
+	cargo test
+
+e2e: release
+	scripts/e2e.sh $(BIN_RELEASE)
+
+dev: build
+	$(BIN_DEBUG)
+
+open-clip:
+	$(BIN_DEBUG) --clipboard
+
+open-emoji:
+	$(BIN_DEBUG) --emoji
+
+open-chars:
+	$(BIN_DEBUG) --chars
+
+install:
+	./install.sh
+
+# Las plantillas de packaging/ llevan @BIN@; aquí se rellenan con la ruta del paquete.
+deb: release
+	@command -v cargo-deb >/dev/null || { echo "Falta cargo-deb: cargo install cargo-deb"; exit 2; }
+	mkdir -p $(DEB_DIR)
+	sed 's|@BIN@|/usr/bin/canela|g' packaging/io.github.canela.Canela.desktop.in > $(DEB_DIR)/io.github.canela.Canela.desktop
+	sed 's|@BIN@|/usr/bin/canela|g' packaging/canela-autostart.desktop.in > $(DEB_DIR)/canela-autostart.desktop
+	cargo deb --no-build
+
+emoji-data:
+	scripts/update-emoji-data.sh
+
+clean:
+	cargo clean

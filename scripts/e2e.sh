@@ -14,7 +14,8 @@ if [ -z "${CANELA_E2E_INNER:-}" ]; then
   Xvfb "$DISP" -screen 0 1280x800x24 >/dev/null 2>&1 &
   XPID=$!
   sleep 1
-  CANELA_E2E_INNER=1 DISPLAY="$DISP" dbus-run-session -- "$0" "$@" 2> >(grep -v "fd limit" >&2)
+  CANELA_E2E_INNER=1 DISPLAY="$DISP" dbus-run-session --config-file="$PWD/scripts/e2e/session-bus.conf" \
+    -- "$0" "$@" 2> >(grep -v "fd limit" >&2)
   code=$?
   kill "$XPID" 2>/dev/null
   exit $code
@@ -23,6 +24,7 @@ fi
 BIN="$(realpath "${1:-target/release/canela}")"
 OUT="$PWD/target/e2e"
 SANDBOX="$(mktemp -d /tmp/canela-e2e.XXXXXX)"
+export NO_AT_BRIDGE=1  # sin bus de accesibilidad (el bus de prueba no activa servicios)
 export HOME="$SANDBOX" XDG_DATA_HOME="$SANDBOX/data" XDG_CONFIG_HOME="$SANDBOX/config"
 mkdir -p "$OUT" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
 case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db" ;; *) DB="$XDG_DATA_HOME/canela/history.db" ;; esac
@@ -36,8 +38,13 @@ copy() { printf '%s' "$1" | xclip -selection clipboard -i; sleep 0.4; }
 clip() { xclip -selection clipboard -o 2>/dev/null; }
 
 openbox >/dev/null 2>&1 &
-"$BIN" >"$OUT/daemon.log" 2>&1 &
-sleep 1.5
+CANELA_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
+# Esperar a que la instancia termine de arrancar (crea la BD en el arranque).
+t0=$(date +%s%N)
+for _ in $(seq 1 300); do [ -f "$DB" ] && break; sleep 0.1; done
+[ -f "$DB" ] || { echo "La instancia no arrancó en 30 s; ver $OUT/daemon.log"; exit 3; }
+echo "Instancia lista en $(( ($(date +%s%N) - t0) / 1000000 )) ms"
+sleep 0.5
 
 echo "Historial"
 copy "Texto normal con acentos: café, ñandú."

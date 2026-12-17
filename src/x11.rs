@@ -78,9 +78,7 @@ pub fn send_paste(terminal_classes: &[String]) -> Result<(), String> {
     let ctrl = keycode(&conn, XK_CONTROL_L).ok_or("sin keycode Control")?;
     let shift = keycode(&conn, XK_SHIFT_L).ok_or("sin keycode Shift")?;
     let v = keycode(&conn, XK_V).ok_or("sin keycode V")?;
-    if std::env::var_os("CANELA_DEBUG").is_some() {
-        eprintln!("keycodes ctrl={ctrl} shift={shift} v={v} terminal={is_terminal}");
-    }
+    crate::debug!("pegar: keycodes ctrl={ctrl} shift={shift} v={v} terminal={is_terminal}");
     let mut seq: Vec<(u8, u8)> = vec![(KEY_PRESS_EVENT, ctrl)];
     if is_terminal {
         seq.push((KEY_PRESS_EVENT, shift));

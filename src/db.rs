@@ -1,6 +1,6 @@
 //! Almacenamiento SQLite: historial del portapapeles y recientes (emoji / caracteres).
 use rusqlite::{Connection, OptionalExtension, params};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -106,30 +106,56 @@ pub fn hash(bytes: &[u8]) -> String {
     format!("{h:016x}")
 }
 
+/// Migraciones del esquema, en orden. `PRAGMA user_version` guarda cuántas se aplicaron.
+/// NUNCA edites ni reordenes una publicada: agrega una nueva al final (ver EXTENDING, receta 7).
+/// La 1 usa `IF NOT EXISTS` porque las BD de la 0.1.0 ya tienen estas tablas con `user_version = 0`.
+const MIGRATIONS: &[&str] = &[
+    // 1 — esquema inicial (0.1.0)
+    "CREATE TABLE IF NOT EXISTS items(
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL,
+        content TEXT NOT NULL,
+        hash TEXT NOT NULL UNIQUE,
+        pinned INTEGER NOT NULL DEFAULT 0,
+        tag INTEGER,
+        created INTEGER NOT NULL);
+     CREATE INDEX IF NOT EXISTS items_created ON items(created DESC);
+     CREATE TABLE IF NOT EXISTS recents(
+        kind TEXT NOT NULL,
+        value TEXT NOT NULL,
+        used INTEGER NOT NULL,
+        PRIMARY KEY(kind, value));",
+];
+
+/// `~/.local/share/canela` (o `canela-dev` en compilaciones debug).
+pub fn data_dir() -> PathBuf {
+    gtk::glib::user_data_dir().join(crate::DIR_NAME)
+}
+
+fn migrate(conn: &Connection) -> rusqlite::Result<()> {
+    let version: usize = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    for (i, sql) in MIGRATIONS.iter().enumerate().skip(version) {
+        let tx = conn.unchecked_transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", i + 1)?;
+        tx.commit()?;
+        crate::debug!("BD: migración {} aplicada", i + 1);
+    }
+    Ok(())
+}
+
 impl Db {
     pub fn open() -> rusqlite::Result<Db> {
-        let dir = gtk::glib::user_data_dir().join(crate::BIN);
+        Self::open_at(&data_dir())
+    }
+
+    /// Abre (o crea) `history.db` y la carpeta `images/` dentro de `dir`. Los tests usan una carpeta temporal.
+    pub fn open_at(dir: &Path) -> rusqlite::Result<Db> {
         let images_dir = dir.join("images");
         let _ = std::fs::create_dir_all(&images_dir);
         let conn = Connection::open(dir.join("history.db"))?;
-        conn.execute_batch(
-            "PRAGMA journal_mode=WAL;
-             PRAGMA synchronous=NORMAL;
-             CREATE TABLE IF NOT EXISTS items(
-                id INTEGER PRIMARY KEY,
-                kind TEXT NOT NULL,
-                content TEXT NOT NULL,
-                hash TEXT NOT NULL UNIQUE,
-                pinned INTEGER NOT NULL DEFAULT 0,
-                tag INTEGER,
-                created INTEGER NOT NULL);
-             CREATE INDEX IF NOT EXISTS items_created ON items(created DESC);
-             CREATE TABLE IF NOT EXISTS recents(
-                kind TEXT NOT NULL,
-                value TEXT NOT NULL,
-                used INTEGER NOT NULL,
-                PRIMARY KEY(kind, value));",
-        )?;
+        conn.execute_batch("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;")?;
+        migrate(&conn)?;
         Ok(Db { conn, images_dir })
     }
 
@@ -223,11 +249,11 @@ impl Db {
 
     fn remove_image_files(&self, where_sql: &str) {
         let sql = format!("SELECT content FROM items WHERE kind = 'image' AND ({where_sql})");
-        if let Ok(mut stmt) = self.conn.prepare(&sql) {
-            if let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) {
-                for p in rows.flatten() {
-                    let _ = std::fs::remove_file(p);
-                }
+        if let Ok(mut stmt) = self.conn.prepare(&sql)
+            && let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0))
+        {
+            for p in rows.flatten() {
+                let _ = std::fs::remove_file(p);
             }
         }
     }
@@ -284,5 +310,217 @@ impl Db {
         stmt.query_map([kind], |r| r.get(0))
             .map(|rows| rows.filter_map(Result::ok).collect())
             .unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// Carpeta temporal propia de cada test (se borra al terminar).
+    struct TmpDir(PathBuf);
+    impl TmpDir {
+        fn new() -> Self {
+            static N: AtomicU32 = AtomicU32::new(0);
+            let p = std::env::temp_dir().join(format!(
+                "canela-test-{}-{}",
+                std::process::id(),
+                N.fetch_add(1, Ordering::SeqCst)
+            ));
+            let _ = std::fs::remove_dir_all(&p);
+            TmpDir(p)
+        }
+    }
+    impl Drop for TmpDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn add(db: &Db, kind: Kind, s: &str) -> i64 {
+        db.add(kind, s, &hash(s.as_bytes())).unwrap()
+    }
+
+    #[test]
+    fn hash_estable() {
+        assert_eq!(hash(b""), "cbf29ce484222325");
+        assert_eq!(hash(b"a"), hash(b"a"));
+        assert_ne!(hash(b"a"), hash(b"b"));
+    }
+
+    #[test]
+    fn migraciones_idempotentes() {
+        let d = TmpDir::new();
+        drop(Db::open_at(&d.0).unwrap());
+        let db = Db::open_at(&d.0).unwrap();
+        let v: usize = db
+            .conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, MIGRATIONS.len());
+        assert!(d.0.join("images").is_dir());
+    }
+
+    #[test]
+    fn migra_bd_de_la_0_1_0() {
+        let d = TmpDir::new();
+        std::fs::create_dir_all(&d.0).unwrap();
+        {
+            // Esquema 0.1.0: mismas tablas, sin user_version.
+            let c = Connection::open(d.0.join("history.db")).unwrap();
+            c.execute_batch(MIGRATIONS[0]).unwrap();
+            c.execute(
+                "INSERT INTO items(kind, content, hash, created) VALUES('text', 'viejo', 'h', 1)",
+                [],
+            )
+            .unwrap();
+        }
+        let db = Db::open_at(&d.0).unwrap();
+        let items = db.list(&Filter::default(), 10);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].content, "viejo");
+    }
+
+    #[test]
+    fn deduplica_y_sube_al_principio() {
+        let d = TmpDir::new();
+        let db = Db::open_at(&d.0).unwrap();
+        let a = add(&db, Kind::Text, "uno");
+        add(&db, Kind::Text, "dos");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert_eq!(add(&db, Kind::Text, "uno"), a);
+        let items = db.list(&Filter::default(), 10);
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].content, "uno");
+        assert!(db.exists(&hash(b"dos")));
+    }
+
+    #[test]
+    fn busqueda_y_filtros() {
+        let d = TmpDir::new();
+        let db = Db::open_at(&d.0).unwrap();
+        let link = add(&db, Kind::Link, "https://x.org/100%_real");
+        add(&db, Kind::Text, "hola mundo");
+        db.add(Kind::Image, "/tmp/hola.png", "img-1").unwrap();
+        let q = |f: Filter| db.list(&f, 10).len();
+        assert_eq!(
+            q(Filter {
+                query: "hola".into(),
+                ..Default::default()
+            }),
+            1,
+            "las imágenes no se buscan por ruta"
+        );
+        assert_eq!(
+            q(Filter {
+                query: "100%_".into(),
+                ..Default::default()
+            }),
+            1,
+            "% y _ son literales"
+        );
+        assert_eq!(
+            q(Filter {
+                query: "0%x".into(),
+                ..Default::default()
+            }),
+            0
+        );
+        assert_eq!(
+            q(Filter {
+                kind: Some(Kind::Link),
+                ..Default::default()
+            }),
+            1
+        );
+        db.set_pinned(link, true);
+        db.set_tag(link, Some(3));
+        assert_eq!(
+            q(Filter {
+                pinned_only: true,
+                ..Default::default()
+            }),
+            1
+        );
+        assert_eq!(
+            q(Filter {
+                tag: Some(3),
+                ..Default::default()
+            }),
+            1
+        );
+        assert_eq!(
+            q(Filter {
+                tag: Some(4),
+                ..Default::default()
+            }),
+            0
+        );
+    }
+
+    #[test]
+    fn limpiar_conserva_fijados_y_etiquetados() {
+        let d = TmpDir::new();
+        let db = Db::open_at(&d.0).unwrap();
+        let p = add(&db, Kind::Text, "fijado");
+        let t = add(&db, Kind::Text, "etiquetado");
+        add(&db, Kind::Text, "normal");
+        db.set_pinned(p, true);
+        db.set_tag(t, Some(0));
+        db.clear(false);
+        assert_eq!(db.list(&Filter::default(), 10).len(), 2);
+        db.clear(true);
+        assert_eq!(db.list(&Filter::default(), 10).len(), 0);
+    }
+
+    #[test]
+    fn borrar_imagen_borra_el_archivo() {
+        let d = TmpDir::new();
+        let db = Db::open_at(&d.0).unwrap();
+        let png = db.images_dir.join("x.png");
+        std::fs::write(&png, b"png").unwrap();
+        let id = db
+            .add(Kind::Image, &png.to_string_lossy(), "img-x")
+            .unwrap();
+        db.delete(id);
+        assert!(!png.exists());
+        assert!(db.list(&Filter::default(), 10).is_empty());
+    }
+
+    #[test]
+    fn prune_respeta_fijados() {
+        let d = TmpDir::new();
+        let db = Db::open_at(&d.0).unwrap();
+        let p = add(&db, Kind::Text, "fijado");
+        db.set_pinned(p, true);
+        for i in 0..10 {
+            add(&db, Kind::Text, &format!("t{i}"));
+        }
+        db.prune(3);
+        let items = db.list(&Filter::default(), 100);
+        assert_eq!(items.len(), 4);
+        assert!(items.iter().any(|i| i.pinned));
+    }
+
+    #[test]
+    fn recientes_ordenados_y_limitados() {
+        let d = TmpDir::new();
+        let db = Db::open_at(&d.0).unwrap();
+        for i in 0..70 {
+            db.add_recent("char", &i.to_string());
+        }
+        db.add_recent("emoji", "🌮");
+        let r = db.recents("char");
+        assert_eq!(r.len(), 60);
+        assert_eq!(db.recents("emoji"), vec!["🌮"]);
+    }
+
+    #[test]
+    fn kind_ida_y_vuelta() {
+        for k in KIND_CYCLE.iter().flatten() {
+            assert_eq!(Kind::parse(k.as_str()), *k);
+        }
+        assert_eq!(Kind::parse("desconocido"), Kind::Text);
     }
 }

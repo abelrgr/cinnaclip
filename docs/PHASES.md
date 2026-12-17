@@ -11,7 +11,7 @@ Regla: se trabaja **una fase a la vez**, en orden, salvo que el usuario indique 
 - [x] Pegado automático con XTest; terminales con Ctrl+Shift+V
 - [x] Incógnito, ignorar secretos, D-Bus, CLI
 - [x] Instalador de usuario, atajos de Cinnamon, autostart, .deb
-- [x] 20 tests unitarios, e2e en Xvfb, CI
+- [x] Paso 0 (2026-12-17): reconstruir el kit que faltaba en el commit — compila, `Makefile`, instancia dev, `debug!`, migraciones, 26 tests, e2e estable (10/10), CI (sin ejecutar aún)
 
 ---
 
