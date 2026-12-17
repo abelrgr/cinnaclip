@@ -27,7 +27,8 @@ Objetivo: confirmar en el escritorio real lo que en Xvfb no se puede probar, y c
   *Estado (2026-12-17):* `make paste` → 10/10 (xed, gnome-terminal, VS Code, Firefox texto+imagen, Chrome texto+imagen, OnlyOffice texto+imagen, Nemo archivos), sin cambiar `paste_delay_ms`. **Falta:** LibreOffice y Tilix (no instalados; sin prueba en el script) y una pasada a mano en Cinnamon real (que la app recupere el foco a tiempo en Muffin).
 - [x] **1.3 Captura real.** Imágenes desde Firefox y capturas de pantalla (gnome-screenshot / Flameshot), archivos desde Nemo, texto enriquecido desde LibreOffice, KeePassXC (no debe guardarse).
   *Estado (2026-12-17):* `make capture` → 4/4 estable (gnome-screenshot, Firefox "Copy Image", Nemo con 2 archivos, OnlyOffice con formato en lugar de LibreOffice). Secretos: `make e2e` simula la pista de KeePassXC (con control). Flameshot y KeePassXC ✓ a mano en Cinnamon real. LibreOffice no está instalado: el texto con formato se probó con OnlyOffice.
-- [ ] **1.4 Multimonitor y HiDPI.** La ventana aparece en el monitor del puntero y no se corta; con escalado 2× las miniaturas y la grilla se ven bien.
+- [x] **1.4 Multimonitor y HiDPI.** La ventana aparece en el monitor del puntero y no se corta; con escalado 2× las miniaturas y la grilla se ven bien.
+  *Estado (2026-12-17):* `make screens` en la sesión real (3 monitores desalineados) → 18/18 entera en el monitor del puntero, incluidas las esquinas. Escala 2× en Xvfb (`make e2e`): ventana al doble y miniaturas nítidas tras el arreglo; grillas bien. No hay monitor HiDPI real para probar.
 - [ ] **1.5 Tema oscuro.** Mint-Y-Dark y Mint-X: contraste correcto de filas, etiquetas y barra de estado (ajustar `CSS` en `ui/mod.rs`).
 - [ ] **1.6 Uso prolongado.** 1 día de uso: RAM estable (< 80 MB), sin crecimiento de `images/` fuera de lo esperado.
 

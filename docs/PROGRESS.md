@@ -5,11 +5,24 @@
 ## Estado actual
 
 - **Fase activa:** 1 — Validación en Cinnamon real (ver `PHASES.md`)
-- **Siguiente tarea:** 1.4 Multimonitor y HiDPI. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
+- **Siguiente tarea:** 1.5 Tema oscuro. Pendiente a mano: 1.1 (atajos) y 1.2 (pegado en Cinnamon real); ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (26 tests) · `make e2e`: ✅ (12 comprobaciones, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (32 tests) · `make e2e`: ✅ (12 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-17 — 1.4 Multimonitor y HiDPI ✅
+**Hecho**
+- La posición de la ventana pasa a una función pura, `ui::place`, con tests que usan la disposición real de Abel: 1366×768+0+259, 1920×1080+1366+81 y 1920×1080+3286+0. Se prueba que la ventana nunca se salga del monitor, ni siquiera desde las 4 esquinas de cada uno.
+- `ui::nearest_rect`: si el puntero cae en un hueco entre monitores, se elige el monitor más cercano. Antes `gdk::Display::monitor_at_point` devolvía uno cualquiera; con xdotool se vio abrir en el monitor del extremo opuesto. Con un ratón físico no pasa, porque Muffin no deja el puntero en los huecos.
+- `scripts/screens-test.sh` / `make screens`: en la sesión real, con la instancia dev, lleva el puntero al centro y a las 4 esquinas de cada monitor, más los huecos. En cada punto abre Canela y comprueba que la ventana quede entera en el monitor del puntero. Al final devuelve el puntero a su sitio, sin clics ni teclas. Resultado: **18/18**, siempre por encima del panel (respeta el área de trabajo).
+- HiDPI: las miniaturas de imagen salían borrosas con escala 2, porque eran 96×48 px estirados. Ahora se cargan a 96N×48N px y se dibujan como superficie de cairo con escala N (`GdkPixbufExt::create_surface`); la caché va por (id, escala).
+- `scripts/hidpi-test.sh` (dentro de `make e2e` y la CI): Xvfb con `GDK_SCALE=2`. Comprueba el tamaño físico de la ventana y deja capturas en `target/hidpi/`. La ventana pide 447 px lógicos de ancho (la cabecera no entra en 440), así que GTK la ensancha un poco; no se corta nada.
+
+**Limitaciones**
+- Xvfb no sirve para simular varios monitores: ignora `xrandr --setmonitor` y con Xinerama solo aparece uno. Por eso la prueba multimonitor corre en la sesión real.
+- No hay un monitor HiDPI real; la escala 2× solo se probó en Xvfb.
+- La Canela instalada no tiene estos arreglos hasta reinstalarla (`./install.sh`).
 
 ### 2026-12-17 — Atajo del portapapeles: Super+V
 - Pedido de Abel: el portapapeles pasa de Super+Shift+V a **Super+V** (como Win+V en Windows). Antes se comprobó que Super+V no estaba asignado en Cinnamon (`gsettings list-recursively`) ni en los atajos personalizados.

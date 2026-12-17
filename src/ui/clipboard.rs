@@ -103,13 +103,17 @@ impl App {
         self.clip_status.set_text(&text);
     }
 
-    pub(super) fn thumbnail(&self, item: &Item) -> Option<Pixbuf> {
-        if let Some(p) = self.thumbs.borrow().get(&item.id) {
-            return Some(p.clone());
+    /// Miniatura de 96×48 lógicos. Con escala N (HiDPI) se carga a 96N×48N px y se dibuja como
+    /// superficie de escala N, para que no salga estirada y borrosa.
+    pub(super) fn thumbnail(&self, item: &Item) -> Option<(Pixbuf, i32)> {
+        let scale = self.window.scale_factor().max(1);
+        let key = (item.id, scale);
+        if let Some(p) = self.thumbs.borrow().get(&key) {
+            return Some((p.clone(), scale));
         }
-        let p = Pixbuf::from_file_at_scale(&item.content, 96, 48, true).ok()?;
-        self.thumbs.borrow_mut().insert(item.id, p.clone());
-        Some(p)
+        let p = Pixbuf::from_file_at_scale(&item.content, 96 * scale, 48 * scale, true).ok()?;
+        self.thumbs.borrow_mut().insert(key, p.clone());
+        Some((p, scale))
     }
 
     pub(super) fn make_row(self: &Rc<Self>, i: usize, item: &Item) -> gtk::ListBoxRow {
@@ -154,12 +158,15 @@ impl App {
                 hb.pack_start(&da, false, false, 0);
             }
             Kind::Image => match self.thumbnail(item) {
-                Some(p) => {
-                    subtitle = format!("Imagen {}×{}", p.width(), p.height());
+                Some((p, scale)) => {
                     if let Some((_, w, h)) = Pixbuf::file_info(&item.content) {
                         subtitle = format!("Imagen {w}×{h}");
                     }
-                    hb.pack_start(&gtk::Image::from_pixbuf(Some(&p)), false, false, 0);
+                    let img = match p.create_surface(scale, self.window.window().as_ref()) {
+                        Some(s) => gtk::Image::from_surface(Some(&s)),
+                        None => gtk::Image::from_pixbuf(Some(&p)),
+                    };
+                    hb.pack_start(&img, false, false, 0);
                 }
                 None => hb.pack_start(
                     &gtk::Image::from_icon_name(Some(item.kind.icon()), gtk::IconSize::Menu),

@@ -76,7 +76,8 @@ pub struct App {
     filter_tag: Cell<Option<u8>>,
     pinned_only: Cell<bool>,
     clip_status: gtk::Label,
-    thumbs: RefCell<HashMap<i64, Pixbuf>>,
+    /// Miniaturas por (id, escala del monitor): en HiDPI se cargan al doble de resolución.
+    thumbs: RefCell<HashMap<(i64, i32), Pixbuf>>,
     // Emoji
     emoji_flow: gtk::FlowBox,
     emoji_scroll: gtk::ScrolledWindow,
@@ -131,6 +132,37 @@ const CSS: &str = r#"
 .status { font-size: 10px; opacity: 0.75; }
 .incog:checked { background: #c01c28; color: white; }
 "#;
+
+/// Dónde abrir la ventana (coordenadas lógicas de GDK). `area` es el área de trabajo
+/// (x, y, ancho, alto) del monitor del puntero. Junto al puntero (o centrada, un poco arriba),
+/// sin salirse del área; si la ventana no cabe, se alinea arriba a la izquierda del área.
+pub(crate) fn place(
+    pointer: (i32, i32),
+    area: (i32, i32, i32, i32),
+    size: (i32, i32),
+    center: bool,
+) -> (i32, i32) {
+    let ((px, py), (ax, ay, aw, ah), (w, h)) = (pointer, area, size);
+    let (x, y) = if center {
+        (ax + (aw - w) / 2, ay + (ah - h) / 3)
+    } else {
+        (px - 24, py - 24)
+    };
+    (
+        x.clamp(ax, (ax + aw - w).max(ax)),
+        y.clamp(ay, (ay + ah - h).max(ay)),
+    )
+}
+
+/// Índice del rectángulo (x, y, ancho, alto) que contiene el punto, o el más cercano a él.
+pub(crate) fn nearest_rect(p: (i32, i32), rects: &[(i32, i32, i32, i32)]) -> Option<usize> {
+    let dist = |&(x, y, w, h): &(i32, i32, i32, i32)| {
+        let dx = (x - p.0).max(p.0 - (x + w - 1)).max(0) as i64;
+        let dy = (y - p.1).max(p.1 - (y + h - 1)).max(0) as i64;
+        dx * dx + dy * dy
+    };
+    (0..rects.len()).min_by_key(|&i| dist(&rects[i]))
+}
 
 fn scrolled<W: IsA<gtk::Widget>>(child: &W) -> gtk::ScrolledWindow {
     let s = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
@@ -544,19 +576,34 @@ impl App {
         let display = gdk::Display::default()?;
         let pointer = display.default_seat()?.pointer()?;
         let (_, px, py) = pointer.position();
-        let area = display.monitor_at_point(px, py)?.workarea();
-        let (w, h) = (cfg.width, cfg.height);
-        let (x, y) = if cfg.open_at == "center" {
-            (
-                area.x() + (area.width() - w) / 2,
-                area.y() + (area.height() - h) / 3,
-            )
-        } else {
-            (px - 24, py - 24)
-        };
-        let x = x.clamp(area.x(), (area.x() + area.width() - w).max(area.x()));
-        let y = y.clamp(area.y(), (area.y() + area.height() - h).max(area.y()));
-        Some((x, y))
+        // monitor_at_point, si el punto cae en un hueco entre monitores, no devuelve el más
+        // cercano: se elige a mano (ver `nearest_rect`).
+        let monitors: Vec<gdk::Monitor> = (0..display.n_monitors())
+            .filter_map(|i| display.monitor(i))
+            .collect();
+        let rects: Vec<_> = monitors
+            .iter()
+            .map(|m| {
+                let g = m.geometry();
+                (g.x(), g.y(), g.width(), g.height())
+            })
+            .collect();
+        let area = monitors.get(nearest_rect((px, py), &rects)?)?.workarea();
+        let pos = place(
+            (px, py),
+            (area.x(), area.y(), area.width(), area.height()),
+            (cfg.width, cfg.height),
+            cfg.open_at == "center",
+        );
+        crate::debug!(
+            "posición: puntero ({px}, {py}), área ({}, {}) {}×{}, ventana {:?}",
+            area.x(),
+            area.y(),
+            area.width(),
+            area.height(),
+            pos
+        );
+        Some(pos)
     }
 
     fn present(&self) {
@@ -658,5 +705,103 @@ impl App {
 
     fn clipboard() -> gtk::Clipboard {
         gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::place;
+
+    // Disposición real de Abel (xrandr): izquierda 1366×768+0+259, centro 1920×1080+1366+81,
+    // derecha 1920×1080+3286+0. Ventana por defecto 440×540.
+    const IZQ: (i32, i32, i32, i32) = (0, 259, 1366, 768);
+    const CENTRO: (i32, i32, i32, i32) = (1366, 81, 1920, 1080);
+    const DER: (i32, i32, i32, i32) = (3286, 0, 1920, 1080);
+    const VENTANA: (i32, i32) = (440, 540);
+
+    fn dentro(pos: (i32, i32), a: (i32, i32, i32, i32)) -> bool {
+        pos.0 >= a.0
+            && pos.1 >= a.1
+            && pos.0 + VENTANA.0 <= a.0 + a.2
+            && pos.1 + VENTANA.1 <= a.1 + a.3
+    }
+
+    #[test]
+    fn monitor_del_puntero_o_el_mas_cercano() {
+        use super::nearest_rect;
+        let m = [CENTRO, DER, IZQ];
+        assert_eq!(nearest_rect((2000, 500), &m), Some(0));
+        assert_eq!(nearest_rect((3286, 0), &m), Some(1));
+        assert_eq!(nearest_rect((0, 259), &m), Some(2));
+        // Huecos: abajo a la derecha → derecha; arriba a la izquierda → izquierda.
+        assert_eq!(nearest_rect((5205, 1160), &m), Some(1));
+        assert_eq!(nearest_rect((100, 0), &m), Some(2));
+        assert_eq!(nearest_rect((1365, 1160), &m), Some(0));
+        assert_eq!(nearest_rect((0, 0), &[]), None);
+    }
+
+    #[test]
+    fn junto_al_puntero() {
+        assert_eq!(place((2000, 400), CENTRO, VENTANA, false), (1976, 376));
+    }
+
+    #[test]
+    fn nunca_se_sale_del_monitor() {
+        for (a, puntos) in [
+            (
+                IZQ,
+                [(0, 259), (1365, 1026), (1365, 259), (0, 1026), (683, 640)],
+            ),
+            (
+                CENTRO,
+                [
+                    (1366, 81),
+                    (3285, 1160),
+                    (3285, 81),
+                    (1366, 1160),
+                    (2300, 600),
+                ],
+            ),
+            (
+                DER,
+                [
+                    (3286, 0),
+                    (5205, 1079),
+                    (5205, 0),
+                    (3286, 1079),
+                    (4200, 500),
+                ],
+            ),
+        ] {
+            for p in puntos {
+                let pos = place(p, a, VENTANA, false);
+                assert!(dentro(pos, a), "puntero {p:?} → {pos:?} se sale de {a:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn esquina_inferior_derecha_pega_al_borde() {
+        assert_eq!(
+            place((5205, 1079), DER, VENTANA, false),
+            (5206 - 440, 1080 - 540)
+        );
+    }
+
+    #[test]
+    fn centrada() {
+        let (x, y) = place((4000, 900), DER, VENTANA, true);
+        assert_eq!(x, 3286 + (1920 - 440) / 2);
+        assert_eq!(y, (1080 - 540) / 3);
+        assert!(dentro((x, y), DER));
+    }
+
+    #[test]
+    fn monitor_mas_chico_que_la_ventana() {
+        // Ventana más alta que el área: se alinea arriba (no queda con y negativa ni fuera).
+        assert_eq!(
+            place((50, 300), (0, 259, 1366, 400), VENTANA, false),
+            (26, 259)
+        );
     }
 }
