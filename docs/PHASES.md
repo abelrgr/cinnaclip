@@ -95,8 +95,8 @@ Goal: confirm on the real desktop what can't be tested in Xvfb, and fix what fai
 
 ## Phase 7 — Distribution
 
-- [ ] 7.1 GitHub release with the .deb when a `v*` tag is created (extend CI).
-  *State (2026-12-18):* package and workflow ready and tested (`make deb-test`, `.github/workflows/release.yml`). **Missing:** the `v0.1.0` tag.
+- [x] 7.1 GitHub release with the .deb when a `v*` tag is created (extend CI).
+  *Done (2026-12-18):* https://github.com/abelrgr/cinnaclip/releases/tag/v0.1.0
 - [x] 7.2 Interface in Spanish and English, configurable (`language`). Without gettext: own table (ADR-021). English emoji names from emojibase 18.0.0.
 - [x] 7.3 Own icon (SVG) in `packaging/icons/`, installed into hicolor.
 - [ ] 7.4 Publish as a "spice" / in Mint's software manager (evaluate requirements).

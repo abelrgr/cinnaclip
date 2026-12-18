@@ -5,20 +5,19 @@
 ## Current state
 
 - **Active phase:** 7 — Distribution (Phase 1 with manual tests pending; Phases 2 to 6 done)
-- **Next task:** 7.1 GitHub release with the .deb. Pending by hand: 1.1, 1.2, 1.5 (live theme change), 1.6 (`make memlog`) and the welcome of 2.3; see the log
+- **Next task:** 7.4 Publish as a "spice" / in Mint's software manager (evaluate requirements). Pending by hand: 1.1, 1.2, 1.5 (live theme change), 1.6 (`make memlog`) and the welcome of 2.3; see the log
 - **Version:** 0.1.0
 - `make check`: ✅ (90 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb-test`: ✅ (12 checks in a clean Ubuntu 24.04)
 
 ## Log
 
-### 2026-12-18 — 7.1 Package and release workflow (not published yet)
+### 2026-12-18 — 7.1 First release: v0.1.0 ✅
 **Done**
 - `make deb` verified for the first time: complete metadata, dependencies and contents. `make deb-test` installs it in a clean Ubuntu 24.04 with Docker, starts it, checks the shortcuts and purges it.
 - `.github/workflows/release.yml` and `CHANGELOG.md` (ADR-032).
 - CI green on GitHub for the first time (Muffin needed the schemas of `cinnamon-settings-daemon`).
 
-**Missing**
-- Pushing the `v0.1.0` tag, which publishes the release.
+- Published https://github.com/abelrgr/cinnaclip/releases/tag/v0.1.0. The .deb downloaded from there passes `scripts/deb-test.sh` and its checksum.
 
 ### 2026-12-18 — Renamed to CinnaClip ✅
 **Done**
