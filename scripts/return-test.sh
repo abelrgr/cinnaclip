@@ -22,7 +22,14 @@ mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
 fails=0
 check() { if [ "$2" = "$3" ]; then echo "  ✓ $1"; else echo "  ✗ $1 (expected: [$3], got: [$2])"; fails=$((fails + 1)); fi; }
 win() { xdotool search --onlyvisible --name "^$1\$" | tail -1; }
-muffin --x11 >/dev/null 2>&1 & sleep 5
+muffin --x11 >"$SB/muffin.log" 2>&1 & MPID=$!
+# Ready when it announces itself as the window manager (slow without a GPU).
+wm() { xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep "window id" >/dev/null; }
+for _ in $(seq 1 100); do wm && break; kill -0 "$MPID" 2>/dev/null || break; sleep 0.2; done
+if ! wm; then
+  echo "  ✗ Muffin did not start:"; tail -15 "$SB/muffin.log" | sed 's/^/      /'; exit 1
+fi
+sleep 1
 "$BIN" >"$SB/log" 2>&1 & sleep 2
 printf 'hello' | xclip -selection clipboard -i; sleep 0.6
 python3 -c '
