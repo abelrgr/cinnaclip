@@ -63,10 +63,11 @@ sleep 0.5
 # Own icon (7.3), where install.sh puts it.
 mkdir -p "$XDG_DATA_HOME/icons"; cp -r packaging/icons/hicolor "$XDG_DATA_HOME/icons/"
 CINNACLIP_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
-# Wait for the instance to finish starting (it creates the DB at startup).
+# Wait for the instance to finish starting.
 t0=$(date +%s%N)
-for _ in $(seq 1 300); do [ -f "$DB" ] && break; sleep 0.1; done
-[ -f "$DB" ] || { echo "The instance did not start within 30 s; see $OUT/daemon.log"; exit 3; }
+# "command []" is logged when the startup ends; the DB exists before that (slow machines).
+for _ in $(seq 1 600); do grep -qF 'command []' "$OUT/daemon.log" && break; sleep 0.1; done
+grep -qF 'command []' "$OUT/daemon.log" || { echo "The instance did not start within 60 s; see $OUT/daemon.log"; exit 3; }
 echo "Instance ready in $(( ($(date +%s%N) - t0) / 1000000 )) ms"
 sleep 0.5
 

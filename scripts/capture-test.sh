@@ -45,7 +45,8 @@ openbox >/dev/null 2>&1 &
 # exit right away (gnome-screenshot). Without it, that image is lost in Xvfb.
 if [ -x /usr/bin/csd-clipboard ]; then /usr/bin/csd-clipboard >"$OUT/csd-clipboard.log" 2>&1 & sleep 1; fi
 CINNACLIP_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
-for _ in $(seq 1 300); do [ -f "$DB" ] && break; sleep 0.1; done
+# "command []" is logged when the startup ends; the DB exists before that (slow machines).
+for _ in $(seq 1 600); do grep -qF 'command []' "$OUT/daemon.log" && break; sleep 0.1; done
 [ -f "$DB" ] || { echo "CinnaClip did not start; see $OUT/daemon.log"; exit 3; }
 sleep 0.5
 

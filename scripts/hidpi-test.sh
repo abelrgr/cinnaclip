@@ -30,7 +30,8 @@ check() { if [ "$2" = "$3" ]; then echo "  ✓ $1"; else echo "  ✗ $1 (expecte
 
 openbox >/dev/null 2>&1 &
 CINNACLIP_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
-for _ in $(seq 1 300); do [ -f "$DB" ] && break; sleep 0.1; done
+# "command []" is logged when the startup ends; the DB exists before that (slow machines).
+for _ in $(seq 1 600); do grep -qF 'command []' "$OUT/daemon.log" && break; sleep 0.1; done
 sleep 0.5
 
 # An image with fine detail (to see whether the thumbnail is blurry), a color and text.
