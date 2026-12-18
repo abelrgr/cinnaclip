@@ -67,7 +67,8 @@ Uso: canela [OPCIÓN]
       --clear-all    Borrar todo el historial
   -p, --preferences [PÁGINA]
                      Abrir las preferencias (general, portapapeles, emoji, pegado,
-                     atajos, acciones, avanzado)
+                     atajos, acciones, avanzado,
+                     acerca)
       --config       Abrir el archivo de configuración (config.toml)
       --restart      Reiniciar Canela (p. ej. para aplicar el idioma)
   -q, --quit         Cerrar Canela
@@ -96,7 +97,8 @@ Usage: canela [OPTION]
       --clear-all    Delete the whole history
   -p, --preferences [PAGE]
                      Open the preferences (page names are in Spanish: general,
-                     portapapeles, emoji, pegado, atajos, acciones, avanzado)
+                     portapapeles, emoji, pegado, atajos, acciones, avanzado,
+                     acerca)
       --config       Open the configuration file (config.toml)
       --restart      Restart Canela (e.g. to apply the language)
   -q, --quit         Quit Canela

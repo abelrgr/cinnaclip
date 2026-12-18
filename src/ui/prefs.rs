@@ -178,6 +178,65 @@ fn list_editor(items: &[String]) -> (gtk::ScrolledWindow, gtk::TextBuffer) {
     (sw, buf)
 }
 
+/// Enlaces del autor (de https://abelgalloruiz.me/): (texto, dirección).
+const AUTHOR_LINKS: [(&str, &str); 4] = [
+    ("abelgalloruiz.me", "https://abelgalloruiz.me/"),
+    ("GitHub", "https://github.com/abelrgr"),
+    ("LinkedIn", "https://www.linkedin.com/in/abel-gallo-ruiz/"),
+    ("abelgalloruiz@gmail.com", "mailto:abelgalloruiz@gmail.com"),
+];
+
+/// Página «Acerca de»: la app, su licencia y su autor. Devuelve también el primer enlace.
+fn about_page() -> (gtk::Grid, gtk::Widget) {
+    let g = page();
+    let vb = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    vb.set_hexpand(true);
+    let label = |text: &str, dim: bool| {
+        let l = gtk::Label::new(Some(text));
+        l.set_line_wrap(true);
+        l.set_max_width_chars(58);
+        l.set_justify(gtk::Justification::Center);
+        if dim {
+            l.style_context().add_class("dim-label");
+        }
+        vb.pack_start(&l, false, false, 0);
+        l
+    };
+    let icon = gtk::Image::from_icon_name(Some(icons::app()), gtk::IconSize::Dialog);
+    icon.set_pixel_size(80);
+    vb.pack_start(&icon, false, false, 0);
+    label("", false).set_markup(&format!(
+        "<span size=\"x-large\" weight=\"bold\">{}</span>",
+        crate::APP_NAME
+    ));
+    label(&trf!("Versión {}", env!("CARGO_PKG_VERSION")), true);
+    label(
+        tr("Historial del portapapeles, emoji y mapa de caracteres para Linux Mint / Cinnamon."),
+        false,
+    );
+    label(
+        tr("Software libre, con licencia GPL 3.0 o posterior."),
+        true,
+    );
+
+    let line = gtk::Separator::new(gtk::Orientation::Horizontal);
+    line.set_margin_top(8);
+    line.set_margin_bottom(8);
+    vb.pack_start(&line, false, false, 0);
+
+    label(tr("Creada por"), true);
+    label("", false).set_markup("<span size=\"large\" weight=\"bold\">Abel Gallo Ruiz</span>");
+    let links = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    links.set_halign(gtk::Align::Center);
+    for (text, uri) in AUTHOR_LINKS {
+        links.pack_start(&gtk::LinkButton::with_label(uri, text), false, false, 0);
+    }
+    vb.pack_start(&links, false, false, 0);
+    g.attach(&vb, 0, 0, 2, 1);
+    let first = links.children()[0].clone();
+    (g, first)
+}
+
 fn buffer_text(b: &gtk::TextBuffer) -> String {
     let (s, e) = b.bounds();
     b.text(&s, &e, false)
@@ -199,7 +258,7 @@ impl App {
     }
 
     /// Abre (o trae al frente) la ventana de preferencias. Con `page` ("general", "portapapeles",
-    /// "emoji", "pegado", "atajos", "avanzado") abre en esa página con el foco en su primer control.
+    /// "emoji", "pegado", "atajos", "acciones", "avanzado", "acerca") abre en esa página con el foco en su primer control.
     pub fn show_preferences(self: &Rc<Self>, page: Option<&str>) {
         self.hide();
         if self.prefs.borrow().is_none() {
@@ -214,6 +273,7 @@ impl App {
             && let Some(child) = p.stack.child_by_name(name)
         {
             p.stack.set_visible_child(&child);
+            crate::debug!("preferencias: página {name}");
             // El primer control de cada página se recuerda al construirla: una página que nunca
             // se mostró todavía no tiene posiciones y `child_focus` elegiría cualquiera.
             if let Some(w) = p.first.get(name) {
@@ -228,7 +288,7 @@ impl App {
         let win = gtk::Window::new(gtk::WindowType::Toplevel);
         win.set_application(Some(&self.gtk_app));
         win.set_title(&trf!("Preferencias de {}", crate::APP_NAME));
-        win.set_icon_name(Some("edit-paste"));
+        win.set_icon_name(Some(icons::app()));
         win.set_default_size(660, 500);
         win.set_position(gtk::WindowPosition::Center);
         let stack = gtk::Stack::new();
@@ -666,6 +726,9 @@ impl App {
             &reset,
         );
         add(&g, "avanzado", tr("Avanzado"), open.upcast_ref());
+
+        let (g, f) = about_page();
+        add(&g, "acerca", tr("Acerca de"), &f);
 
         let w = Rc::downgrade(self);
         win.connect_delete_event(move |_, _| {

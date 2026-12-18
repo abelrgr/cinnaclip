@@ -103,7 +103,7 @@ canela --chars         abre/cierra caracteres        (-u)
 canela --incognito     alterna incógnito             (-i)
 canela --clear         limpia (conserva fijados/etiquetados)
 canela --clear-all     borra todo
-canela --preferences   abre las preferencias (opcional: general, portapapeles, emoji, pegado, atajos, acciones, avanzado)
+canela --preferences   abre las preferencias (opcional: general, portapapeles, emoji, pegado, atajos, acciones, avanzado, acerca)
 canela --config        abre la configuración
 canela --restart       reinicia Canela (p. ej. para aplicar el idioma)
 canela --quit
@@ -122,7 +122,7 @@ gdbus call --session --dest io.github.canela.Canela --object-path /io/github/can
 
 ## Configuración
 
-Menú ☰ → **Preferencias…** (o `canela --preferences`): General (incluye el **idioma** y si las pestañas muestran su nombre o solo el icono), Portapapeles, Emoji, Pegado, **Atajos** (cambiar los atajos globales: clic en el atajo y pulsa la combinación nueva), Acciones (qué son, cuáles hay y cómo se usan) y Avanzado. Todo se aplica al momento, salvo el idioma (al reiniciar).
+Menú ☰ → **Preferencias…** (o `canela --preferences`): General (incluye el **idioma** y si las pestañas muestran su nombre o solo el icono), Portapapeles, Emoji, Pegado, **Atajos** (cambiar los atajos globales: clic en el atajo y pulsa la combinación nueva), Acciones (qué son, cuáles hay y cómo se usan), Avanzado y **Acerca de** (versión, licencia y autor; también en el menú ☰). Todo se aplica al momento, salvo el idioma (al reiniciar).
 
 Todo vive en `~/.config/canela/config.toml` (se crea solo): tamaño del historial, pegado automático y su demora, posición (`pointer`/`center`), tamaño de ventana, ocultar al perder el foco, tono de piel, versión máxima de emoji (según la fuente instalada), guardar imágenes, `language` (`auto`, `es`, `en`), `show_tab_labels` (nombres en las pestañas), `search_mode` (`fuzzy` por letras o `words` por palabras), la lista de terminales y cómo se pega en ellas (`terminal_paste`: `ctrl+shift+v`, `shift+insert` o `ctrl+v`; con Shift+Insert también se llena la selección primaria), las **apps excluidas** (`excluded_apps`: lo que copies desde ellas no se guarda, por clase de ventana; míralas con `xprop WM_CLASS`) y los atajos elegidos (`[shortcuts]`). Si lo editas a mano, Canela lo recarga solo; si queda con un error, conserva la configuración anterior.
 
@@ -157,21 +157,22 @@ src/emoji.rs    datos y búsqueda de emoji (data/emoji.tsv, generado con tools/g
 src/chars.rs    bloques Unicode y búsqueda por nombre/código
 src/x11.rs      pegado con XTest, clase de la ventana activa, foco
 src/i18n.rs     idioma de la interfaz (español/inglés): tr("…") y la tabla en inglés
-packaging/      registro de atajos en Cinnamon
+packaging/      plantillas .desktop e iconos (icons/hicolor)
 ```
 
 Decisiones: GTK3 porque es el toolkit de Cinnamon (toma el tema Mint-Y/Mint-X y permite posicionar la ventana en X11, cosa que GTK4 ya no deja); un proceso residente para que abrir sea instantáneo; las llamadas `canela --x` se reenvían a ese proceso por D-Bus.
 
 ## Pendiente respecto a Glyphous
 
-- Icono en el panel (applet de Cinnamon o icono de bandeja con `ksni`).
-- Ventana de preferencias (hoy es el archivo TOML).
-- Acciones personalizadas por tipo de elemento y sonidos.
 - Wayland nativo (Cinnamon en Wayland aún es experimental; hoy funciona por XWayland con limitaciones).
 
 ## Renombrar la app
 
 Cambia `APP_ID`, `APP_NAME` y `BIN` en `src/main.rs`, `name` en `Cargo.toml`, `APP_ID`/rutas en `install.sh` y `uninstall.sh`, y los títulos de `SHORTCUTS` en `src/shortcuts.rs`.
+
+## Autor
+
+Abel Gallo Ruiz · [abelgalloruiz.me](https://abelgalloruiz.me/) · [GitHub](https://github.com/abelrgr) · [LinkedIn](https://www.linkedin.com/in/abel-gallo-ruiz/)
 
 ## Licencia de datos
 

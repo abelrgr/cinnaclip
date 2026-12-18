@@ -7,9 +7,19 @@
 - **Fase activa:** 7 — Distribución (Fase 1 con pruebas a mano pendientes; Fases 2 a 6 hechas)
 - **Siguiente tarea:** 7.1 Release en GitHub con .deb. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3; ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (85 tests) · `make e2e`: ✅ (74 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (85 tests) · `make e2e`: ✅ (75 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-18 — 7.3 Icono propio y «Acerca de» ✅
+**Hecho**
+- **Icono** (ADR-024): un portapapeles color canela con una rama enrollada en el papel. Tres SVG en `packaging/icons/hicolor`: color, 16 px y simbólico para el panel. Lo usan las ventanas, el panel, los `.desktop`, `install.sh`, `uninstall.sh` y el `.deb`. Si no está instalado, se usa el genérico (`ui/icons.rs`).
+- Revisado a 16–128 px sobre fondo claro y oscuro. La copia de `install.sh` se probó en una carpeta temporal y el respaldo genérico con el binario suelto. El e2e instala los iconos en su HOME de prueba.
+- **Acerca de**: página nueva en Preferencias (`--preferences acerca`) y entrada en el menú ☰. Muestra versión, licencia, y el nombre y los enlaces del autor (https://abelgalloruiz.me/). Check en e2e.
+
+**Falta a mano**
+- Reinstalar con `./install.sh` y ver el icono en el panel, el menú de Cinnamon y las notificaciones. Los `assets` del `.deb` están sin probar (falta `cargo-deb`).
+- Abrir los enlaces de «Acerca de».
 
 ### 2026-12-17 — Arreglos pedidos tras la Fase 6 e idioma (7.2) ✅
 **Hecho**

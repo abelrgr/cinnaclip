@@ -82,6 +82,8 @@ Si agregas un archivo que se instala (icono, `.desktop`, servicio, etc.):
 2. `install.sh` (copiarlo), `uninstall.sh` (borrarlo).
 3. `Cargo.toml` → `[package.metadata.deb] assets` y, si es plantilla, el `sed` del target `deb` del `Makefile`.
 
+Iconos: `packaging/icons/hicolor` tiene el de color (`scalable`), uno redibujado para 16 px y el simbólico del panel. En el simbólico todo son formas con `fill`: GTK lo recolorea rellenando, y un `stroke` no se vería bien.
+
 ## 10. Renombrar la app
 
 `src/main.rs` (`APP_ID`, `APP_NAME`, `BIN`, `HELP`), `Cargo.toml` (`name`, assets del deb), `install.sh` / `uninstall.sh` (`APP_ID`, rutas), `packaging/*.desktop.in` (nombre del archivo y `Name=`), `src/shortcuts.rs` (títulos de `SHORTCUTS`, `is_ours`), `Makefile` (`BIN_*`), `scripts/e2e.sh` (rutas de la BD), README y estas docs. Luego `grep -ri canela .` para lo que falte. Los datos de usuarios existentes quedan en las carpetas viejas: decide si migrarlos.

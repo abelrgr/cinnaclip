@@ -522,6 +522,18 @@ const EN: &[(&str, &str)] = &[
         "Each action is an [[actions]] block in config.toml with: name, kinds (types: text, code, link, color, image, file), matches (optional regular expression), command (program and arguments; never run through a shell), default (Ctrl+Enter), stdin and output (\"copy\", \"paste\" or \"image\"). Variables: {text}, {text_url}, {path}, {uri}, {file}. Changes apply when the file is saved.",
     ),
     ("Avanzado", "Advanced"),
+    ("Acerca de", "About"),
+    ("Acerca de {}", "About {}"),
+    ("Versión {}", "Version {}"),
+    (
+        "Historial del portapapeles, emoji y mapa de caracteres para Linux Mint / Cinnamon.",
+        "Clipboard history, emoji and character map for Linux Mint / Cinnamon.",
+    ),
+    (
+        "Software libre, con licencia GPL 3.0 o posterior.",
+        "Free software, licensed under the GPL 3.0 or later.",
+    ),
+    ("Creada por", "Created by"),
     ("Archivo de configuración", "Configuration file"),
     ("Restablecer…", "Reset…"),
     ("¿Seguro? Clic otra vez", "Sure? Click again"),

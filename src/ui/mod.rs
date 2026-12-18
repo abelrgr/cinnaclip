@@ -146,6 +146,7 @@ macro_rules! weak {
 mod chars_page;
 mod clipboard;
 mod emoji_page;
+mod icons;
 mod keys;
 mod prefs;
 mod theme;
@@ -248,6 +249,7 @@ fn status_label() -> gtk::Label {
 
 impl App {
     pub fn new(gtk_app: &gtk::Application) -> Rc<App> {
+        icons::init();
         let cfg = Config::load();
         let db = Db::open().expect("no se pudo abrir la base de datos");
 
@@ -264,7 +266,7 @@ impl App {
         let window = gtk::Window::new(gtk::WindowType::Toplevel);
         window.set_application(Some(gtk_app));
         window.set_title(crate::APP_NAME);
-        window.set_icon_name(Some("edit-paste"));
+        window.set_icon_name(Some(icons::app()));
         window.set_decorated(false);
         window.set_skip_taskbar_hint(true);
         window.set_skip_pager_hint(true);
@@ -505,6 +507,7 @@ impl App {
         let clear_all = add(tr("Borrar TODO el historial…"));
         let prefs = add(tr("Preferencias…"));
         let config = add(tr("Abrir config.toml"));
+        let about = add(&trf!("Acerca de {}", crate::APP_NAME));
         let quit = add(&trf!("Salir de {}", crate::APP_NAME));
         vb.show_all();
         pop.add(&vb);
@@ -536,6 +539,12 @@ impl App {
                 p.popdown()
             }
             app.show_preferences(None);
+        }));
+        about.connect_clicked(weak!(self, app, |_| {
+            if let Some(p) = app.menu_btn.popover() {
+                p.popdown()
+            }
+            app.show_preferences(Some("acerca"));
         }));
         config.connect_clicked(weak!(self, app, |_| {
             app.hide();

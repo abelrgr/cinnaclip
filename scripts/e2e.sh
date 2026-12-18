@@ -53,6 +53,8 @@ ATSPI=/usr/libexec/at-spi-bus-launcher
 SNI="$SANDBOX/sni-items"
 scripts/e2e/sni.py watcher "$SNI" >/dev/null 2>&1 &
 sleep 0.5
+# Icono propio (7.3), donde lo deja install.sh.
+mkdir -p "$XDG_DATA_HOME/icons"; cp -r packaging/icons/hicolor "$XDG_DATA_HOME/icons/"
 CANELA_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
 # Esperar a que la instancia termine de arrancar (crea la BD en el arranque).
 t0=$(date +%s%N)
@@ -234,7 +236,7 @@ copy "fin de secretos"; wait "$s1" "$s2" 2>/dev/null  # al perder el portapapele
 echo "Icono del panel (Fase 4)"
 sni() { scripts/e2e/sni.py "$1" "$SNI" "${@:2}" 2>/dev/null; }
 check "el icono se registra en el panel" "$([ -s "$SNI" ] && echo sí)" "sí"
-check "icono normal" "$(sni prop IconName)" "edit-paste-symbolic"
+check "icono normal" "$(sni prop IconName)" "io.github.canela.Canela-symbolic"
 check "menú completo" "$(sni menu | grep -cE '^(\[x\] )?(Portapapeles|Emoji|Caracteres|Modo incógnito|Limpiar|Preferencias|Salir)')" "7"
 sni activate; sleep 0.7
 check "clic en el icono abre el portapapeles" "$([ -n "$(xdotool search --onlyvisible --name '^Canela$' | head -1)" ] && echo sí)" "sí"
@@ -245,11 +247,11 @@ check "y marca la casilla" "$(sni menu | grep -c '^\[x\] Modo incógnito')" "1"
 copy "copiado en incógnito por el panel"
 check "y no guarda" "$(sqlite3 "$DB" "select count(*) from items where content like 'copiado en incógnito%'")" "0"
 sni click "Modo incógnito"; sleep 0.5
-check "incógnito desactivado desde el menú" "$(sni prop IconName)" "edit-paste-symbolic"
+check "incógnito desactivado desde el menú" "$(sni prop IconName)" "io.github.canela.Canela-symbolic"
 sed -i 's/^show_tray_icon = .*/show_tray_icon = false/' "$CFG"; sleep 1.5
 check "show_tray_icon = false quita el icono (en caliente)" "$(sni prop IconName || echo quitado)" "quitado"
 sed -i 's/^show_tray_icon = .*/show_tray_icon = true/' "$CFG"; sleep 1.5
-check "show_tray_icon = true lo vuelve a poner" "$(sni prop IconName)" "edit-paste-symbolic"
+check "show_tray_icon = true lo vuelve a poner" "$(sni prop IconName)" "io.github.canela.Canela-symbolic"
 
 echo "Configuración en vivo (Fase 3)"
 cp "$CFG" "$SANDBOX/config.bak"
@@ -366,6 +368,8 @@ echo "Preferencias"
 "$BIN" --preferences; sleep 1
 PW=$(xdotool search --onlyvisible --name 'Preferencias de Canela' | head -1)
 check "--preferences abre la ventana" "$([ -n "$PW" ] && echo sí)" "sí"
+"$BIN" --preferences acerca; sleep 0.8; import -window "$PW" "$OUT/11-acerca-de.png"
+check "--preferences acerca: página «Acerca de»" "$(grep -c 'preferencias: página acerca' "$OUT/daemon.log")" "1"
 if [ -n "$PW" ] && [ -n "${KB:-}" ] && gsettings list-schemas 2>/dev/null | grep -x "$KB" >/dev/null && [[ "$BIN" != */debug/* ]]; then
   "$BIN" --setup-shortcuts "$BIN" >/dev/null
   clip_binding() { for id in $(ids); do gsettings get "$(entry "$id")" command | grep -- '--clipboard' >/dev/null && gsettings get "$(entry "$id")" binding; done; }

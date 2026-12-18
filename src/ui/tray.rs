@@ -32,7 +32,7 @@ pub fn icon_for(incognito: bool) -> &'static str {
     if incognito {
         "view-conceal-symbolic"
     } else {
-        "edit-paste-symbolic"
+        icons::symbolic()
     }
 }
 
@@ -58,6 +58,9 @@ impl ksni::Tray for CanelaTray {
     }
     fn icon_name(&self) -> String {
         icon_for(self.incognito).into()
+    }
+    fn icon_theme_path(&self) -> String {
+        icons::panel_path().into()
     }
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {

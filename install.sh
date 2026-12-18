@@ -39,6 +39,12 @@ pkill -x canela 2>/dev/null || true
 install -Dm755 "$SRC" "$BIN"
 echo "==> Instalado en $BIN"
 
+# Icono (tema hicolor del usuario). El touch hace que las apps abiertas vuelvan a leer la carpeta.
+ICONS="$PREFIX/share/icons/hicolor"
+(cd packaging/icons/hicolor && find . -name '*.svg' -exec install -Dm644 {} "$ICONS/{}" \;)
+touch "$PREFIX/share/icons" "$ICONS"
+if [ -f "$ICONS/icon-theme.cache" ]; then gtk-update-icon-cache -qtf "$ICONS" || true; fi
+
 # 2) Entrada de menú (también la usa el sistema para las notificaciones).
 install -d "$PREFIX/share/applications"
 cat > "$PREFIX/share/applications/$APP_ID.desktop" <<DESK
@@ -48,7 +54,7 @@ Name=Canela
 GenericName=Portapapeles y emoji
 Comment=Historial del portapapeles, selector de emoji y mapa de caracteres
 Exec=$BIN --clipboard
-Icon=edit-paste
+Icon=$APP_ID
 Categories=Utility;
 Keywords=clipboard;portapapeles;emoji;unicode;caracteres;
 StartupNotify=false
@@ -62,7 +68,7 @@ Type=Application
 Name=Canela
 Comment=Gestor de portapapeles
 Exec=$BIN
-Icon=edit-paste
+Icon=$APP_ID
 X-GNOME-Autostart-enabled=true
 NoDisplay=true
 DESK

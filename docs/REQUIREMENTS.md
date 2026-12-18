@@ -62,7 +62,7 @@ Estados: ✅ hecho · 🟡 parcial · ⬜ pendiente. La columna "Fase" remite a 
 | IN-07 | Arranque automático | ✅ | 0 |
 | IN-08 | Instalación sin root para el usuario | ✅ | 0 |
 | IN-09 | Paquete .deb | ✅ | 0 |
-| IN-10 | Registro de atajos sin Python (nativo) | ⬜ | 2 |
+| IN-10 | Registro de atajos sin Python (nativo) | ✅ | 2 |
 | IN-11 | Recarga de configuración sin reiniciar | ✅ | 3 |
 
 ## No funcionales

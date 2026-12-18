@@ -105,3 +105,8 @@ Ver receta 10 de `EXTENDING.md` para renombrar.
 **Contexto:** no todas las terminales pegan con Ctrl+Shift+V; algunas usan Shift+Insert, y en xterm, urxvt o kitty Shift+Insert pega la selección primaria, no el portapapeles.
 **Decisión:** opción `terminal_paste` (`ctrl+shift+v`, `shift+insert`, `ctrl+v`) para las ventanas de `terminal_classes`. Con `shift+insert`, justo antes de pegar se copia el texto del portapapeles a la selección primaria.
 **Consecuencias:** una sola combinación para todas las terminales de la lista. Con Shift+Insert se pierde la selección primaria anterior (lo último que se seleccionó con el mouse), y no sirve para imágenes ni archivos, que no son texto.
+
+### ADR-024 · Icono propio en hicolor, con respaldo genérico
+**Contexto:** Canela usaba `edit-paste`, igual que el botón de pegar de cualquier app. El panel carga los iconos por nombre en su propio proceso, así que un nombre que no esté instalado deja un hueco.
+**Decisión:** SVG propios en `packaging/icons/hicolor` (color, 16 px y simbólico), que instalan `install.sh` y el `.deb`. Al arrancar se mira si el tema los tiene (`ui/icons.rs`); si no, se usan `edit-paste` y `edit-paste-symbolic`. En dev se toman del repositorio. En incógnito el panel sigue usando `view-conceal-symbolic`, que se distingue mejor que una variante del propio.
+**Consecuencias:** la comprobación se hace una vez: si se instalan los iconos con Canela abierta, hay que reiniciarla (`install.sh` ya lo hace).

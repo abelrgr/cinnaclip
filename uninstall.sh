@@ -6,7 +6,9 @@ cd "$(dirname "$0")"
 [ -x "$HOME/.local/bin/canela" ] && "$HOME/.local/bin/canela" --remove-shortcuts || true
 rm -f "$HOME/.local/bin/canela" \
       "$HOME/.local/share/applications/io.github.canela.Canela.desktop" \
-      "$HOME/.config/autostart/canela.desktop"
+      "$HOME/.config/autostart/canela.desktop" \
+      "$HOME"/.local/share/icons/hicolor/{scalable,16x16}/apps/io.github.canela.Canela.svg \
+      "$HOME/.local/share/icons/hicolor/symbolic/apps/io.github.canela.Canela-symbolic.svg"
 if [ "${1:-}" = "--purge" ]; then
   rm -rf "$HOME/.local/share/canela" "$HOME/.config/canela"
   echo "Historial y configuración borrados."
