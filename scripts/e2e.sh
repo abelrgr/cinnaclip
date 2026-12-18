@@ -286,10 +286,14 @@ check "doesn't save what is copied from an excluded app" "$(sqlite3 "$DB" "selec
 kill "$ZPID" 2>/dev/null; sleep 0.5
 copy "copied without zenity"
 check "saves what is copied from another app" "$(sqlite3 "$DB" "select count(*) from items where content = 'copied without zenity'")" "1"
-sed -i 's/^sounds = .*/sounds = true/' "$CFG"; sleep 1.2
-copy "plays when copying something new"; copy "plays when copying something new"
-check "sound when saving something new, only once (6.6)" "$(grep -c 'sound: message (ok)' "$OUT/daemon.log")" "1"
-sed -i 's/^sounds = .*/sounds = false/' "$CFG"; sleep 1.2
+if command -v canberra-gtk-play >/dev/null; then
+  sed -i 's/^sounds = .*/sounds = true/' "$CFG"; sleep 1.2
+  copy "plays when copying something new"; copy "plays when copying something new"
+  check "sound when saving something new, only once (6.6)" "$(grep -c 'sound: message (ok)' "$OUT/daemon.log")" "1"
+  sed -i 's/^sounds = .*/sounds = false/' "$CFG"; sleep 1.2
+else
+  echo "  (no canberra-gtk-play: sound check skipped)"
+fi
 sed -i 's/^show_tab_labels = .*/show_tab_labels = false/' "$CFG"; sleep 1.2
 check "show_tab_labels = false: icon-only tabs (live)" "$(grep -c 'tabs: icons only' "$OUT/daemon.log")" "1"
 sed -i 's/^show_tab_labels = .*/show_tab_labels = true/' "$CFG"; sleep 1.2
