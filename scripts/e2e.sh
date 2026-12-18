@@ -92,7 +92,10 @@ if gsettings list-schemas 2>/dev/null | grep -x "$KB" >/dev/null; then
   out=$("$BIN" --setup-shortcuts /opt/cinnaclip/cinnaclip)
   check "doesn't overwrite someone else's shortcut and reports it" "$(grep -c 'NOT registered' <<<"$out")" "1"
   check "registers the other 3" "$(ours)" "3"
+  list0=$(gsettings get "$KB" custom-list)
   "$BIN" --setup-shortcuts /opt/cinnaclip/cinnaclip >/dev/null
+  check "reinstalling changes the list, so that Cinnamon reads the commands again" \
+    "$([ "$(gsettings get "$KB" custom-list)" != "$list0" ] && echo yes)" "yes"
   check "registering again doesn't duplicate" "$(ours)" "3"
   check "the other shortcut is untouched" "$(gsettings get "$(entry custom9)" command)" "'xed'"
   "$BIN" --remove-shortcuts >/dev/null

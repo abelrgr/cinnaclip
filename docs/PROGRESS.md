@@ -7,9 +7,13 @@
 - **Active phase:** 7 — Distribution (Phase 1 with manual tests pending; Phases 2 to 6 done)
 - **Next task:** none active: use it, collect problems, and 7.7 (Abel) when there is some history. Pending by hand: 1.1, 1.2, 1.5 (live theme change), 1.6 (`make memlog`) and the welcome of 2.3; see the log
 - **Version:** 0.1.1
-- `make check`: ✅ (95 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb-test`: ✅ (12 checks in a clean Ubuntu 24.04)
+- `make check`: ✅ (96 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb-test`: ✅ (12 checks in a clean Ubuntu 24.04)
 
 ## Log
+
+### 2026-12-18 — Fix: Cinnamon kept the old shortcuts ✅
+**Done**
+- Reported by Abel: after reinstalling, Super+V still tried to run `~/.local/bin/canela`. Cinnamon only reads the shortcuts again when `custom-list` changes, and it was written with the same names. Now the `__dummy__` entry is added or removed, like Cinnamon's own settings do (`ensure_changes` in `src/shortcuts.rs`). Reproduced and verified with the real dconf in an isolated session.
 
 ### 2026-12-18 — Text formatting in the history (ADR-037) ✅
 **Done**

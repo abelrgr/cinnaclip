@@ -346,6 +346,17 @@ fn read() -> (Vec<String>, Vec<Custom>, Others) {
     (list, customs, others)
 }
 
+/// Cinnamon only reads the shortcuts again when the list changes: with the same one, it would keep
+/// running the old commands until the next login. Like its own settings (`KeybindingTable.py`), an
+/// entry that Cinnamon ignores is added or removed.
+fn ensure_changes(current: &[String], list: &mut Vec<String>) {
+    const DUMMY: &str = "__dummy__";
+    list.retain(|id| id != DUMMY);
+    if list == current {
+        list.push(DUMMY.into());
+    }
+}
+
 fn apply(p: &Plan) {
     for id in &p.reset {
         let s = custom_settings(id);
@@ -359,9 +370,18 @@ fn apply(p: &Plan) {
         let _ = s.set_string("command", command);
         let _ = s.set_strv("binding", [binding.as_str()]);
     }
-    // Writing the list again makes Cinnamon reload the shortcuts.
-    let refs: Vec<&str> = p.list.iter().map(String::as_str).collect();
-    let _ = gio::Settings::new(SCHEMA).set_strv("custom-list", refs.as_slice());
+    let root = gio::Settings::new(SCHEMA);
+    let mut list = p.list.clone();
+    if !(p.reset.is_empty() && p.add.is_empty()) {
+        let current: Vec<String> = root
+            .strv("custom-list")
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        ensure_changes(&current, &mut list);
+    }
+    let refs: Vec<&str> = list.iter().map(String::as_str).collect();
+    let _ = root.set_strv("custom-list", refs.as_slice());
     gio::Settings::sync();
 }
 
@@ -606,6 +626,21 @@ mod tests {
         );
         // Setting the same shortcut again for the same option is not a conflict.
         assert!(check_binding("--clipboard", "<Super>v", &others, &o).is_ok());
+    }
+
+    #[test]
+    fn the_list_always_changes() {
+        let a = ids(&["custom0", "custom1"]);
+        let mut l = a.clone();
+        ensure_changes(&a, &mut l);
+        assert_eq!(l, ids(&["custom0", "custom1", "__dummy__"]));
+        let with_dummy = l.clone();
+        ensure_changes(&with_dummy, &mut l);
+        assert_eq!(l, a);
+        // It isn't left behind when it isn't needed (uninstalling).
+        let mut other = ids(&["custom0", "__dummy__"]);
+        ensure_changes(&with_dummy, &mut other);
+        assert_eq!(other, ids(&["custom0"]));
     }
 
     #[test]

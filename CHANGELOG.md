@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Text formatting:** the history now keeps bold, links, tables and the rest of the formatting, and Enter pastes with it. Shift+Enter pastes only the text. It can be turned off in Preferences → “Keep text formatting”. What was copied before updating stays as plain text.
+- **Fixed:** after changing a shortcut in Preferences, or reinstalling CinnaClip in another place, Cinnamon kept using the old one until the next login.
 - **License:** CinnaClip is now under the MIT license (before, GPL 3.0 or later).
 - **Other desktops:** outside Cinnamon (on X11), the global shortcuts now work by themselves while CinnaClip is running, and can be changed in Preferences. If another program already uses one, it says so.
 
