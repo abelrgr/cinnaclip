@@ -109,21 +109,31 @@ fn next_row(g: &gtk::Grid) -> i32 {
         .unwrap_or(0)
 }
 
-fn page() -> gtk::Grid {
+/// Tarjeta de opciones: un Grid sin espacios donde `row` y `block` agregan filas.
+fn card() -> gtk::Grid {
     let g = gtk::Grid::new();
-    g.set_row_spacing(10);
-    g.set_column_spacing(16);
-    g.set_margin_start(18);
-    g.set_margin_end(18);
-    g.set_margin_top(18);
-    g.set_margin_bottom(18);
+    g.style_context().add_class("card");
+    g.set_hexpand(true);
     g
 }
 
-/// Una fila: etiqueta (y ayuda debajo, opcional) a la izquierda y el control a la derecha.
-fn row(g: &gtk::Grid, label: &str, help: Option<&str>, w: &impl IsA<gtk::Widget>) {
+/// Agrega `w` como una fila de ancho completo, con línea divisoria si `sep` (y no es la primera).
+fn cell(g: &gtk::Grid, w: &impl IsA<gtk::Widget>, sep: bool) {
     let r = next_row(g);
+    let b = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    b.set_hexpand(true);
+    b.style_context().add_class("set-row");
+    if sep && r > 0 {
+        b.style_context().add_class("sep");
+    }
+    b.pack_start(w, true, true, 0);
+    g.attach(&b, 0, r, 1, 1);
+}
+
+/// Título de una opción y, debajo, su ayuda (opcional).
+fn heading(label: &str, help: Option<&str>) -> gtk::Box {
     let vb = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    vb.set_valign(gtk::Align::Center);
     let l = gtk::Label::new(Some(label));
     l.set_xalign(0.0);
     vb.pack_start(&l, false, false, 0);
@@ -132,32 +142,84 @@ fn row(g: &gtk::Grid, label: &str, help: Option<&str>, w: &impl IsA<gtk::Widget>
         h.set_xalign(0.0);
         h.set_line_wrap(true);
         h.set_max_width_chars(48);
-        h.style_context().add_class("dim-label");
         h.style_context().add_class("status");
         vb.pack_start(&h, false, false, 0);
     }
-    vb.set_hexpand(true);
+    vb
+}
+
+/// Una fila: etiqueta (y ayuda debajo, opcional) a la izquierda y el control a la derecha. Sin
+/// etiqueta, el control acompaña a la fila anterior (no lleva línea divisoria).
+fn row(g: &gtk::Grid, label: &str, help: Option<&str>, w: &impl IsA<gtk::Widget>) {
+    let hb = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    hb.pack_start(&heading(label, help), true, true, 0);
     w.set_valign(gtk::Align::Center);
-    w.set_halign(gtk::Align::End);
-    g.attach(&vb, 0, r, 1, 1);
-    g.attach(w, 1, r, 1, 1);
+    hb.pack_end(w, false, false, 0);
+    cell(g, &hb, !label.is_empty());
 }
 
 /// Una fila de ancho completo (para listas): título y ayuda arriba, el control debajo.
 fn block(g: &gtk::Grid, label: &str, help: &str, w: &impl IsA<gtk::Widget>) {
-    let r = next_row(g);
-    let l = gtk::Label::new(Some(label));
-    l.set_xalign(0.0);
-    let h = gtk::Label::new(Some(help));
-    h.set_xalign(0.0);
-    h.set_line_wrap(true);
-    h.style_context().add_class("dim-label");
-    h.style_context().add_class("status");
-    let vb = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    vb.pack_start(&l, false, false, 0);
-    vb.pack_start(&h, false, false, 0);
+    let vb = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    vb.pack_start(&heading(label, Some(help)), false, false, 0);
     vb.pack_start(w, true, true, 0);
-    g.attach(&vb, 0, r, 2, 1);
+    cell(g, &vb, true);
+}
+
+/// Páginas de las preferencias: (id, icono del tema).
+const NAV_ICONS: [(&str, &str); 8] = [
+    ("general", "preferences-system-symbolic"),
+    ("portapapeles", "edit-paste-symbolic"),
+    ("emoji", "face-smile-symbolic"),
+    ("pegado", "insert-text-symbolic"),
+    ("atajos", "input-keyboard-symbolic"),
+    ("acciones", "system-run-symbolic"),
+    ("avanzado", "applications-utilities-symbolic"),
+    ("acerca", "help-about-symbolic"),
+];
+
+/// Lista lateral con icono y nombre, enlazada en los dos sentidos con las páginas del Stack.
+fn sidebar(stack: &gtk::Stack) -> gtk::ListBox {
+    let nav = gtk::ListBox::new();
+    nav.set_selection_mode(gtk::SelectionMode::Browse);
+    nav.style_context().add_class("prefs-nav");
+    nav.set_size_request(184, -1);
+    for (name, icon) in NAV_ICONS {
+        let Some(child) = stack.child_by_name(name) else {
+            continue;
+        };
+        let title = stack.child_title(&child).unwrap_or_default();
+        let hb = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        let img = gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Menu);
+        hb.pack_start(&img, false, false, 0);
+        hb.pack_start(&gtk::Label::new(Some(&title)), false, false, 0);
+        let row = gtk::ListBoxRow::new();
+        row.set_widget_name(name);
+        row.add(&hb);
+        nav.add(&row);
+    }
+    let s = stack.clone();
+    nav.connect_row_selected(move |_, row| {
+        if let Some(r) = row {
+            s.set_visible_child_name(&r.widget_name());
+        }
+    });
+    let select = {
+        let nav = nav.downgrade();
+        move |s: &gtk::Stack| {
+            let Some(nav) = nav.upgrade() else { return };
+            let name = s.visible_child_name();
+            let row = nav
+                .children()
+                .into_iter()
+                .find(|r| Some(r.widget_name()) == name)
+                .and_then(|r| r.downcast::<gtk::ListBoxRow>().ok());
+            nav.select_row(row.as_ref());
+        }
+    };
+    select(stack);
+    stack.connect_visible_child_notify(select);
+    nav
 }
 
 fn spin(min: f64, max: f64, step: f64, value: f64) -> gtk::SpinButton {
@@ -198,7 +260,7 @@ const AUTHOR_LINKS: [(&str, &str); 4] = [
 
 /// Página «Acerca de»: la app, su licencia y su autor. Devuelve también el primer enlace.
 fn about_page() -> (gtk::Grid, gtk::Widget) {
-    let g = page();
+    let g = gtk::Grid::new();
     let vb = gtk::Box::new(gtk::Orientation::Vertical, 6);
     vb.set_hexpand(true);
     let label = |text: &str, dim: bool| {
@@ -299,34 +361,45 @@ impl App {
         win.set_application(Some(&self.gtk_app));
         win.set_title(&trf!("Preferencias de {}", crate::APP_NAME));
         win.set_icon_name(Some(icons::app()));
-        win.set_default_size(660, 500);
+        win.set_default_size(820, 620);
+        win.style_context().add_class("canela-prefs");
         win.set_position(gtk::WindowPosition::Center);
         let stack = gtk::Stack::new();
         stack.set_transition_type(gtk::StackTransitionType::None);
-        let side = gtk::StackSidebar::new();
-        side.set_stack(&stack);
-        let hb = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        hb.pack_start(&side, false, false, 0);
-        hb.pack_start(
-            &gtk::Separator::new(gtk::Orientation::Vertical),
-            false,
-            false,
-            0,
-        );
-        hb.pack_start(&stack, true, true, 0);
-        win.add(&hb);
         let first: RefCell<HashMap<String, gtk::Widget>> = RefCell::new(HashMap::new());
-        // Agrega la página `g` y recuerda su primer control `f` (para --preferences PÁGINA).
-        let add = |g: &gtk::Grid, name: &str, title: &str, f: &gtk::Widget| {
+        // Agrega una página con sus tarjetas, (título o "", tarjeta), y recuerda su primer control
+        // `f` (para --preferences PÁGINA).
+        let add = |cards: &[(&str, &gtk::Grid)], name: &str, title: &str, f: &gtk::Widget| {
+            let vb = gtk::Box::new(gtk::Orientation::Vertical, 8);
+            vb.set_margin_start(26);
+            vb.set_margin_end(26);
+            vb.set_margin_top(20);
+            vb.set_margin_bottom(24);
+            if name != "acerca" {
+                let h = gtk::Label::new(Some(title));
+                h.set_xalign(0.0);
+                h.style_context().add_class("page-title");
+                vb.pack_start(&h, false, false, 0);
+            }
+            for (group, g) in cards {
+                if !group.is_empty() {
+                    let h = gtk::Label::new(None);
+                    h.set_markup(&format!("<b>{group}</b>"));
+                    h.set_xalign(0.0);
+                    h.set_margin_top(10);
+                    vb.pack_start(&h, false, false, 0);
+                }
+                vb.pack_start(*g, false, false, 0);
+            }
             let sw = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
             sw.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic);
-            sw.add(g);
+            sw.add(&vb);
             stack.add_titled(&sw, name, title);
             first.borrow_mut().insert(name.to_string(), f.clone());
         };
 
         // ---- General ----
-        let g = page();
+        let (g, system) = (card(), card());
         let open_at = gtk::ComboBoxText::new();
         open_at.append(Some("pointer"), tr("Junto al puntero"));
         open_at.append(Some("center"), tr("Centrada en el monitor"));
@@ -367,7 +440,7 @@ impl App {
             app.update_cfg(|c| c.show_tray_icon = v);
         }));
         row(
-            &g,
+            &system,
             tr("Icono en el panel"),
             Some(tr(
                 "Clic: historial. Menú: emoji, caracteres, incógnito, limpiar y preferencias.",
@@ -407,17 +480,22 @@ impl App {
             app.update_cfg(|cfg| cfg.language = v);
         }));
         row(
-            &g,
+            &system,
             tr("Idioma"),
             Some(tr("Se aplica al reiniciar Canela.")),
             &lang,
         );
         restart.connect_clicked(weak!(self, app, |_| app.restart(true)));
-        row(&g, "", None, &restart);
-        add(&g, "general", tr("General"), open_at.upcast_ref());
+        row(&system, "", None, &restart);
+        add(
+            &[(tr("Ventana"), &g), (tr("Sistema"), &system)],
+            "general",
+            tr("General"),
+            open_at.upcast_ref(),
+        );
 
         // ---- Portapapeles ----
-        let g = page();
+        let (g, copying, privacy) = (card(), card(), card());
         let max = spin(10.0, 5000.0, 10.0, cfg.max_history as f64);
         max.connect_value_changed(weak!(self, app, |s| {
             let v = s.value() as u32;
@@ -453,7 +531,7 @@ impl App {
             app.update_cfg(|c| c.keep_clipboard = v);
         }));
         row(
-            &g,
+            &copying,
             tr("Conservar lo copiado al cerrar la app"),
             Some(tr(
                 "Si cierras la app de la que copiaste, lo copiado sigue disponible para pegar.",
@@ -469,7 +547,7 @@ impl App {
             app.play_sound("message", tr("Canela: sonido activado"));
         }));
         row(
-            &g,
+            &copying,
             tr("Sonido al copiar"),
             Some(if canberra {
                 tr("Un aviso suave al guardar algo nuevo, con el tema de sonido del sistema.")
@@ -483,14 +561,14 @@ impl App {
             let v = s.is_active();
             app.update_cfg(|c| c.save_images = v);
         }));
-        row(&g, tr("Guardar imágenes"), None, &imgs);
+        row(&copying, tr("Guardar imágenes"), None, &imgs);
         let secrets = switch(cfg.ignore_secrets);
         secrets.connect_active_notify(weak!(self, app, |s| {
             let v = s.is_active();
             app.update_cfg(|c| c.ignore_secrets = v);
         }));
         row(
-            &g,
+            &privacy,
             tr("No guardar contraseñas"),
             Some(tr("Lo que KeePassXC y otros gestores marcan como secreto.")),
             &secrets,
@@ -501,7 +579,7 @@ impl App {
             app.update_cfg(|c| c.max_text_bytes = v);
         }));
         row(
-            &g,
+            &copying,
             tr("Tamaño máximo de un texto (KB)"),
             Some(tr("Los textos más grandes no se guardan.")),
             &kb,
@@ -512,7 +590,7 @@ impl App {
             app.update_cfg(|c| c.excluded_apps = v);
         }));
         block(
-            &g,
+            &privacy,
             tr("No guardar lo copiado desde estas apps"),
             tr(
                 "Una por línea: el nombre de su clase de ventana (p. ej. keepassxc, bitwarden). Para ver la \
@@ -520,10 +598,19 @@ impl App {
             ),
             &excl,
         );
-        add(&g, "portapapeles", tr("Portapapeles"), max.upcast_ref());
+        add(
+            &[
+                (tr("Historial"), &g),
+                (tr("Al copiar"), &copying),
+                (tr("Privacidad"), &privacy),
+            ],
+            "portapapeles",
+            tr("Portapapeles"),
+            max.upcast_ref(),
+        );
 
         // ---- Emoji ----
-        let g = page();
+        let g = card();
         let tone = gtk::ComboBoxText::new();
         for (i, t) in emoji::TONES.iter().enumerate() {
             tone.append(Some(&i.to_string()), t);
@@ -558,10 +645,10 @@ impl App {
             )),
             &ver,
         );
-        add(&g, "emoji", tr("Emoji"), tone.upcast_ref());
+        add(&[("", &g)], "emoji", tr("Emoji"), tone.upcast_ref());
 
         // ---- Pegado ----
-        let g = page();
+        let g = card();
         let auto = switch(cfg.auto_paste);
         auto.connect_active_notify(weak!(self, app, |s| {
             let v = s.is_active();
@@ -615,18 +702,18 @@ impl App {
             ),
             &terms,
         );
-        add(&g, "pegado", tr("Pegado"), auto.upcast_ref());
+        add(&[("", &g)], "pegado", tr("Pegado"), auto.upcast_ref());
 
         // ---- Atajos (3.3) ----
         let (g, f) = self.shortcuts_page(&win);
-        add(&g, "atajos", tr("Atajos"), &f);
+        add(&[("", &g)], "atajos", tr("Atajos"), &f);
 
         // ---- Acciones (Fase 5): lista editable ----
         let (g, f, actions) = self.actions_page();
-        add(&g, "acciones", tr("Acciones"), &f);
+        add(&[("", &g)], "acciones", tr("Acciones"), &f);
 
         // ---- Avanzado ----
-        let g = page();
+        let g = card();
         let path = crate::config::path();
         let open = gtk::Button::with_label(tr("Abrir config.toml"));
         open.connect_clicked(weak!(self, app, |_| app.open_config()));
@@ -661,10 +748,17 @@ impl App {
             )),
             &reset,
         );
-        add(&g, "avanzado", tr("Avanzado"), open.upcast_ref());
+        add(&[("", &g)], "avanzado", tr("Avanzado"), open.upcast_ref());
 
         let (g, f) = about_page();
-        add(&g, "acerca", tr("Acerca de"), &f);
+        add(&[("", &g)], "acerca", tr("Acerca de"), &f);
+
+        let hb = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        hb.pack_start(&sidebar(&stack), false, false, 0);
+        let line = gtk::Separator::new(gtk::Orientation::Vertical);
+        hb.pack_start(&line, false, false, 0);
+        hb.pack_start(&stack, true, true, 0);
+        win.add(&hb);
 
         let w = Rc::downgrade(self);
         win.connect_delete_event(move |_, _| {
@@ -684,7 +778,7 @@ impl App {
 
     /// Página de atajos globales: un botón por atajo que, al pulsarlo, espera la combinación nueva.
     fn shortcuts_page(self: &Rc<Self>, win: &gtk::Window) -> (gtk::Grid, gtk::Widget) {
-        let g = page();
+        let g = card();
         let status = gtk::Label::new(None);
         status.set_xalign(0.0);
         status.set_line_wrap(true);
@@ -711,8 +805,7 @@ impl App {
         let reset = gtk::Button::with_label(tr("Volver a los atajos por defecto"));
         reset.set_sensitive(editable);
         row(&g, "", None, &reset);
-        let r = next_row(&g);
-        g.attach(&status, 0, r, 2, 1);
+        cell(&g, &status, true);
         if !crate::shortcuts::available() {
             status.set_text(tr("No se encontró Cinnamon: crea los atajos a mano en tu escritorio con «canela --clipboard», etc."));
         } else if !crate::shortcuts::editable() {

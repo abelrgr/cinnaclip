@@ -111,6 +111,15 @@ check "tipos detectados" "$kinds" "text,link,color,code,file,image"
 
 xdotool mousemove 300 200
 "$BIN" --clipboard; sleep 0.7; shot 01-portapapeles
+# Filtro con el ratón: el tercer botón es «Código»; Enter copia lo único que queda en la lista.
+eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Canela$' | head -1)")"
+xdotool mousemove $((X + 135)) $((Y + 108)) click 1; sleep 0.5; shot 01b-filtro
+xdotool key Return; sleep 0.5
+check "clic en el filtro «Código»" "$(clip | head -1)" "$(sqlite3 "$DB" "select content from items where kind='code' limit 1" | head -1)"
+# El filtro se conserva al reabrir: volver a «Todo» para el resto de la prueba.
+"$BIN" --clipboard; sleep 0.6
+eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Canela$' | head -1)")"
+xdotool mousemove $((X + 30)) $((Y + 108)) click 1; sleep 0.4
 xdotool type --delay 20 "glyph"; sleep 0.5; shot 02-busqueda
 xdotool key Return; sleep 0.5
 check "Enter copia el resultado" "$(clip)" "https://github.com/supSugam/glyphous"
@@ -131,6 +140,13 @@ sed -i 's/^search_mode = .*/search_mode = "fuzzy"/' "$CFG"; sleep 1.2
 "$BIN" --clipboard; sleep 0.6
 xdotool key Down ctrl+s; sleep 0.3
 check "Ctrl+S fija" "$(sqlite3 "$DB" "select count(*) from items where pinned=1")" "1"
+PIN=$(sqlite3 "$DB" "select content from items where pinned=1"); LAST=$(sqlite3 "$DB" "select content from items where pinned=0 order by created desc limit 1")
+xdotool key Escape; sleep 0.3; "$BIN" --clipboard; sleep 0.6; shot 03b-fijado-primero
+xdotool key ctrl+1 Return; sleep 0.5
+check "el fijado va primero en la lista" "$(clip)" "$PIN"
+"$BIN" --clipboard; sleep 0.6; xdotool key Return; sleep 0.5
+check "y Enter al abrir sigue pegando lo último copiado" "$(clip)" "$LAST"
+"$BIN" --clipboard; sleep 0.6; xdotool key ctrl+1; sleep 0.2
 xdotool key ctrl+grave; sleep 0.3
 check "Ctrl+\` etiqueta" "$(sqlite3 "$DB" "select count(*) from items where tag is not null")" "1"
 shot 03-fijar-etiquetar
@@ -177,9 +193,10 @@ check "Ctrl+Enter copia el código" "$(clip)" "U+2192"
 "$BIN" --chars; sleep 0.7
 CW=$(xdotool search --onlyvisible --name '^Canela$' | head -1)
 eval "$(xdotool getwindowgeometry --shell "$CW")"
-xdotool mousemove $((X + 100)) $((Y + 100)) click 1; sleep 0.8; shot 05b-bloques
+xdotool mousemove $((X + 100)) $((Y + 112)) click 1; sleep 0.8; shot 05b-bloques
 check "clic en la lista de bloques: la ventana sigue abierta" "$(xdotool search --onlyvisible --name '^Canela$' | grep -c "^$CW$")" "1"
-xdotool key Escape; sleep 0.5
+xdotool key Down Return; sleep 0.5; shot 05c-bloque-elegido
+check "elegir un bloque con el teclado" "$(grep -c 'caracteres: bloque 3' "$OUT/daemon.log")" "1"
 check "y al cerrar la lista también" "$(xdotool search --onlyvisible --name '^Canela$' | grep -c "^$CW$")" "1"
 xdotool key Escape; sleep 0.3
 # Fila fija con los últimos 5 caracteres usados: Ctrl+1 es el último (→, de U+2192).

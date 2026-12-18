@@ -26,14 +26,6 @@ const UP: usize = 0;
 const DOWN: usize = 1;
 const EDIT: usize = 2;
 
-fn grid() -> gtk::Grid {
-    let g = page();
-    for side in ["margin-start", "margin-end", "margin-top", "margin-bottom"] {
-        g.set_property(side, 0); // ya los tiene la página
-    }
-    g
-}
-
 fn icon_button(icon: &str, tip: &str) -> gtk::Button {
     let b = gtk::Button::from_icon_name(Some(icon), gtk::IconSize::Button);
     b.set_relief(gtk::ReliefStyle::None);
@@ -71,7 +63,7 @@ fn summary(a: &Action) -> String {
 impl App {
     /// La página, el control que recibe el foco al abrirla y lo necesario para refrescarla.
     pub(super) fn actions_page(self: &Rc<Self>) -> (gtk::Grid, gtk::Widget, ActionsPage) {
-        let outer = page();
+        let outer = gtk::Grid::new();
         let stack = gtk::Stack::new();
         stack.set_vhomogeneous(false); // el formulario es más alto que la lista
         stack.set_hexpand(true);
@@ -95,8 +87,8 @@ impl App {
             l.set_max_width_chars(60);
             vb.pack_start(&l, false, false, 0);
         }
-        let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        list.set_margin_top(6);
+        let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        list.style_context().add_class("card");
         vb.pack_start(&list, false, false, 0);
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         let add = gtk::Button::with_label(tr("Agregar acción"));
@@ -134,16 +126,19 @@ impl App {
         let all = self.cfg.borrow().actions.clone();
         if all.is_empty() {
             let l = gtk::Label::new(Some(tr("No hay acciones")));
-            l.style_context().add_class("dim-label");
+            l.style_context().add_class("set-row");
             p.list.pack_start(&l, false, false, 0);
         }
         let last = all.len().saturating_sub(1);
         for (i, a) in all.into_iter().enumerate() {
             let hb = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            hb.style_context().add_class("set-row");
+            if i > 0 {
+                hb.style_context().add_class("sep");
+            }
             let text = gtk::Box::new(gtk::Orientation::Vertical, 2);
             let name = gtk::Label::new(Some(&a.name));
             let help = gtk::Label::new(Some(&summary(&a)));
-            help.style_context().add_class("dim-label");
             help.style_context().add_class("status");
             for l in [&name, &help] {
                 l.set_xalign(0.0);
@@ -205,7 +200,8 @@ impl App {
             kinds: vec!["text".into()],
             ..Action::default()
         });
-        let g = grid();
+        let form = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        let g = card();
         let title = gtk::Label::new(None);
         title.set_markup(&format!(
             "<b>{}</b>",
@@ -216,7 +212,8 @@ impl App {
             }
         ));
         title.set_xalign(0.0);
-        g.attach(&title, 0, 0, 2, 1);
+        form.pack_start(&title, false, false, 0);
+        form.pack_start(&g, false, false, 0);
 
         let name = gtk::Entry::new();
         name.set_text(&a.name);
@@ -266,8 +263,7 @@ impl App {
             });
             vars.pack_start(&b, false, false, 0);
         }
-        let r = next_row(&g);
-        g.attach(&vars, 0, r, 2, 1);
+        cell(&g, &vars, false);
 
         let kinds = gtk::Grid::new();
         kinds.set_column_spacing(18);
@@ -341,8 +337,7 @@ impl App {
         error.set_max_width_chars(60);
         error.style_context().add_class("error");
         error.set_no_show_all(true);
-        let r = next_row(&g);
-        g.attach(&error, 0, r, 2, 1);
+        form.pack_start(&error, false, false, 0);
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         buttons.set_halign(gtk::Align::End);
         let cancel = gtk::Button::with_label(tr("Cancelar"));
@@ -350,7 +345,7 @@ impl App {
         save.style_context().add_class("suggested-action");
         buttons.pack_start(&cancel, false, false, 0);
         buttons.pack_start(&save, false, false, 0);
-        g.attach(&buttons, 0, r + 1, 2, 1);
+        form.pack_start(&buttons, false, false, 0);
 
         let page = p.clone();
         cancel.connect_clicked(move |_| {
@@ -414,8 +409,8 @@ impl App {
             let s = save.clone();
             e.connect_activate(move |_| s.clicked());
         }
-        p.stack.add_named(&g, "form");
-        g.show_all();
+        p.stack.add_named(&form, "form");
+        form.show_all();
         p.stack.set_visible_child_name("form");
         p.scroll(false);
         name.grab_focus();

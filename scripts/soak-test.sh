@@ -55,7 +55,7 @@ for r in $(seq 1 "$ROUNDS"); do
   W=$(xdotool search --onlyvisible --name '^Canela$' | head -1)
   if [ -n "$W" ]; then  # clic derecho sobre la primera fila → menú → cerrar
     eval "$(xdotool getwindowgeometry --shell "$W")"
-    xdotool mousemove $((X + 200)) $((Y + 120)) click 3; sleep 0.3; xdotool key Escape; sleep 0.2
+    xdotool mousemove $((X + 200)) $((Y + 155)) click 3; sleep 0.3; xdotool key Escape; sleep 0.2
   fi
   xdotool key Escape; sleep 0.2
   "$BIN" --emoji; sleep 0.4; xdotool type --delay 5 "cara"; sleep 0.3; xdotool key Escape Escape; sleep 0.2

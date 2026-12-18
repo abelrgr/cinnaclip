@@ -38,12 +38,12 @@ pub(crate) fn tag_color(i: usize, dark: bool) -> &'static str {
     if dark { darkc } else { light }
 }
 
-/// CSS completo de la ventana: el fijo más los bordes de etiqueta de la paleta que toca.
+/// CSS completo de la ventana: el fijo más los colores de etiqueta de la paleta que toca.
 pub(crate) fn css(dark: bool) -> String {
     let mut s = String::from(CSS);
     for i in 0..TAG_COLORS.len() {
         s.push_str(&format!(
-            ".tag-{i} {{ border-left-color: {}; }}\n",
+            ".tag-{i}, .clip-row:selected .tag-{i} {{ color: {}; }}\n",
             tag_color(i, dark)
         ));
     }
@@ -125,10 +125,7 @@ mod tests {
     fn css_trae_las_nueve_etiquetas() {
         let s = css(true);
         for i in 0..TAG_COLORS.len() {
-            assert!(s.contains(&format!(
-                ".tag-{i} {{ border-left-color: {};",
-                tag_color(i, true)
-            )));
+            assert!(s.contains(&format!(".tag-{i} {{ color: {};", tag_color(i, true))));
         }
         assert!(css(false).contains(tag_color(0, false)));
     }

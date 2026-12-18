@@ -115,3 +115,23 @@ Ver receta 10 de `EXTENDING.md` para renombrar.
 **Contexto:** las acciones solo se podían cambiar en `config.toml`, donde el comando es una lista de argumentos.
 **Decisión:** lista y formulario dentro de la página Acciones. El comando se escribe en una línea y `actions::parse_command` la separa en argumentos (espacios, comillas y `\`). No se usa `glib::shell_parse_argv`, porque trata `#` como comentario y borraría en silencio parte del comando. Sigue sin intervenir un shell (ADR-018). `actions::validate` rechaza lo que nunca podría funcionar: sin nombre, sin comando, expresión inválida o variables que no existen en los tipos marcados.
 **Consecuencias:** `config.toml` sigue siendo la única fuente (ADR-016) y, si cambia con la página abierta, la lista se actualiza. Los comentarios escritos a mano en el archivo se pierden al guardar, como con cualquier otra opción.
+
+### ADR-026 · Diseño «nativo de Mint»: los colores, siempre del tema
+**Contexto:** se compararon tres propuestas (nativa, con la identidad del icono y oscura de dos paneles) y Abel eligió la nativa.
+**Decisión:** la ventana y las preferencias usan solo colores con nombre del tema (`@theme_…`), así que siguen al tema claro u oscuro y a su color de acento. El buscador va arriba; debajo, las pestañas y los filtros por tipo y fijados a la vista (mismo estado que Ctrl+Tab y Alt). La fila elegida es una mezcla del fondo con el acento, no el acento puro: se leen mejor el subtítulo y las etiquetas. Las etiquetas pasan de una franja lateral a un punto con su nombre. El pie muestra cuatro teclas; el resto está en su tooltip. En las preferencias, cada grupo es una tarjeta (`card`, `row`, `block` en `prefs.rs`) y la lista lateral tiene iconos.
+**Consecuencias:** las esquinas redondeadas necesitan composición; sin ella, la ventana es rectangular. Las miniaturas de imagen siguen siendo anchas (96×48), no cuadradas como en la propuesta, porque se reconocen mejor. `contrast.py` lee del CSS la mezcla de la selección: si cambia su forma, hay que ajustarlo.
+
+### ADR-027 · Fijados al principio, pero abrir deja elegido lo último copiado
+**Contexto:** los fijados deben ir arriba y volver a su sitio al quitarles el fijado. Si al abrir quedara elegida la primera fila, Super+V y Enter pegaría siempre el primer fijado.
+**Decisión:** el orden se aplica al mostrar (`db::pinned_first`, estable), no en la consulta: la fecha no se toca y `restore_latest` sigue recibiendo lo último copiado. Sin búsqueda, al abrir queda elegida la primera fila sin fijar. Fijar o quitar el fijado mantiene elegido ese elemento. Al buscar por letras manda la coincidencia; a igual puntaje, los fijados primero.
+**Consecuencias:** Ctrl+1…0 cuenta posiciones, así que incluye los fijados.
+
+### ADR-028 · Bloques de Caracteres en un popover, no en un GtkComboBox
+**Contexto:** con 45 filas, el menú del GtkComboBox ocupaba todo el alto de la pantalla y dejaba un hueco arriba, porque alinea la fila elegida con el botón.
+**Decisión:** botón con un `gtk::Popover` y una lista con desplazamiento, dentro de la ventana. Se abre en el bloque actual y se maneja con flechas y Enter.
+**Consecuencias:** ya no abre una ventana propia; la espera de ADR-022 se mantiene para los dos popovers.
+
+### ADR-029 · Al cerrar, volver a la ventana de origen; y nunca pegar en otra
+**Contexto:** al ocultarse Canela, Muffin le da el foco a la ventana que está más arriba, no a la anterior. Con una «siempre encima» (el video flotante de Brave), el Ctrl+V caía ahí.
+**Decisión:** al abrir se guarda la ventana activa (`origin`). Al elegir un elemento, con Esc o con el atajo, `leave` le devuelve el foco **antes** de ocultar Canela: pedirlo después es una carrera. Antes de pegar se comprueba que esté activa; si en medio segundo no lo está y sigue abierta, no se pega (lo elegido ya está copiado). `x11::activate_window` espera la respuesta del servidor: si la conexión se cierra antes, la petición se pierde.
+**Consecuencias:** al hacer clic en otra ventana no se fuerza nada, el foco queda donde el usuario lo puso. Openbox no reproduce el problema, así que `scripts/return-test.sh` usa Muffin (parte de `make e2e`).

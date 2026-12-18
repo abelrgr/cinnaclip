@@ -33,7 +33,7 @@ Desinstalar: `./uninstall.sh` (o `./uninstall.sh --purge` para borrar también e
 - Búsqueda por letras ("glphus" encuentra "glyphous") o por palabras, a elegir en Preferencias → Portapapeles; sin importar mayúsculas ni tildes. Vista previa grande manteniendo Espacio.
 - Si cierras la app de la que copiaste, lo copiado sigue disponible para pegar.
 - Sonido opcional al copiar.
-- Fijar elementos, 9 etiquetas de color, filtro por tipo, por etiqueta y solo fijados.
+- Fijar elementos (quedan al principio; Enter al abrir sigue pegando lo último copiado), 9 etiquetas de color, filtro por tipo y solo fijados con un clic (o Ctrl+Tab y Alt), y por etiqueta (Ctrl+T).
 - Acción por defecto: abrir enlace, abrir archivo o convertir color hex ↔ rgb.
 - Modo incógnito: lo que copies no se guarda.
 - Pega automáticamente en la ventana anterior (Ctrl+V; en las terminales, la combinación que elijas: Ctrl+Shift+V, Shift+Insert o Ctrl+V).

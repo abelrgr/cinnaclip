@@ -82,14 +82,38 @@ fn kind_image(kind: Kind) -> gtk::Image {
     gtk::Image::from_gicon(&icon, gtk::IconSize::Menu)
 }
 
+/// Qué fila queda elegida al rehacer la lista.
+#[derive(Clone, Copy)]
+pub(super) enum Keep {
+    /// Lo último copiado (la primera fila que no está fijada).
+    Latest,
+    /// La misma posición (p. ej. tras borrar).
+    Index(usize),
+    /// El mismo elemento, donde haya quedado (p. ej. tras fijarlo).
+    Item(i64),
+}
+
+/// Lado de la ficha (icono o color) de cada fila.
+const TILE: i32 = 34;
+
+/// El icono del tipo dentro de su ficha.
+fn kind_tile(kind: Kind) -> gtk::Box {
+    let b = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    b.set_size_request(TILE, TILE);
+    b.set_valign(gtk::Align::Center);
+    b.style_context().add_class("tile");
+    b.pack_start(&kind_image(kind), true, true, 0);
+    b
+}
+
 impl App {
     // ---------------- Portapapeles ----------------
 
     pub fn refresh_clipboard(self: &Rc<Self>) {
-        self.refresh_clipboard_keep(0);
+        self.refresh_clipboard_keep(Keep::Latest);
     }
 
-    pub(super) fn refresh_clipboard_keep(self: &Rc<Self>, keep: usize) {
+    pub(super) fn refresh_clipboard_keep(self: &Rc<Self>, keep: Keep) {
         let query = self.search.text().to_string();
         let filter = Filter {
             query: String::new(), // la búsqueda es difusa (6.5): se ordena abajo, no en SQL
@@ -98,6 +122,7 @@ impl App {
             pinned_only: self.pinned_only.get(),
         };
         let mut items = self.db.list(&filter, self.cfg.borrow().max_history + 500);
+        crate::db::pinned_first(&mut items);
         if !query.trim().is_empty() {
             // Las imágenes no tienen texto que buscar; los archivos, por su ruta legible.
             items.retain(|i| i.kind != Kind::Image);
@@ -123,42 +148,68 @@ impl App {
             self.list.add(&row);
         }
         self.list.show_all();
-        let n = items.len();
+        let pick = match keep {
+            // Con los fijados arriba, abrir y pulsar Enter sigue pegando lo último copiado. Al
+            // buscar, la mejor coincidencia.
+            Keep::Latest if query.trim().is_empty() => items.iter().position(|i| !i.pinned),
+            Keep::Latest => None,
+            Keep::Index(i) => Some(i),
+            Keep::Item(id) => items.iter().position(|i| i.id == id),
+        };
+        let pick = pick.unwrap_or(0).min(items.len().saturating_sub(1));
         *self.items.borrow_mut() = items;
-        if n > 0
-            && let Some(r) = self.list.row_at_index(keep.min(n - 1) as i32)
-        {
+        if let Some(r) = self.list.row_at_index(pick as i32) {
             self.list.select_row(Some(&r));
         }
-        if keep == 0 {
+        if matches!(keep, Keep::Latest) {
             self.list_scroll.vadjustment().set_value(0.0);
         }
+        // Las filas nuevas no tienen posición hasta que GTK las acomoda, en el cuadro siguiente.
+        let w = Rc::downgrade(self);
+        glib::timeout_add_local_once(Duration::from_millis(50), move || {
+            if let Some(app) = w.upgrade()
+                && let Some(i) = app.selected_index()
+            {
+                app.select_row(i);
+            }
+        });
+        self.sync_chips();
         self.update_clip_status(None);
     }
 
     pub(super) fn update_clip_status(&self, message: Option<&str>) {
         let mut parts: Vec<String> = vec![];
-        if let Some(k) = KIND_CYCLE[self.filter_kind.get()] {
-            parts.push(trf!("Tipo: {}", k.label()));
-        }
+        // El tipo y «solo fijados» ya se ven en los botones de filtro.
         if let Some(t) = self.filter_tag.get() {
             parts.push(trf!("Etiqueta: {}", tr(TAG_COLORS[t as usize].0)));
-        }
-        if self.pinned_only.get() {
-            parts.push(tr("Solo fijados").into());
         }
         if self.incognito.get() {
             parts.push(tr("🕶 Incógnito").into());
         }
-        let text = match message {
-            Some(m) => m.to_string(),
-            None if parts.is_empty() => tr(CLIP_HINT).into(),
-            None => trf!(
-                "{}   ·   Ctrl+Tab tipo · Ctrl+T etiqueta · Alt fijados",
-                parts.join(" · ")
-            ),
-        };
+        let text = message.map_or_else(|| parts.join(" · "), str::to_string);
         self.clip_status.set_text(&text);
+        let child = if text.is_empty() { "teclas" } else { "texto" };
+        self.clip_foot.set_visible_child_name(child);
+    }
+
+    /// Pone los botones de filtro como el estado (que también cambian Ctrl+Tab y Alt) y deja a la
+    /// vista el activo.
+    fn sync_chips(&self) {
+        let was = self.syncing.replace(true);
+        let chip = &self.kind_chips[self.filter_kind.get()];
+        chip.set_active(true);
+        self.pin_chip.set_active(self.pinned_only.get());
+        self.syncing.set(was);
+        if let Some((x, _)) = self
+            .chip_scroll
+            .child()
+            .and_then(|v| v.downcast::<gtk::Viewport>().ok())
+            .and_then(|v| v.child())
+            .and_then(|inner| chip.translate_coordinates(&inner, 0, 0))
+        {
+            let (x, w) = (x as f64, chip.allocated_width() as f64);
+            self.chip_scroll.hadjustment().clamp_page(x, x + w);
+        }
     }
 
     /// Miniatura de 96×48 lógicos. Con escala N (HiDPI) se carga a 96N×48N px y se dibuja como
@@ -178,14 +229,11 @@ impl App {
         let row = gtk::ListBoxRow::new();
         let sc = row.style_context();
         sc.add_class("clip-row");
-        if let Some(t) = item.tag {
-            sc.add_class(&format!("tag-{t}"));
-        }
-        let hb = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        hb.set_margin_start(6);
-        hb.set_margin_end(8);
-        hb.set_margin_top(5);
-        hb.set_margin_bottom(5);
+        let hb = gtk::Box::new(gtk::Orientation::Horizontal, 11);
+        hb.set_margin_start(9);
+        hb.set_margin_end(11);
+        hb.set_margin_top(7);
+        hb.set_margin_bottom(7);
 
         let idx = gtk::Label::new(Some(&if i < 10 {
             ((i + 1) % 10).to_string()
@@ -193,18 +241,25 @@ impl App {
             " ".into()
         }));
         idx.style_context().add_class("idx");
-        hb.pack_start(&idx, false, false, 0);
+        hb.pack_end(&idx, false, false, 0);
 
         let mut subtitle = item.kind.label().to_string();
         match item.kind {
             Kind::Color => {
                 let da = gtk::DrawingArea::new();
-                da.set_size_request(20, 20);
+                da.set_size_request(TILE, TILE);
                 da.set_valign(gtk::Align::Center);
                 let rgba = gdk::RGBA::parse(item.content.trim()).ok();
                 da.connect_draw(move |_, cr| {
                     if let Some(c) = &rgba {
-                        cr.arc(10.0, 10.0, 9.0, 0.0, std::f64::consts::TAU);
+                        // Cuadrado de esquinas redondeadas, como las demás fichas.
+                        let (q, r, n) = (std::f64::consts::FRAC_PI_2, 7.5, TILE as f64 - 0.5);
+                        cr.new_sub_path();
+                        cr.arc(n - r, 0.5 + r, r, -q, 0.0);
+                        cr.arc(n - r, n - r, r, 0.0, q);
+                        cr.arc(0.5 + r, n - r, r, q, 2.0 * q);
+                        cr.arc(0.5 + r, 0.5 + r, r, 2.0 * q, 3.0 * q);
+                        cr.close_path();
                         cr.set_source_rgba(c.red(), c.green(), c.blue(), c.alpha());
                         let _ = cr.fill_preserve();
                         cr.set_source_rgba(0.5, 0.5, 0.5, 0.6);
@@ -226,9 +281,9 @@ impl App {
                     };
                     hb.pack_start(&img, false, false, 0);
                 }
-                None => hb.pack_start(&kind_image(item.kind), false, false, 0),
+                None => hb.pack_start(&kind_tile(item.kind), false, false, 0),
             },
-            _ => hb.pack_start(&kind_image(item.kind), false, false, 0),
+            _ => hb.pack_start(&kind_tile(item.kind), false, false, 0),
         }
 
         let vb = gtk::Box::new(gtk::Orientation::Vertical, 1);
@@ -249,10 +304,21 @@ impl App {
         let sub = gtk::Label::new(Some(&format!("{} · {}", subtitle, ago(item.created))));
         sub.set_xalign(0.0);
         sub.style_context().add_class("status");
-        vb.pack_start(&sub, false, false, 0);
+        let line = gtk::Box::new(gtk::Orientation::Horizontal, 5);
+        line.pack_start(&sub, false, false, 0);
+        if let Some(t) = item.tag {
+            let dot = gtk::Label::new(Some("●"));
+            dot.style_context().add_class(&format!("tag-{t}"));
+            let name = gtk::Label::new(Some(tr(TAG_COLORS[t as usize].0)));
+            name.style_context().add_class("status");
+            line.pack_start(&dot, false, false, 0);
+            line.pack_start(&name, false, false, 0);
+        }
+        vb.pack_start(&line, false, false, 0);
         hb.pack_start(&vb, true, true, 0);
         if item.pinned {
-            hb.pack_end(&gtk::Label::new(Some("📌")), false, false, 0);
+            let pin = gtk::Image::from_icon_name(Some("view-pin-symbolic"), gtk::IconSize::Menu);
+            hb.pack_end(&pin, false, false, 0);
         }
         row.add(&hb);
         row.set_tooltip_text(Some(&item.content.chars().take(1500).collect::<String>()));
@@ -381,7 +447,7 @@ impl App {
             p.popdown();
             if let Some(app) = w.upgrade() {
                 app.db.set_pinned(id, !pinned);
-                app.refresh_clipboard_keep(index);
+                app.refresh_clipboard_keep(Keep::Item(id));
             }
         });
 
@@ -416,7 +482,7 @@ impl App {
                             None
                         },
                     );
-                    app.refresh_clipboard_keep(index);
+                    app.refresh_clipboard_keep(Keep::Index(index));
                 }
             });
             tags.pack_start(&b, false, false, 0);
@@ -430,7 +496,7 @@ impl App {
             p.popdown();
             if let Some(app) = w.upgrade() {
                 app.db.delete(id);
-                app.refresh_clipboard_keep(index);
+                app.refresh_clipboard_keep(Keep::Index(index));
             }
         });
         pop.add(&vb);
@@ -581,15 +647,15 @@ impl App {
             return;
         }
         self.db.delete(item.id);
-        self.refresh_clipboard_keep(i);
+        self.refresh_clipboard_keep(Keep::Index(i));
     }
 
     pub(super) fn toggle_pin_selected(self: &Rc<Self>) {
-        let (Some(i), Some(item)) = (self.selected_index(), self.selected_item()) else {
+        let Some(item) = self.selected_item() else {
             return;
         };
         self.db.set_pinned(item.id, !item.pinned);
-        self.refresh_clipboard_keep(i);
+        self.refresh_clipboard_keep(Keep::Item(item.id));
     }
 
     pub(super) fn cycle_tag_selected(self: &Rc<Self>, back: bool) {
@@ -607,7 +673,7 @@ impl App {
                 Some(next as u8)
             },
         );
-        self.refresh_clipboard_keep(i);
+        self.refresh_clipboard_keep(Keep::Index(i));
     }
 
     /// Ejecuta una acción personalizada (Fase 5) sobre un elemento: argumentos directos con

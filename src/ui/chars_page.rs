@@ -7,19 +7,64 @@ pub(super) const RECENT_CHARS: usize = 5;
 impl App {
     // ---------------- Caracteres ----------------
 
+    /// Elige un bloque (fila de `char_list`) y muestra sus caracteres.
+    pub(super) fn set_char_block(self: &Rc<Self>, i: usize) {
+        self.char_block.set(i);
+        self.show_block_name();
+        crate::debug!("caracteres: bloque {i}");
+        if !self.search.text().is_empty() {
+            self.search.set_text(""); // dispara refresh
+        } else {
+            self.refresh_chars();
+        }
+    }
+
+    /// El botón muestra el nombre del bloque elegido.
+    pub(super) fn show_block_name(&self) {
+        let label = self
+            .char_list
+            .row_at_index(self.char_block.get() as i32)
+            .and_then(|r| r.child())
+            .and_then(|c| c.downcast::<gtk::Label>().ok());
+        if let Some(l) = label {
+            self.char_btn_label.set_text(&l.text());
+        }
+    }
+
+    /// Al desplegar la lista: ancho del botón, alto que quepa en la ventana y el bloque actual a
+    /// la vista y con el foco (flechas y Enter).
+    pub(super) fn open_char_blocks(self: &Rc<Self>) {
+        let Some(row) = self.char_list.row_at_index(self.char_block.get() as i32) else {
+            return;
+        };
+        let room = self.window.allocated_height() - 190;
+        if let Some(sw) = self
+            .char_btn
+            .popover()
+            .and_then(|p| p.child())
+            .and_then(|c| c.downcast::<gtk::ScrolledWindow>().ok())
+        {
+            sw.set_size_request(self.char_btn.allocated_width() - 24, room.clamp(100, 420));
+        }
+        self.char_list.select_row(Some(&row));
+        glib::idle_add_local_once(move || {
+            row.grab_focus(); // ya acomodada: GTK desplaza la lista hasta ella
+        });
+    }
+
     pub fn refresh_chars(self: &Rc<Self>) {
         let q = self.search.text().to_string();
         let list: Vec<char> = if !q.trim().is_empty() {
             chars::search(&q, 400)
         } else {
-            match self.char_combo.active() {
-                Some(0) | None => self
+            match self.char_block.get() {
+                0 => self
                     .db
                     .recents("char")
                     .iter()
                     .filter_map(|s| s.chars().next())
                     .collect(),
-                Some(i) => chars::block_chars(i as usize - 1),
+                i => chars::block_chars(i - 1),
             }
         };
         Self::fill_flow(

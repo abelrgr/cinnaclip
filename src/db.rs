@@ -78,6 +78,13 @@ pub struct Item {
     pub created: i64,
 }
 
+/// Los fijados, al principio; dentro de cada grupo se respeta el orden (por fecha), así que al
+/// quitar el fijado el elemento vuelve a su sitio. `Db::list` no lo hace: `restore_latest` necesita
+/// lo último copiado.
+pub fn pinned_first(items: &mut [Item]) {
+    items.sort_by_key(|i| !i.pinned); // estable
+}
+
 #[derive(Default, Clone)]
 pub struct Filter {
     pub query: String,
@@ -526,6 +533,37 @@ mod tests {
         db.delete(id);
         assert!(!png.exists());
         assert!(db.list(&Filter::default(), 10).is_empty());
+    }
+
+    #[test]
+    fn fijados_primero_y_de_vuelta_a_su_sitio() {
+        let d = TmpDir::new();
+        let db = Db::open_at(&d.0).unwrap();
+        let ids: Vec<i64> = (0..4)
+            .map(|i| {
+                let id = add(&db, Kind::Text, &format!("t{i}"));
+                db.conn
+                    .execute("UPDATE items SET created = ?1 WHERE id = ?2", [i, id])
+                    .unwrap();
+                id
+            })
+            .collect();
+        let order = || {
+            let mut v = db.list(&Filter::default(), 100);
+            pinned_first(&mut v);
+            v.into_iter().map(|i| i.content).collect::<Vec<_>>()
+        };
+        assert_eq!(order(), ["t3", "t2", "t1", "t0"]);
+        db.set_pinned(ids[1], true);
+        db.set_pinned(ids[0], true);
+        assert_eq!(order(), ["t1", "t0", "t3", "t2"]);
+        assert_eq!(
+            db.list(&Filter::default(), 1)[0].content,
+            "t3",
+            "lo último copiado"
+        );
+        db.set_pinned(ids[1], false);
+        assert_eq!(order(), ["t0", "t3", "t2", "t1"]);
     }
 
     #[test]

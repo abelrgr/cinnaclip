@@ -7,9 +7,26 @@
 - **Fase activa:** 7 — Distribución (Fase 1 con pruebas a mano pendientes; Fases 2 a 6 hechas)
 - **Siguiente tarea:** 7.1 Release en GitHub con .deb. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3; ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (88 tests) · `make e2e`: ✅ (80 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (89 tests) · `make e2e`: ✅ (84 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-18 — No pegaba con una ventana «siempre encima» ✅
+**Hecho**
+- Lo reportó Abel en xed. El registro en su sesión mostró que la tecla iba a Brave, que tenía una ventana flotante siempre encima. Dos causas: Muffin enfoca la de más arriba al cerrarse Canela, y `activate_window` perdía la petición. Arreglado (ADR-029).
+- `scripts/return-test.sh` (Muffin en Xvfb): 5 comprobaciones, dentro de `make e2e`. El registro dice ahora qué ventana recibe la tecla.
+
+### 2026-12-18 — Rediseño «nativo de Mint» (ADR-026) ✅
+**Hecho**
+- Ventana: buscador arriba, pestañas subrayadas con iconos del tema, filtros por tipo y «solo fijados» con un clic, filas con ficha, teclas principales en el pie y esquinas redondeadas.
+- Preferencias: lista lateral con iconos, título por página y opciones en tarjetas agrupadas (Ventana, Sistema, Historial, Al copiar, Privacidad).
+- Contraste AA en 7 temas (`make themes`), ahora también para la fila elegida. Esquinas probadas con Muffin en Xvfb. e2e: clic en un filtro.
+
+- Fijados al principio de la lista; al quitar el fijado, el elemento vuelve a su sitio (ADR-027).
+- Lista de bloques de Caracteres en un popover: antes ocupaba toda la pantalla con un hueco arriba (ADR-028).
+
+**Falta a mano**
+- Reinstalar y verlo en tu sesión.
 
 ### 2026-12-18 — Acciones editables en Preferencias ✅
 **Hecho**

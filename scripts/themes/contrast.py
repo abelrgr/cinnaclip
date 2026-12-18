@@ -30,11 +30,6 @@ def tag_colors(dark):
     return [(name, d if dark else l) for name, l, d in tags]
 
 
-def selected_opacity(cls, default):
-    m = re.search(r":selected[^{]*\." + cls + r"[^{]*\{[^}]*opacity:\s*([0-9.]+)", css)
-    return float(m.group(1)) if m else default
-
-
 # Un widget cualquiera dentro de una ventana para que el contexto de estilo tenga el tema.
 win = Gtk.Window()
 lbl = Gtk.Label()
@@ -82,23 +77,27 @@ if None in (fg, base, bg, sel_bg, sel_fg, win_fg):
     sys.exit(f"{theme}: el tema no define los colores con nombre esperados")
 
 st, ix = opacity("status", 1.0), opacity("idx", 1.0)
-sst, six = selected_opacity("status", st), selected_opacity("idx", ix)
+# La fila seleccionada es una mezcla del fondo con el color de acento, con el texto normal.
+m = re.search(r"clip-row:selected \{ background: mix\([^)]*, ([0-9.]+)\)", css)
+k = float(m.group(1)) if m else sys.exit("no encuentro la mezcla de .clip-row:selected")
+sel = tuple(base[i] * (1 - k) + sel_bg[i] * k for i in range(3)) + (1.0,)
 dark = lum(base) < 0.18  # mismo umbral que theme::is_dark
-sel_ratio = ratio(sel_fg, sel_bg)
 rows = [
     # (qué, contraste, mínimo)
     ("texto de fila", ratio(fg, base), 4.5),
     (f"subtítulo de fila (.status {st})", ratio(over(fg, base, st), base), 4.5),
     (f"barra de estado (.status {st})", ratio(over(win_fg, bg, st), bg), 4.5),
     (f"número de fila (.idx {ix})", ratio(over(fg, base, ix), base), 3.0),
-    # La selección (texto sobre el color de acento) la define el tema y la comparten todas las
-    # apps; a Canela solo se le exige no empeorarla con transparencias.
-    ("fila seleccionada: texto (del tema)", sel_ratio, 0),
-    (f"fila seleccionada: subtítulo ({sst})", ratio(over(sel_fg, sel_bg, sst), sel_bg), sel_ratio - 0.01),
-    (f"fila seleccionada: número ({six})", ratio(over(sel_fg, sel_bg, six), sel_bg), sel_ratio - 0.01),
+    ("fila seleccionada: texto", ratio(fg, sel), 4.5),
+    (f"fila seleccionada: subtítulo ({st})", ratio(over(fg, sel, st), sel), 4.5),
+    (f"fila seleccionada: número ({ix})", ratio(over(fg, sel, ix), sel), 3.0),
+    # Texto sobre el color de acento: lo define el tema y lo comparten todas las apps.
+    ("filtro activo: texto (del tema)", ratio(sel_fg, sel_bg), 0),
 ]
 for n, h in tag_colors(dark):
     rows.append((f"etiqueta {n} ({h}) sobre la lista", ratio(hexrgb(h), base), 3.0))
+    # El nombre del color va escrito al lado: el punto no es la única señal.
+    rows.append((f"etiqueta {n} en la fila seleccionada", ratio(hexrgb(h), sel), 2.0))
 
 fails = 0
 print(f"{theme} ({'oscuro' if dark else 'claro'}): base {base[:3]}")

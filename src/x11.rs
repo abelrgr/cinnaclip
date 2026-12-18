@@ -2,7 +2,8 @@
 //! detectar la ventana activa y forzar el foco de nuestra ventana.
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
-    AtomEnum, ClientMessageEvent, ConnectionExt as _, EventMask, KEY_PRESS_EVENT, KEY_RELEASE_EVENT,
+    AtomEnum, ClientMessageEvent, ConnectionExt as _, EventMask, KEY_PRESS_EVENT,
+    KEY_RELEASE_EVENT, MapState,
 };
 use x11rb::protocol::xtest::ConnectionExt as _;
 use x11rb::rust_connection::RustConnection;
@@ -60,17 +61,34 @@ fn keycode(conn: &RustConnection, keysym: u32) -> Option<u8> {
         .map(|i| min + i as u8)
 }
 
-/// WM_CLASS de la ventana que tiene el foco (en minúsculas).
-pub fn active_window_class() -> Option<String> {
-    let (conn, root) = connect()?;
-    let net_active = atom(&conn, "_NET_ACTIVE_WINDOW")?;
-    let win = conn
-        .get_property(false, root, net_active, AtomEnum::WINDOW, 0, 1)
+fn active(conn: &RustConnection, root: u32) -> Option<u32> {
+    let net_active = atom(conn, "_NET_ACTIVE_WINDOW")?;
+    conn.get_property(false, root, net_active, AtomEnum::WINDOW, 0, 1)
         .ok()?
         .reply()
         .ok()?
         .value32()?
-        .next()?;
+        .next()
+        .filter(|w| *w != 0)
+}
+
+/// La ventana que tiene el foco, según el gestor de ventanas.
+pub fn active_window() -> Option<u32> {
+    let (conn, root) = connect()?;
+    active(&conn, root)
+}
+
+/// ¿La ventana sigue existiendo y a la vista?
+pub fn is_viewable(win: u32) -> bool {
+    connect()
+        .and_then(|(conn, _)| conn.get_window_attributes(win).ok()?.reply().ok())
+        .is_some_and(|a| a.map_state == MapState::VIEWABLE)
+}
+
+/// WM_CLASS de la ventana que tiene el foco (en minúsculas).
+pub fn active_window_class() -> Option<String> {
+    let (conn, root) = connect()?;
+    let win = active(&conn, root)?;
     let class = conn
         .get_property(false, win, AtomEnum::WM_CLASS, AtomEnum::STRING, 0, 256)
         .ok()?
@@ -86,14 +104,7 @@ pub fn active_window_class() -> Option<String> {
 /// PID del proceso de la ventana que tiene el foco (`_NET_WM_PID`), si lo publica.
 pub fn active_window_pid() -> Option<u32> {
     let (conn, root) = connect()?;
-    let net_active = atom(&conn, "_NET_ACTIVE_WINDOW")?;
-    let win = conn
-        .get_property(false, root, net_active, AtomEnum::WINDOW, 0, 1)
-        .ok()?
-        .reply()
-        .ok()?
-        .value32()?
-        .next()?;
+    let win = active(&conn, root)?;
     let pid_atom = atom(&conn, "_NET_WM_PID")?;
     conn.get_property(false, win, pid_atom, AtomEnum::CARDINAL, 0, 1)
         .ok()?
@@ -105,7 +116,9 @@ pub fn active_window_pid() -> Option<u32> {
 
 /// ¿La ventana activa es una de las terminales de la configuración?
 pub fn active_is_terminal(terminal_classes: &[String]) -> bool {
-    active_window_class()
+    let class = active_window_class();
+    crate::debug!("pegar: ventana activa = {class:?}");
+    class
         .map(|c| {
             terminal_classes
                 .iter()
@@ -145,13 +158,18 @@ pub fn activate_window(xid: u32, time: u32) {
         return;
     };
     let ev = ClientMessageEvent::new(32, xid, net_active, [2u32, time, 0, 0, 0]);
-    let _ = conn.send_event(
-        false,
-        root,
-        EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
-        ev,
-    );
-    let _ = conn.flush();
+    let sent = conn
+        .send_event(
+            false,
+            root,
+            EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY,
+            ev,
+        )
+        .map_err(|e| e.to_string())
+        .and_then(|c| c.check().map_err(|e| e.to_string())); // espera al servidor
+    if let Err(e) = sent {
+        crate::debug!("activar ventana {xid:#x}: {e}");
+    }
 }
 
 #[cfg(test)]

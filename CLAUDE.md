@@ -71,11 +71,13 @@ make emoji-data   # regenera data/emoji.tsv desde emojibase
 - **Señales:** usa el macro `weak!(self, app, |args| cuerpo)` (en `ui/mod.rs`) para no crear ciclos `Rc`. Si la señal debe devolver un valor (`Propagation`), conecta a mano con `Rc::downgrade`.
 - **Métodos en submódulos de `ui`**: si otro submódulo los llama, márcalos `pub(super)`.
 - **Nunca abras diálogos modales ni `gtk::Menu`** en la ventana: roban el foco y la ventana se oculta (`hide_on_focus_out`). Usa `gtk::Popover`.
+- **Cerrar la ventana:** usa `leave()` (devuelve el foco a la ventana de origen, ADR-029) y no `hide()`, salvo que el usuario haya ido a otra ventana.
 - **Pegado con XTest:** los eventos llevan pausas de ~8 ms y flush entre cada uno; en ráfaga GTK los ignora (verificado). No quitar.
 - **Lo que copia la propia app desde emoji/caracteres** se marca en `app.ignore_next` para que no entre al historial.
 - **BD:** nunca edites una migración publicada en `MIGRATIONS`; agrega una nueva al final.
 - **Config:** toda clave nueva necesita valor en `impl Default`; con `#[serde(default)]` los archivos viejos siguen funcionando.
 - **Textos visibles:** siempre en español dentro de `tr("…")`/`trf!` con su traducción en `i18n.rs` (receta 12). Los `debug!` no se traducen.
+- **Estilo:** nada de colores fijos; usa los del tema (`@theme_…`) en `CSS` (`ui/mod.rs`) y comprueba con `make themes` (ADR-026). Páginas de preferencias: `card()` + `row`/`block`.
 - **Datos de emoji:** `data/emoji.tsv` es generado; no editarlo a mano (usa `make emoji-data` / `tools/gen_emoji.py`).
 - No ejecutes `./install.sh`, `make install`, `./uninstall.sh`, `canela --setup-shortcuts` ni `canela --remove-shortcuts` sin pedir confirmación: modifican la sesión real del usuario. Para probar atajos usa `GSETTINGS_BACKEND=keyfile` con un HOME temporal (como `scripts/e2e.sh`).
 - Wayland: fuera de alcance salvo fase específica. Todo asume X11 (`gdk::set_allowed_backends("x11")`).

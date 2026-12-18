@@ -56,7 +56,7 @@ impl App {
             if !self.search.text().is_empty() {
                 self.search.set_text("");
             } else {
-                self.hide();
+                self.leave();
             }
             return Stop;
         }
