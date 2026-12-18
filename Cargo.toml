@@ -2,7 +2,7 @@
 name = "cinnaclip"
 version = "0.1.1"
 description = "Clipboard, emoji and character map for Linux Mint / Cinnamon"
-license = "GPL-3.0-or-later"
+license = "MIT"
 authors = ["Abel Gallo Ruiz <abelgalloruiz@gmail.com>"]
 repository = "https://github.com/abelrgr/cinnaclip"
 readme = "README.md"

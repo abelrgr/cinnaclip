@@ -187,6 +187,10 @@ Change `APP_ID`, `APP_NAME` and `BIN` in `src/main.rs`, `name` in `Cargo.toml`, 
 
 Abel Gallo Ruiz · [abelgalloruiz.me](https://abelgalloruiz.me/) · [GitHub](https://github.com/abelrgr) · [LinkedIn](https://www.linkedin.com/in/abel-gallo-ruiz/)
 
+## License
+
+[MIT](LICENSE). Versions 0.1.0 and 0.1.1 were published under the GPL 3.0 or later.
+
 ## Data license
 
 The emoji names come from [emojibase](https://emojibase.dev) (CLDR, MIT/Unicode license).

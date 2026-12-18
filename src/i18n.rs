@@ -634,8 +634,8 @@ const ES: &[(&str, &str)] = &[
         "Historial del portapapeles, emoji y mapa de caracteres para Linux Mint / Cinnamon y otros escritorios X11.",
     ),
     (
-        "Free software, licensed under the GPL 3.0 or later.",
-        "Software libre, con licencia GPL 3.0 o posterior.",
+        "Free software, under the MIT license.",
+        "Software libre, con licencia MIT.",
     ),
     ("Created by", "Creada por"),
     ("Configuration file", "Archivo de configuración"),

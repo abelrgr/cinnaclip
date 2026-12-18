@@ -46,7 +46,7 @@ No system dependency; WAL; schema versioned with `user_version` (`MIGRATIONS`).
 ### ADR-010 · Separate development instance
 **State:** implemented in Step 0 (it wasn't in the initial commit). Debug builds use `io.github.abelrgr.CinnaClip.Devel` and `cinnaclip-dev` folders, to develop with the installed version active.
 
-### ADR-011 · GPL-3.0-or-later license — **pending confirmation by Abel**
+### ADR-011 · GPL-3.0-or-later license — replaced by ADR-036
 Same family as Glyphous/Copyous/Pano (their code was not copied). Change it in `Cargo.toml` and `LICENSE` if MIT/Apache is preferred.
 
 ### ADR-012 · Name "CinnaClip" — **provisional**
@@ -175,3 +175,8 @@ See recipe 10 of `EXTENDING.md` to rename it.
 **Context:** the shortcuts lived only in Cinnamon's settings: in other desktops they had to be created by hand, and inside Flatpak those settings can't be reached, not even in Cinnamon.
 **Decision:** if there are no Cinnamon settings or `XDG_CURRENT_DESKTOP` is another desktop, `src/grab.rs` requests the combinations from the X server (`XGrabKey`) while the app runs. It uses the GTK main loop, without another thread. The same configuration and the same preferences page apply. In a Cinnamon session with the .deb nothing changes: they still go to its settings, where the user can see them. Inside Flatpak, also: starting with the session through the Background portal, and the panel icon without its usual D-Bus name, which the sandbox doesn't allow.
 **Consequences:** these shortcuts stop working when CinnaClip is closed. If another program has a combination, X only says that it is taken, not by whom. When the keyboard changes, they are requested again only if some key moved: doing it on every notice lost key presses. Only X11, like the rest.
+
+### ADR-036 · MIT license (replaces ADR-011)
+**Context:** the GPL was a provisional choice, pending Abel's confirmation.
+**Decision:** MIT, chosen by Abel, the only author. Checked before changing it: no code was copied from Glyphous, Copyous or Pano, and every dependency allows it (MIT, Apache-2.0, BSD, Unlicense, and `nucleo-matcher`, MPL-2.0, used unmodified).
+**Consequences:** anyone can reuse the code, also in closed programs, if they keep the notice. Versions 0.1.0 and 0.1.1 stay under the GPL for those who received them. New dependencies can't be GPL.

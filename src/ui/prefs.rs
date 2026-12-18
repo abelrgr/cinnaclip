@@ -290,10 +290,7 @@ fn about_page() -> (gtk::Grid, gtk::Widget) {
         ),
         false,
     );
-    label(
-        tr("Free software, licensed under the GPL 3.0 or later."),
-        true,
-    );
+    label(tr("Free software, under the MIT license."), true);
 
     let line = gtk::Separator::new(gtk::Orientation::Horizontal);
     line.set_margin_top(8);
