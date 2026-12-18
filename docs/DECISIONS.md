@@ -147,3 +147,8 @@ See recipe 10 of `EXTENDING.md` to rename it.
 **Context:** "Canela" was provisional. With the repository public, the name had to be settled before the first release.
 **Decision:** CinnaClip (Cinnamon + clipboard): it says what it does and for which desktop, and it is almost unused on GitHub. Binary, folders and CSS classes are `cinnaclip`; the ID is `io.github.abelrgr.CinnaClip`, which matches the GitHub account. The name was also replaced in the older docs. On the first start, `src/migrate.rs` moves Canela's folders and fixes the absolute image paths in the history; `is_ours` still recognises the old shortcuts, so they are replaced; `install.sh` removes the old files.
 **Consequences:** only the commits before this one and the migration mention Canela. The icon stays: a cinnamon stick suits the new name too.
+
+### ADR-032 · Releases: a .deb built on Ubuntu 24.04, published by a tag
+**Context:** Phase 7.1: people without Rust need a package.
+**Decision:** pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: it checks that the tag matches `Cargo.toml`, runs `make check`, builds the .deb, tests it in a clean container (`scripts/deb-test.sh`: install, first start, shortcuts, purge) and publishes it with its checksum. The notes come from that version's section in `CHANGELOG.md`; without one, it fails. Started by hand, it does everything except publishing.
+**Consequences:** built on Ubuntu 24.04, it needs glibc 2.39: Linux Mint 22 or newer, not 21. Only amd64. There is no apt repository, so updates are downloaded by hand. A .deb can't remove each user's shortcuts when it is uninstalled: the README says how.

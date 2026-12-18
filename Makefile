@@ -3,7 +3,7 @@ BIN_DEBUG   := target/debug/cinnaclip
 BIN_RELEASE := target/release/cinnaclip
 DEB_DIR     := target/deb
 
-.PHONY: help setup build release dist check fmt test e2e focus paste capture screens themes soak memlog dev open-clip open-emoji open-chars install deb emoji-data clean
+.PHONY: help setup build release dist check fmt test e2e focus paste capture screens themes soak memlog dev open-clip open-emoji open-chars install deb deb-test emoji-data clean
 
 help:
 	@echo "make setup        apt dependencies + clippy/rustfmt (once; asks for sudo)"
@@ -20,6 +20,7 @@ help:
 	@echo "make open-clip    (another terminal) opens the dev instance's window; also open-emoji / open-chars"
 	@echo "make install      installs the release version for your user (changes shortcuts and autostart)"
 	@echo "make deb          .deb package (needs cargo-deb)"
+	@echo "make deb-test     installs the .deb in a clean Ubuntu 24.04 (needs docker)"
 	@echo "make emoji-data   regenerates data/emoji.tsv from emojibase (needs npm)"
 
 setup:
@@ -90,6 +91,9 @@ deb: dist
 	sed 's|@BIN@|/usr/bin/cinnaclip|g' packaging/io.github.abelrgr.CinnaClip.desktop.in > $(DEB_DIR)/io.github.abelrgr.CinnaClip.desktop
 	sed 's|@BIN@|/usr/bin/cinnaclip|g' packaging/cinnaclip-autostart.desktop.in > $(DEB_DIR)/cinnaclip-autostart.desktop
 	cargo deb --no-build
+
+deb-test: deb
+	scripts/deb-test.sh
 
 emoji-data:
 	scripts/update-emoji-data.sh

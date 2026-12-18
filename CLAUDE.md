@@ -27,7 +27,8 @@ make e2e          # real test in Xvfb: copies, searches, pins, pastes, emoji, ch
 make dev          # runs the DEV instance in the foreground with logs
 make open-clip    # (another terminal) opens the dev instance's window; also open-emoji / open-chars
 make install      # installs the release version for the user (ASK FIRST: touches shortcuts and autostart)
-make deb          # .deb package (cargo-deb)
+make deb          # .deb package (cargo-deb); make deb-test installs it in a clean Ubuntu 24.04 (Docker)
+                  # release: CHANGELOG.md section + version in Cargo.toml, then tag vX.Y.Z (ASK FIRST: it publishes)
 make emoji-data   # regenerates data/emoji.tsv from emojibase
 ```
 

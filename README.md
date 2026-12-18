@@ -9,6 +9,16 @@ It does the same as [Glyphous](https://github.com/supSugam/glyphous) (which is a
 
 ## Installation
 
+**Package (Linux Mint 22 or newer):** download the `.deb` from [Releases](https://github.com/abelrgr/cinnaclip/releases/latest), open it, and start CinnaClip from the menu. Or, in a terminal:
+
+```bash
+sudo apt install ./cinnaclip_*_amd64.deb
+```
+
+To remove it: `sudo apt remove cinnaclip` (the shortcuts first, with `cinnaclip --remove-shortcuts`).
+
+**From source:**
+
 ```bash
 git clone https://github.com/abelrgr/cinnaclip.git
 cd cinnaclip

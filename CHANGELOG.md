@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0
+
+First release: clipboard history, emoji picker and character map for Linux Mint / Cinnamon (X11).
+
+- **Clipboard** (Super+V): text, code, links, colors, images and files; search by letters or by words; filters by type; pinned items, color tags, large preview and incognito mode. It pastes into the window you were using, terminals included, and skips what password managers mark as secret.
+- **Emoji** (Ctrl+Super+V): search in English and Spanish, skin tones, recents and favorites.
+- **Characters** (Ctrl+Super+C): Unicode blocks, search by name or code, and the last ones used at hand.
+- **Actions** on any item with your own programs: search the web, format JSON, QR code…
+- Panel icon, preferences window, editable shortcuts and interface in English and Spanish. It follows your Mint theme, light or dark.
+
+**Install:** download the `.deb` and open it, or run `sudo apt install ./cinnaclip_0.1.0-1_amd64.deb`. Then start CinnaClip from the menu: the first time, it registers its shortcuts without overwriting yours.
+
+Requires Linux Mint 22 or newer, with Cinnamon on X11 (the default session), on a 64-bit PC.
