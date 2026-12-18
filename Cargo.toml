@@ -1,6 +1,6 @@
 [package]
 name = "cinnaclip"
-version = "0.1.1"
+version = "0.1.2"
 description = "Clipboard, emoji and character map for Linux Mint / Cinnamon"
 license = "MIT"
 authors = ["Abel Gallo Ruiz <abelgalloruiz@gmail.com>"]
@@ -34,6 +34,8 @@ assets = [
     ["target/dist/cinnaclip", "usr/bin/", "755"],
     ["target/deb/io.github.abelrgr.CinnaClip.desktop", "usr/share/applications/", "644"],
     ["target/deb/cinnaclip-autostart.desktop", "etc/xdg/autostart/cinnaclip.desktop", "644"],
+    # Licenses of the libraries and data inside the binary (scripts/third-party.py).
+    ["target/deb/THIRD-PARTY-LICENSES", "usr/share/doc/cinnaclip/", "644"],
     # Updates (ADR-034): the apt source and the public key it is signed with.
     ["packaging/apt/cinnaclip.list", "etc/apt/sources.list.d/", "644"],
     ["packaging/apt/cinnaclip-archive-keyring.asc", "usr/share/keyrings/", "644"],

@@ -91,6 +91,7 @@ deb: dist
 	mkdir -p $(DEB_DIR)
 	sed 's|@BIN@|/usr/bin/cinnaclip|g' packaging/io.github.abelrgr.CinnaClip.desktop.in > $(DEB_DIR)/io.github.abelrgr.CinnaClip.desktop
 	sed 's|@BIN@|/usr/bin/cinnaclip|g' packaging/cinnaclip-autostart.desktop.in > $(DEB_DIR)/cinnaclip-autostart.desktop
+	scripts/third-party.py > $(DEB_DIR)/THIRD-PARTY-LICENSES
 	cargo deb --no-build
 
 deb-test: deb

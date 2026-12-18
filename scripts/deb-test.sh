@@ -24,6 +24,11 @@ check "installs with apt" "$?" "0"
 check "no missing libraries" "$(ldd /usr/bin/cinnaclip | grep -c 'not found')" "0"
 check "version matches the package" "$(cinnaclip --version)" "CinnaClip $(dpkg-query -W -f '${Version}' cinnaclip | sed 's/-.*//')"
 
+# Read from the package: the Ubuntu image doesn't install /usr/share/doc.
+licenses="$(dpkg-deb --fsys-tarfile /tmp/cinnaclip.deb | tar -xO ./usr/share/doc/cinnaclip/THIRD-PARTY-LICENSES 2>/dev/null)"
+check "includes the licenses of what it contains" \
+  "$(grep -cE '^(nucleo-matcher|gtk|rusqlite|ksni) [0-9]|^emojibase' <<<"$licenses")" "5"
+
 # The screen, the bus and Cinnamon's shortcut schemas: what a Mint desktop already has.
 apt-get install -y -qq --no-install-recommends xvfb xauth dbus cinnamon-desktop-data libglib2.0-bin \
   desktop-file-utils librsvg2-common adwaita-icon-theme >/tmp/apt2.log 2>&1 || { tail -5 /tmp/apt2.log; exit 1; }

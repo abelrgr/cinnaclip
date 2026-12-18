@@ -23,7 +23,7 @@ CinnaClip is the Win+V of Linux Mint: the same keys open the clipboard history, 
 | Beyond pasting | ✓ **Open it, convert it, or run your own programs** | Paste it as plain text |
 | Special characters | ✓ **44 Unicode blocks, by name or code** | A panel of symbols |
 | Passwords | ✓ **Skips what password managers mark as secret** | ✓ **Skips it too** |
-| Text formatting | Pastes plain text from the history | ✓ **Keeps it** |
+| Text formatting | ✓ **Keeps it, or pastes plain text** | ✓ **Keeps it, or pastes plain text** |
 | Your other devices | No: it stays on this computer | ✓ **Syncs text with your account** |
 | GIFs and kaomoji | No | ✓ **Yes** |
 | Getting it | Install a package | ✓ **Already there, turn it on once** |
@@ -217,3 +217,5 @@ Abel Gallo Ruiz · [abelgalloruiz.me](https://abelgalloruiz.me/) · [GitHub](htt
 ## Data license
 
 The emoji names come from [emojibase](https://emojibase.dev) (CLDR, MIT/Unicode license).
+
+The `.deb` includes the notices of everything it contains in `/usr/share/doc/cinnaclip/THIRD-PARTY-LICENSES`.
