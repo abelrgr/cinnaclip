@@ -13,6 +13,8 @@ KEYRING="${CINNACLIP_APT_KEYRING:-packaging/apt/cinnaclip-archive-keyring.asc}"
 FPR="$(gpg --show-keys --with-colons "$KEYRING" | awk -F: '$1 == "fpr" {print $10; exit}')"
 gpg --list-secret-keys "$FPR" >/dev/null 2>&1 || { echo "The secret key of $KEYRING ($FPR) is not in gpg" >&2; exit 1; }
 
+# The output folder is emptied: never one of the project's.
+git ls-files --error-unmatch "$OUT" >/dev/null 2>&1 && { echo "$OUT has files of the project" >&2; exit 2; }
 rm -rf "$OUT"; mkdir -p "$OUT/pool" "$OUT/dists/stable/main/binary-amd64"
 cp "${debs[@]}" "$OUT/pool/"
 cp "$KEYRING" "$OUT/cinnaclip-archive-keyring.asc"

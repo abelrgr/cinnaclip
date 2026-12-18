@@ -41,10 +41,10 @@ jobs:
           [ -n "$KEY" ] || { echo "::error::The secret APT_SIGNING_KEY is missing: run scripts/apt-key.sh"; exit 1; }
           printf '%s' "$KEY" | gpg --batch --import
       - run: sudo apt-get update && sudo apt-get install -y apt-utils
-      - run: scripts/apt-repo.sh site debs/*.deb
+      - run: scripts/apt-repo.sh public debs/*.deb
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: site
+          path: public
       - id: pages
         uses: actions/deploy-pages@v4
       # Pages identifies a deployment by its commit: a second one from the same commit succeeds without
@@ -53,7 +53,7 @@ jobs:
         run: |
           for i in $(seq 1 40); do
             curl -sf "https://abelrgr.github.io/cinnaclip/dists/stable/InRelease?run=$GITHUB_RUN_ID-$i" -o online || true
-            cmp -s online site/dists/stable/InRelease && { echo "online after $((i * 15)) s at most"; exit 0; }
+            cmp -s online public/dists/stable/InRelease && { echo "online after $((i * 15)) s at most"; exit 0; }
             sleep 15
           done
           echo "::error::The published index is not the one just built. If this commit was already deployed, push a new commit and run this workflow again."
