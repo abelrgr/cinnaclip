@@ -2,7 +2,7 @@
 # Prepares Linux Mint / Ubuntu for developing CinnaClip.
 set -euo pipefail
 PKGS=(build-essential pkg-config libgtk-3-dev          # build
-      xvfb openbox xdotool xclip imagemagick zenity dbus-x11 sqlite3 python3-gi   # e2e
+      xvfb openbox xdotool xclip imagemagick dbus-x11 sqlite3 python3-gi   # e2e
       fonts-noto-color-emoji python3 npm)               # runtime / emoji data
 missing=()
 for p in "${PKGS[@]}"; do dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p"); done

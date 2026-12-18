@@ -16,9 +16,10 @@
 - New name everywhere (ADR-031): binary, app ID, folders, icons, `.desktop` files, scripts, docs and the repository, now https://github.com/abelrgr/cinnaclip.
 - `src/migrate.rs` adopts Canela's history and configuration, with tests, and `install.sh` removes the old installation.
 - First CI run on GitHub: only the sound check failed, because `canberra-gtk-play` wasn't installed. Fixed in the workflow; the check is now skipped if the program is missing.
+- Second CI run: the pasting checks failed because zenity 4 (GTK4, Ubuntu's) takes longer to open than the fixed wait. The tests now use their own GTK3 window (`scripts/e2e/entry.py`) and wait until it has the focus. The log also showed that, with no other window open, CinnaClip noted itself as the origin window; fixed.
 
 **Manual checks pending**
-- `./install.sh` over the installed Canela.
+- None: Abel installed it over Canela, and the history, images, settings and shortcuts carried over.
 
 ### 2026-12-18 — Project language: English ✅
 **Done**

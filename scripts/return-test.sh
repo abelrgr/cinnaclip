@@ -33,8 +33,9 @@ w = Gtk.Window(title="Floating"); w.set_keep_above(True); w.stick(); w.add(Gtk.E
 Gtk.main()' & FPID=$!
 sleep 1.5
 for how in Enter click Esc; do
-  zenity --entry --title=Target --text=x >"$SB/out" & ZPID=$!
-  sleep 1.5; xdotool windowactivate "$(win Target)"; sleep 0.5; xdotool mousemove 800 200
+  scripts/e2e/entry.py Target >"$SB/out" & ZPID=$!
+  for _ in $(seq 1 50); do [ -n "$(win Target)" ] && break; sleep 0.2; done; sleep 0.3
+  xdotool windowactivate "$(win Target)"; sleep 0.5; xdotool mousemove 800 200
   "$BIN" --clipboard; sleep 1
   eval "$(xdotool getwindowgeometry --shell "$(win CinnaClip)")"
   case $how in

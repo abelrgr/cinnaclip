@@ -2,12 +2,12 @@
 # End-to-end test in a virtual X11 (Xvfb); your real session and history are never touched.
 #   scripts/e2e.sh [path-to-binary]      (default: target/release/cinnaclip)
 # Leaves screenshots in target/e2e/*.png. Exits with a code ≠ 0 if anything fails.
-# Requires: xvfb openbox xdotool xclip imagemagick zenity dbus-x11 sqlite3 (make setup)
+# Requires: xvfb openbox xdotool xclip imagemagick python3-gi dbus-x11 sqlite3 (make setup)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 if [ -z "${CINNACLIP_E2E_INNER:-}" ]; then
-  for t in Xvfb openbox xdotool xclip import zenity dbus-run-session sqlite3 python3; do
+  for t in Xvfb openbox xdotool xclip import dbus-run-session sqlite3 python3; do
     command -v "$t" >/dev/null || { echo "Missing '$t'. Run: make setup"; exit 2; }
   done
   DISP=":$(( 90 + RANDOM % 9 ))"
@@ -43,6 +43,13 @@ fail() { echo "  ✗ $1"; fails=$((fails + 1)); }
 check() { if [ "$2" = "$3" ]; then ok "$1"; else fail "$1 (expected: [$3], got: [$2])"; fi; }
 shot() { import -window root -crop 470x560+250+150 +repage "$OUT/$1.png"; }
 copy() { printf '%s' "$1" | xclip -selection clipboard -i; sleep 0.4; }
+# Waits (up to 15 s) until the window with that title is shown and focused.
+wait_win() {
+  for _ in $(seq 1 75); do
+    [ "$(xdotool getactivewindow getwindowname 2>/dev/null)" = "$1" ] && break; sleep 0.2
+  done
+  sleep 0.3
+}
 clip() { xclip -selection clipboard -o 2>/dev/null; }
 
 openbox >/dev/null 2>&1 &
@@ -205,21 +212,21 @@ check "Ctrl+1 copies the last character used" "$(clip)" "→"
 
 echo "Automatic pasting"
 copy "pasted ok"
-zenity --entry --title=Target --text=Target >"$SANDBOX/zenity.out" 2>/dev/null &
-sleep 1.5
+scripts/e2e/entry.py Target >"$SANDBOX/entry.out" 2>/dev/null &
+wait_win Target
 "$BIN" --clipboard; sleep 0.6; xdotool key Return; sleep 0.8
 xdotool key Return; sleep 0.5
-check "pastes into the previous window" "$(cat "$SANDBOX/zenity.out")" "pasted ok"
-# Terminal with Shift+Insert: zenity plays the "terminal" (its GTK entries paste with Shift+Insert).
+check "pastes into the previous window" "$(cat "$SANDBOX/entry.out")" "pasted ok"
+# Terminal with Shift+Insert: the test entry plays the "terminal" (GTK entries paste with it).
 cp "$CFG" "$SANDBOX/config.bak"
-sed -i '/^terminal_classes = \[/,/^\]/c terminal_classes = ["zenity"]' "$CFG"
+sed -i '/^terminal_classes = \[/,/^\]/c terminal_classes = ["testentry"]' "$CFG"
 sed -i 's/^terminal_paste = .*/terminal_paste = "shift+insert"/' "$CFG"; sleep 1.2
 copy "pasted with shift insert"
-zenity --entry --title=Terminal --text=Terminal >"$SANDBOX/zenity.out" 2>/dev/null &
-sleep 1.5
+scripts/e2e/entry.py Terminal >"$SANDBOX/entry.out" 2>/dev/null &
+wait_win Terminal
 "$BIN" --clipboard; sleep 0.6; xdotool key Return; sleep 0.8
 xdotool key Return; sleep 0.5
-check "terminal_paste = shift+insert: pastes into a 'terminal'" "$(cat "$SANDBOX/zenity.out")" "pasted with shift insert"
+check "terminal_paste = shift+insert: pastes into a 'terminal'" "$(cat "$SANDBOX/entry.out")" "pasted with shift insert"
 check "and also fills the primary selection" "$(xclip -selection primary -o 2>/dev/null)" "pasted with shift insert"
 check "with the Shift+Insert keys" "$(grep -c 'terminal=true (shift+insert)' "$OUT/daemon.log")" "1"
 cp "$SANDBOX/config.bak" "$CFG"; sleep 1.2
@@ -278,14 +285,14 @@ sed -i 's/^max_history = .*/max_history = 10/' "$CFG"; sleep 1.2
 check "live reload: max_history = 10 trims the history" \
   "$(sqlite3 "$DB" "select count(*) from items where pinned = 0 and tag is null")" "10"
 # Rewriting the same file (like an editor that saves in place).
-new=$(sed 's/^excluded_apps = .*/excluded_apps = ["zenity"]/' "$CFG"); printf '%s\n' "$new" >"$CFG"; sleep 1.2
-zenity --entry --title=Excluded --text=Excluded >/dev/null 2>&1 & ZPID=$!
-sleep 1.5
-copy "copied with zenity active"
-check "doesn't save what is copied from an excluded app" "$(sqlite3 "$DB" "select count(*) from items where content = 'copied with zenity active'")" "0"
+new=$(sed 's/^excluded_apps = .*/excluded_apps = ["testentry"]/' "$CFG"); printf '%s\n' "$new" >"$CFG"; sleep 1.2
+scripts/e2e/entry.py Excluded >/dev/null 2>&1 & ZPID=$!
+wait_win Excluded
+copy "copied with the excluded app active"
+check "doesn't save what is copied from an excluded app" "$(sqlite3 "$DB" "select count(*) from items where content = 'copied with the excluded app active'")" "0"
 kill "$ZPID" 2>/dev/null; sleep 0.5
-copy "copied without zenity"
-check "saves what is copied from another app" "$(sqlite3 "$DB" "select count(*) from items where content = 'copied without zenity'")" "1"
+copy "copied from elsewhere"
+check "saves what is copied from another app" "$(sqlite3 "$DB" "select count(*) from items where content = 'copied from elsewhere'")" "1"
 if command -v canberra-gtk-play >/dev/null; then
   sed -i 's/^sounds = .*/sounds = true/' "$CFG"; sleep 1.2
   copy "plays when copying something new"; copy "plays when copying something new"
@@ -366,9 +373,9 @@ check "item menu (Shift+F10): 'Format JSON' formats" "$(clip | sed -n 2p)" '  "m
 echo "Next to the text cursor (6.3)"
 if [ -x "$ATSPI" ]; then
   sed -i 's/^open_at = .*/open_at = "caret"/' "$CFG"; sleep 1.2
-  # zenity with accessibility (no NO_AT_BRIDGE), at a known position, with some text typed.
-  env -u NO_AT_BRIDGE zenity --entry --title=Cursor --text=Type >/dev/null 2>&1 & ZC=$!
-  sleep 2; ZW=$(xdotool search --onlyvisible --name '^Cursor$' | head -1)
+  # The test entry with accessibility (no NO_AT_BRIDGE), at a known position, with some text typed.
+  env -u NO_AT_BRIDGE scripts/e2e/entry.py Cursor >/dev/null 2>&1 & ZC=$!
+  wait_win Cursor; sleep 0.5; ZW=$(xdotool search --onlyvisible --name '^Cursor$' | head -1)
   xdotool windowmove "$ZW" 100 100; sleep 0.5; xdotool type --delay 20 "hello cursor"; sleep 0.3
   xdotool mousemove 1200 780; sleep 0.2
   "$BIN" --clipboard; sleep 0.8

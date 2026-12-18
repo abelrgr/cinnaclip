@@ -913,7 +913,14 @@ impl App {
 
     pub fn show(self: &Rc<Self>, mode: Mode) {
         if !self.window.is_visible() {
-            self.origin.set(x11::active_window());
+            // With no other window, the window manager may still report ours as the active one.
+            let own = self
+                .window
+                .window()
+                .and_then(|w| w.downcast::<gdkx11::X11Window>().ok())
+                .map(|w| w.xid() as u32);
+            self.origin
+                .set(x11::active_window().filter(|w| Some(*w) != own));
         }
         self.syncing.set(true);
         self.search.set_text("");
