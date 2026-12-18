@@ -152,3 +152,21 @@ See recipe 10 of `EXTENDING.md` to rename it.
 **Context:** Phase 7.1: people without Rust need a package.
 **Decision:** pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: it checks that the tag matches `Cargo.toml`, runs `make check`, builds the .deb, tests it in a clean container (`scripts/deb-test.sh`: install, first start, shortcuts, purge) and publishes it with its checksum. The notes come from that version's section in `CHANGELOG.md`; without one, it fails. Started by hand, it does everything except publishing.
 **Consequences:** built on Ubuntu 24.04, it needs glibc 2.39: Linux Mint 22 or newer, not 21. Only amd64. There is no apt repository, so updates are downloaded by hand. A .deb can't remove each user's shortcuts when it is uninstalled: the README says how.
+
+### ADR-033 · Reaching Mint's Software Manager: Flathub later, our own apt repository first
+**Context:** Phase 7.4. The Software Manager shows the packages of the configured apt repositories and the **verified** apps from Flathub (unverified ones are hidden by default). Evaluated on 2026-12-18 with the published rules:
+
+| Way | In the Software Manager | Obstacles |
+|---|---|---|
+| Flathub | Yes, once verified | Rules: no apps tied to one desktop, none that have "only existed for a very short period of time", AI-generated code must be disclosed, **the manifest can't have AI-generated or AI-assisted content, and AI tools can't open or write the submission**; acceptance is at the reviewers' discretion. Sandbox: Cinnamon's shortcut schemas aren't in the runtime (no automatic shortcuts), and actions only see the runtime's programs: access to the host's is granted only to Flatpak clients and development apps. |
+| Debian → Ubuntu → Mint | Yes | Needs a sponsor and every Rust dependency packaged, and it only arrives with a later Ubuntu base. |
+| Cinnamon "spices" | No, in System Settings | Only applets, desklets, extensions and themes: no compiled programs, and they can't send the user to install something from outside. |
+| Own apt repository | Only for those who add it | Doesn't help new people find the app, but gives updates through Mint's Update Manager. |
+
+**Decision:** first the apt repository, then Flathub when the app has some history and works well on other X11 desktops. CopyQ, a clipboard manager with X11 access, is on Flathub and verified, so that kind of app is accepted.
+**Consequences:** for Flathub, Abel writes the manifest and opens the submission himself, without AI, and discloses that the code was written with it. The Flatpak would have fewer features than the .deb. Not verified: CinnaClip running inside Flatpak (the trial in an isolated session stopped before pasting, because the portals weren't available there).
+
+### ADR-034 · Own apt repository on GitHub Pages, set up by the .deb
+**Context:** with a loose .deb, nobody finds out about new versions (ADR-033 chose an own repository).
+**Decision:** `scripts/apt-repo.sh` builds a static, signed repository with the packages of every release; `.github/workflows/apt.yml` publishes it at https://abelrgr.github.io/cinnaclip after each release. The .deb installs the source (`/etc/apt/sources.list.d/cinnaclip.list`, a conffile: if the user disables it, upgrades respect that) and the public key, valid only for this repository (`signed-by`). `scripts/apt-key.sh`, run once by Abel, creates the key: the secret part lives in the GitHub secret `APT_SIGNING_KEY` and in his backup, never in the repository.
+**Consequences:** the key must not be lost or replaced: installed copies trust only that one. Whoever controls the GitHub account can publish updates to everybody, so it needs two-factor authentication. Those who installed 0.1.0 have to install 0.1.1 by hand once. Only for the .deb: those who use `install.sh` update with git.

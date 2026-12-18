@@ -1,0 +1,2 @@
+# CinnaClip updates. To stop receiving them, comment out the next line.
+deb [arch=amd64 signed-by=/usr/share/keyrings/cinnaclip-archive-keyring.asc] https://abelrgr.github.io/cinnaclip stable main

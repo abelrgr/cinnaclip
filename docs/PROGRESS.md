@@ -5,11 +5,19 @@
 ## Current state
 
 - **Active phase:** 7 — Distribution (Phase 1 with manual tests pending; Phases 2 to 6 done)
-- **Next task:** 7.4 Publish as a "spice" / in Mint's software manager (evaluate requirements). Pending by hand: 1.1, 1.2, 1.5 (live theme change), 1.6 (`make memlog`) and the welcome of 2.3; see the log
-- **Version:** 0.1.0
+- **Next task:** 7.5 publish the apt repository with 0.1.1 (ADR-034). Pending by hand: 1.1, 1.2, 1.5 (live theme change), 1.6 (`make memlog`) and the welcome of 2.3; see the log
+- **Version:** 0.1.0 (0.1.1 in preparation)
 - `make check`: ✅ (90 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb-test`: ✅ (12 checks in a clean Ubuntu 24.04)
 
 ## Log
+
+### 2026-12-18 — 7.4 evaluated and 7.5 prepared: apt repository
+**Done**
+- 7.4: ways to reach Mint's Software Manager compared, Flatpak included (ADR-033).
+- 7.5: `scripts/apt-repo.sh`, `scripts/apt-key.sh`, `apt.yml`, and the source and key inside the .deb (ADR-034). `scripts/apt-repo-test.sh` (10 checks, in `make deb-test`): install, update through apt, reject a swapped package and a tampered index, purge.
+
+**Missing**
+- Abel runs `scripts/apt-key.sh`; enable GitHub Pages and let `v*` tags deploy to it; release 0.1.1.
 
 ### 2026-12-18 — 7.1 First release: v0.1.0 ✅
 **Done**

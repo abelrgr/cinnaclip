@@ -15,7 +15,9 @@ It does the same as [Glyphous](https://github.com/supSugam/glyphous) (which is a
 sudo apt install ./cinnaclip_*_amd64.deb
 ```
 
-To remove it: `sudo apt remove cinnaclip` (the shortcuts first, with `cinnaclip --remove-shortcuts`).
+The package adds its signed [apt repository](https://abelrgr.github.io/cinnaclip/) (`/etc/apt/sources.list.d/cinnaclip.list`), so new versions arrive through the Update Manager.
+
+To remove it: `sudo apt purge cinnaclip` (the shortcuts first, with `cinnaclip --remove-shortcuts`).
 
 **From source:**
 

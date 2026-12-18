@@ -20,7 +20,7 @@ help:
 	@echo "make open-clip    (another terminal) opens the dev instance's window; also open-emoji / open-chars"
 	@echo "make install      installs the release version for your user (changes shortcuts and autostart)"
 	@echo "make deb          .deb package (needs cargo-deb)"
-	@echo "make deb-test     installs the .deb in a clean Ubuntu 24.04 (needs docker)"
+	@echo "make deb-test     installs and updates the .deb in a clean Ubuntu 24.04 (needs docker)"
 	@echo "make emoji-data   regenerates data/emoji.tsv from emojibase (needs npm)"
 
 setup:
@@ -94,6 +94,7 @@ deb: dist
 
 deb-test: deb
 	scripts/deb-test.sh
+	scripts/apt-repo-test.sh
 
 emoji-data:
 	scripts/update-emoji-data.sh

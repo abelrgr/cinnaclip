@@ -99,7 +99,9 @@ Goal: confirm on the real desktop what can't be tested in Xvfb, and fix what fai
   *Done (2026-12-18):* https://github.com/abelrgr/cinnaclip/releases/tag/v0.1.0
 - [x] 7.2 Interface in Spanish and English, configurable (`language`). Without gettext: own table (ADR-021). English emoji names from emojibase 18.0.0.
 - [x] 7.3 Own icon (SVG) in `packaging/icons/`, installed into hicolor.
-- [ ] 7.4 Publish as a "spice" / in Mint's software manager (evaluate requirements).
+- [x] 7.4 Evaluate how to reach Mint's Software Manager: "spice", Mint/Debian repositories and Flatpak. Result in ADR-033.
+- [ ] 7.5 Own apt repository, signed, so that updates arrive through Mint's Update Manager (ADR-034). *State:* ready and tested with a throwaway key. **Missing:** Abel's key (`scripts/apt-key.sh`), enabling Pages and releasing 0.1.1.
+- [ ] 7.6 Flathub: run well on other X11 desktops and inside the sandbox; the submission is written by Abel, without AI (ADR-033).
 
 ---
 

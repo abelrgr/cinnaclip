@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- **Updates:** the package now adds CinnaClip's signed apt repository, so new versions arrive through Mint's Update Manager with the rest of your updates. To turn it off, comment out the line in `/etc/apt/sources.list.d/cinnaclip.list`.
+
+If you have 0.1.0, install this `.deb` over it once: your history and settings are kept.
+
 ## 0.1.0
 
 First release: clipboard history, emoji picker and character map for Linux Mint / Cinnamon (X11).
