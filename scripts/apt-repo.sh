@@ -16,7 +16,9 @@ gpg --list-secret-keys "$FPR" >/dev/null 2>&1 || { echo "The secret key of $KEYR
 rm -rf "$OUT"; mkdir -p "$OUT/pool" "$OUT/dists/stable/main/binary-amd64"
 cp "${debs[@]}" "$OUT/pool/"
 cp "$KEYRING" "$OUT/cinnaclip-archive-keyring.asc"
-sed "s/@FINGERPRINT@/$FPR/" packaging/apt/index.html >"$OUT/index.html"
+# The project's web page (site/) lives at the same address.
+cp -r site/. "$OUT/"
+sed -i "s/@FINGERPRINT@/$(sed 's/..../& /g; s/ $//' <<<"$FPR")/" "$OUT/index.html"
 cd "$OUT"
 apt-ftparchive packages pool >dists/stable/main/binary-amd64/Packages
 gzip -9nk dists/stable/main/binary-amd64/Packages

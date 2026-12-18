@@ -1,6 +1,8 @@
 # CinnaClip
 
 Clipboard manager, emoji picker and character map for **Linux Mint / Cinnamon**. It also runs on other X11 desktops, though it is less tested there.
+**[abelrgr.github.io/cinnaclip](https://abelrgr.github.io/cinnaclip/)**
+
 It does the same as [Glyphous](https://github.com/supSugam/glyphous) (which is a GNOME Shell extension and doesn't work on Cinnamon), but as a native app in **Rust + GTK3**: a single ~6 MB binary, ~20 MB of real RAM (PSS) and about 35 ms to open.
 
 > CinnaClip = Cinnamon + clipboard. It was called Canela until December 2026; the installer keeps the history and settings from that version.

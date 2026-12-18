@@ -63,6 +63,7 @@ make emoji-data   # regenerates data/emoji.tsv from emojibase
 | `src/ui/tray.rs` | panel icon (StatusNotifierItem with `ksni`, own thread → `async_channel` → GTK thread), option `show_tray_icon` |
 | `src/ui/theme.rs` | WCAG contrast, light/dark tag palette depending on the theme, window CSS |
 | `src/ui/icons.rs` | own icon or, if it isn't installed, the theme's generic one |
+| `site/` | web page, published with the apt repository by `apt.yml` (no build step; screenshots are real ones) |
 | `packaging/` | `.desktop.in` templates (`@BIN@`) and SVG icons (`icons/hicolor`) |
 | `scripts/e2e.sh` | end-to-end test with asserts (own D-Bus bus without activation: `scripts/e2e/session-bus.conf`, ADR-013) |
 

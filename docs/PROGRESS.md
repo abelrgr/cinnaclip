@@ -11,6 +11,10 @@
 
 ## Log
 
+### 2026-12-18 — Web page
+**Done**
+- `site/index.html`: presentation page at https://abelrgr.github.io/cinnaclip/, chosen by Abel among three designs. `scripts/apt-repo.sh` copies it next to the apt repository, whose addresses don't change; `apt.yml` publishes it when `site/` changes. Screenshots taken from the app at 2×.
+
 ### 2026-12-18 — 7.6 Other desktops and Flatpak ✅
 **Done**
 - Own global shortcuts outside Cinnamon (`src/grab.rs`, ADR-035), editable in Preferences. `scripts/desktops-test.sh` (in `make e2e`): 11 checks with each window manager installed; here, Openbox, Metacity and Muffin.

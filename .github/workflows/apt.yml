@@ -1,8 +1,12 @@
-# Rebuilds the apt repository with the packages of every release and publishes it on GitHub Pages
+# Rebuilds the apt repository with the packages of every release and publishes it on GitHub Pages,
+# together with the web page in site/
 # (ADR-034). The Release workflow calls it; it can also be started by hand. Needs the secret
 # APT_SIGNING_KEY (scripts/apt-key.sh creates it).
 name: apt repository
 on:
+  push:
+    branches: [main]
+    paths: ["site/**"]
   workflow_call:
   workflow_dispatch:
 
