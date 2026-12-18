@@ -61,6 +61,20 @@ header a:not(.brand) { padding: 12px 0; }
 .tools p { max-width: 34em; }
 .tools img { max-width: 440px; margin-top: auto; border-radius: 10px; }
 
+.versus .inner { max-width: 1120px; margin: 0 auto; }
+.versus h2 { max-width: 16em; margin: 20px 0; text-wrap: balance; }
+.versus .inner > p { max-width: 38em; font-size: 18px; }
+.versus table { width: 100%; margin: 40px 0 20px; border-collapse: collapse; line-height: 1.4; table-layout: fixed; }
+.versus thead th { width: 37%; padding: 0 20px 16px 48px; text-align: left; font-size: 22px; font-weight: 800; }
+.versus small { display: block; font-size: 15px; font-weight: 400; color: var(--soft); }
+.versus tbody tr { border-top: 1px solid #ddd7d2; }
+.versus tbody tr:last-child { border-bottom: 1px solid #ddd7d2; }
+.versus tbody th { padding: 15px 20px 15px 0; text-align: left; vertical-align: top; font-weight: 600; }
+.versus tbody td { padding: 15px 20px 15px 48px; vertical-align: top; color: var(--soft); }
+.versus .win { color: var(--ink); font-weight: 700; background: #f7ece4 url("check.svg") 20px 17px / 18px no-repeat; }
+.versus .inner > .source { font-size: 15px; color: var(--soft); max-width: none; }
+.versus + .facts { padding-top: 0; }
+
 .facts .row { gap: 40px 44px; }
 .facts div div { flex: 1 1 300px; }
 .facts h2 { margin-bottom: 6px; font-size: 20px; line-height: 1.3; font-weight: 700; font-stretch: 100%; letter-spacing: 0; }
@@ -78,6 +92,15 @@ footer { padding: 28px max(20px, 5vw) 36px; font-size: 16px; }
 footer .row { gap: 10px 28px; }
 footer span { margin-right: auto; }
 @media (max-width: 600px) { .band { padding-top: 56px; padding-bottom: 56px; } .hero { padding-top: 20px; } header .row { gap: 0 16px; font-size: 15px; } .brand { font-size: 19px; } }
+@media (max-width: 700px) {
+  .versus table, .versus tbody, .versus tr, .versus tbody th { display: block; }
+  .versus thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .versus tbody tr { padding: 16px 0; }
+  .versus tbody th { padding: 0 0 8px; font-size: 18px; font-weight: 700; }
+  .versus tbody td { display: flex; gap: 10px; padding: 9px 40px 9px 12px; border-radius: 8px; font-size: 16px; }
+  .versus tbody td::before { content: attr(data-l); flex: none; width: 82px; font-size: 14px; line-height: 1.6; font-weight: 400; color: var(--soft); }
+  .versus .win { background-position: right 12px top 11px; }
+}
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
@@ -123,6 +146,32 @@ footer span { margin-right: auto; }
       <p>Every Unicode block, by name or by code: arrows, currencies, accents, math.</p>
       <img src="characters-dark.webp" width="880" height="1080" loading="lazy" alt="Character map, with the last ones used on top">
     </section>
+  </div>
+</div>
+
+<div class="band versus" id="windows">
+  <div class="inner">
+    <span class="keys"><kbd>Super</kbd><kbd>V</kbd></span>
+    <h2>Coming from Windows? You already know the keys</h2>
+    <p>Win+V opens the clipboard history in Windows. CinnaClip answers to the same keys on Mint, and keeps more, for longer. Here is where each one wins.</p>
+    <table>
+      <thead><tr><td></td><th scope="col">CinnaClip <small>Linux Mint</small></th><th scope="col">Windows 11 <small>Clipboard history, Win+V</small></th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Items it keeps</th><td data-l="CinnaClip" class="win">300, or up to 5,000</td><td data-l="Windows">25</td></tr>
+        <tr><th scope="row">After a restart</th><td data-l="CinnaClip" class="win">Everything is still there</td><td data-l="Windows">Only what you pinned</td></tr>
+        <tr><th scope="row">Finding an old copy</th><td data-l="CinnaClip" class="win">Search it, or filter by type</td><td data-l="Windows">Scroll: there is no search</td></tr>
+        <tr><th scope="row">Copied files</th><td data-l="CinnaClip" class="win">Stay in the history</td><td data-l="Windows">Not kept: only text, HTML and images</td></tr>
+        <tr><th scope="row">Keeping things tidy</th><td data-l="CinnaClip" class="win">Pins and nine color tags</td><td data-l="Windows">Pins</td></tr>
+        <tr><th scope="row">Beyond pasting</th><td data-l="CinnaClip" class="win">Open it, convert it, or run your own programs</td><td data-l="Windows">Paste it as plain text</td></tr>
+        <tr><th scope="row">Special characters</th><td data-l="CinnaClip" class="win">44 Unicode blocks, by name or code</td><td data-l="Windows">A panel of symbols</td></tr>
+        <tr><th scope="row">Passwords</th><td data-l="CinnaClip" class="win">Skips what password managers mark as secret</td><td data-l="Windows" class="win">Skips it too</td></tr>
+        <tr><th scope="row">Text formatting</th><td data-l="CinnaClip">Pastes plain text from the history</td><td data-l="Windows" class="win">Keeps it</td></tr>
+        <tr><th scope="row">Your other devices</th><td data-l="CinnaClip">No: it stays on this computer</td><td data-l="Windows" class="win">Syncs text with your account</td></tr>
+        <tr><th scope="row">GIFs and kaomoji</th><td data-l="CinnaClip">No</td><td data-l="Windows" class="win">Yes</td></tr>
+        <tr><th scope="row">Getting it</th><td data-l="CinnaClip">Install a package</td><td data-l="Windows" class="win">Already there, turn it on once</td></tr>
+      </tbody>
+    </table>
+    <p class="source">Limits and formats of Windows 11 from <a href="https://support.microsoft.com/en-us/windows/using-the-clipboard-30375039-ce71-9fe4-5b30-21b7aab6b13f">Microsoft’s support pages</a>, December 2026. CinnaClip is not related to Microsoft.</p>
   </div>
 </div>
 

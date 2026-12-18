@@ -14,6 +14,7 @@
 ### 2026-12-18 — Web page
 **Done**
 - `site/index.html`: presentation page at https://abelrgr.github.io/cinnaclip/, chosen by Abel among three designs. `scripts/apt-repo.sh` copies it next to the apt repository, whose addresses don't change; `apt.yml` publishes it when `site/` changes. Screenshots taken from the app at 2×.
+- Comparison with the clipboard history of Windows 11 in the page and the README, including what Windows does better. If a limit changes (`max_history`, formats…), update both.
 
 ### 2026-12-18 — 7.6 Other desktops and Flatpak ✅
 **Done**

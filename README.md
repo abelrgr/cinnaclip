@@ -9,6 +9,27 @@ It does the same as [Glyphous](https://github.com/supSugam/glyphous) (which is a
 
 ![screenshots](screenshots.png)
 
+## Coming from Windows?
+
+CinnaClip is the Win+V of Linux Mint: the same keys open the clipboard history, the emoji and the symbols. Where each one wins:
+
+| | CinnaClip | Windows 11 (Win+V) |
+|---|---|---|
+| Items it keeps | ✓ **300, or up to 5,000** | 25 |
+| After a restart | ✓ **Everything is still there** | Only what you pinned |
+| Finding an old copy | ✓ **Search it, or filter by type** | Scroll: there is no search |
+| Copied files | ✓ **Stay in the history** | Not kept: only text, HTML and images |
+| Keeping things tidy | ✓ **Pins and nine color tags** | Pins |
+| Beyond pasting | ✓ **Open it, convert it, or run your own programs** | Paste it as plain text |
+| Special characters | ✓ **44 Unicode blocks, by name or code** | A panel of symbols |
+| Passwords | ✓ **Skips what password managers mark as secret** | ✓ **Skips it too** |
+| Text formatting | Pastes plain text from the history | ✓ **Keeps it** |
+| Your other devices | No: it stays on this computer | ✓ **Syncs text with your account** |
+| GIFs and kaomoji | No | ✓ **Yes** |
+| Getting it | Install a package | ✓ **Already there, turn it on once** |
+
+Limits and formats of Windows 11 from [Microsoft's support pages](https://support.microsoft.com/en-us/windows/using-the-clipboard-30375039-ce71-9fe4-5b30-21b7aab6b13f), December 2026. CinnaClip is not related to Microsoft.
+
 ## Installation
 
 **Package (Linux Mint 22 or newer):** download the `.deb` from [Releases](https://github.com/abelrgr/cinnaclip/releases/latest), open it, and start CinnaClip from the menu. Or, in a terminal:
