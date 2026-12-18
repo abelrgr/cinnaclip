@@ -5,7 +5,7 @@ It does the same as [Glyphous](https://github.com/supSugam/glyphous) (which is a
 
 > "Canela" is a provisional name (canela = cinnamon). To rename it, see the end.
 
-![screenshots](capturas.png)
+![screenshots](screenshots.png)
 
 ## Installation
 
