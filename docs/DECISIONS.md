@@ -110,3 +110,8 @@ Ver receta 10 de `EXTENDING.md` para renombrar.
 **Contexto:** Canela usaba `edit-paste`, igual que el botón de pegar de cualquier app. El panel carga los iconos por nombre en su propio proceso, así que un nombre que no esté instalado deja un hueco.
 **Decisión:** SVG propios en `packaging/icons/hicolor` (color, 16 px y simbólico), que instalan `install.sh` y el `.deb`. Al arrancar se mira si el tema los tiene (`ui/icons.rs`); si no, se usan `edit-paste` y `edit-paste-symbolic`. En dev se toman del repositorio. En incógnito el panel sigue usando `view-conceal-symbolic`, que se distingue mejor que una variante del propio.
 **Consecuencias:** la comprobación se hace una vez: si se instalan los iconos con Canela abierta, hay que reiniciarla (`install.sh` ya lo hace).
+
+### ADR-025 · Acciones editables en Preferencias, con el comando en una línea
+**Contexto:** las acciones solo se podían cambiar en `config.toml`, donde el comando es una lista de argumentos.
+**Decisión:** lista y formulario dentro de la página Acciones. El comando se escribe en una línea y `actions::parse_command` la separa en argumentos (espacios, comillas y `\`). No se usa `glib::shell_parse_argv`, porque trata `#` como comentario y borraría en silencio parte del comando. Sigue sin intervenir un shell (ADR-018). `actions::validate` rechaza lo que nunca podría funcionar: sin nombre, sin comando, expresión inválida o variables que no existen en los tipos marcados.
+**Consecuencias:** `config.toml` sigue siendo la única fuente (ADR-016) y, si cambia con la página abierta, la lista se actualiza. Los comentarios escritos a mano en el archivo se pierden al guardar, como con cualquier otra opción.

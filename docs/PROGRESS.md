@@ -7,9 +7,15 @@
 - **Fase activa:** 7 — Distribución (Fase 1 con pruebas a mano pendientes; Fases 2 a 6 hechas)
 - **Siguiente tarea:** 7.1 Release en GitHub con .deb. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3; ver registro
 - **Versión:** 0.1.0
-- `make check`: ✅ (85 tests) · `make e2e`: ✅ (75 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- `make check`: ✅ (88 tests) · `make e2e`: ✅ (80 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
 
 ## Registro
+
+### 2026-12-18 — Acciones editables en Preferencias ✅
+**Hecho**
+- Preferencias → Acciones (`src/ui/prefs/actions_page.rs`, ADR-025): agregar, editar, subir, bajar y borrar (dos clics), y recuperar las de ejemplo. El formulario tiene nombre, comando con botones para insertar los datos, tipos, expresión regular, resultado, entrada estándar y Ctrl+Enter. Valida antes de guardar y dice qué falta.
+- `actions.rs`: `parse_command`, `format_command` y `validate`, con tests (ida y vuelta con comillas, barras y saltos de línea).
+- e2e: crear una acción con el teclado, rechazo sin nombre, editar sin cambios y borrar.
 
 ### 2026-12-18 — 7.3 Icono propio y «Acerca de» ✅
 **Hecho**

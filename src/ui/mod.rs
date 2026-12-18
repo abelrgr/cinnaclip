@@ -127,6 +127,7 @@ pub(crate) struct Prefs {
     window: gtk::Window,
     stack: gtk::Stack,
     first: HashMap<String, gtk::Widget>,
+    actions: prefs::ActionsPage,
 }
 
 /// Clona una referencia débil a la App dentro de un closure de señal.

@@ -368,6 +368,25 @@ echo "Preferencias"
 "$BIN" --preferences; sleep 1
 PW=$(xdotool search --onlyvisible --name 'Preferencias de Canela' | head -1)
 check "--preferences abre la ventana" "$([ -n "$PW" ] && echo sí)" "sí"
+# Acciones editables: crear una con el teclado (foco en «Agregar acción»), usarla y borrarla.
+n0=$(grep -c '^\[\[actions\]\]' "$CFG")
+"$BIN" --preferences acciones; sleep 0.8; xdotool windowactivate --sync "$PW"; sleep 0.3
+xdotool key Return; sleep 0.5; xdotool key Return; sleep 0.4
+check "acción sin nombre: no se guarda" "$(grep -c 'acciones: no se guarda' "$OUT/daemon.log")" "1"
+import -window "$PW" "$OUT/14-accion-error.png"
+xdotool type --delay 20 "Signos"; xdotool key Tab; xdotool type --delay 20 "printf '%s !' {text}"; sleep 0.2
+import -window "$PW" "$OUT/12-accion-formulario.png"
+xdotool key Return; sleep 1
+import -window "$PW" "$OUT/13-acciones.png"
+check "acción nueva desde Preferencias: está en config.toml" "$(grep -c '^\[\[actions\]\]' "$CFG")" "$((n0 + 1))"
+check "con las comillas separadas en argumentos" \
+  "$(python3 -c 'import sys,tomllib; a=tomllib.load(open(sys.argv[1],"rb"))["actions"][-1]; print(a["name"], a["kinds"], a["command"])' "$CFG")" \
+  "Signos ['text'] ['printf', '%s !', '{text}']"
+# El foco queda en su botón Editar: abrir y guardar sin tocar nada no cambia el archivo.
+sum0=$(md5sum <"$CFG"); xdotool key Return; sleep 0.5; xdotool key Return; sleep 0.8
+check "editar y guardar sin cambios la deja igual" "$(md5sum <"$CFG")" "$sum0"
+xdotool key Tab; sleep 0.2; xdotool key Return; sleep 0.3; xdotool key Return; sleep 0.8
+check "borrarla (dos pulsaciones)" "$(grep -c '^\[\[actions\]\]' "$CFG") $(grep -c Signos "$CFG")" "$n0 0"
 "$BIN" --preferences acerca; sleep 0.8; import -window "$PW" "$OUT/11-acerca-de.png"
 check "--preferences acerca: página «Acerca de»" "$(grep -c 'preferencias: página acerca' "$OUT/daemon.log")" "1"
 if [ -n "$PW" ] && [ -n "${KB:-}" ] && gsettings list-schemas 2>/dev/null | grep -x "$KB" >/dev/null && [[ "$BIN" != */debug/* ]]; then

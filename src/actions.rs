@@ -2,6 +2,7 @@
 //! queda su línea de comandos. Todo es puro (sin GTK) para poder probarlo; la ejecución está en
 //! `ui/clipboard.rs` (`run_action`), siempre con argumentos y nunca a través de un shell.
 use crate::db::Kind;
+use crate::i18n::tr;
 use serde::{Deserialize, Serialize};
 
 /// Una acción de `[[actions]]` en config.toml.
@@ -245,6 +246,95 @@ impl Action {
     }
 }
 
+/// Separa una línea de comando escrita a mano en programa y argumentos: espacios, comillas
+/// simples y dobles y `\\`, como en la terminal. Nada más es especial (`$`, `;`, `#`, `*`…), porque
+/// nunca pasa por un shell.
+pub fn parse_command(line: &str) -> Result<Vec<String>, String> {
+    let mut out = vec![];
+    let mut cur: Option<String> = None; // None = entre argumentos ("" entre comillas sí es uno)
+    let mut quote: Option<char> = None;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some('"') if c == '\\' && matches!(chars.peek(), Some('"' | '\\')) => {
+                cur.get_or_insert_default().extend(chars.next());
+            }
+            Some(_) => cur.get_or_insert_default().push(c),
+            None if c.is_whitespace() => out.extend(cur.take()),
+            None if c == '\'' || c == '"' => {
+                quote = Some(c);
+                cur.get_or_insert_default();
+            }
+            None if c == '\\' => cur
+                .get_or_insert_default()
+                .push(chars.next().unwrap_or('\\')),
+            None => cur.get_or_insert_default().push(c),
+        }
+    }
+    if quote.is_some() {
+        return Err(tr("Falta cerrar una comilla en el comando.").into());
+    }
+    out.extend(cur);
+    Ok(out)
+}
+
+/// Lo inverso de `parse_command`: una línea editable, con comillas solo donde hacen falta.
+pub fn format_command(command: &[String]) -> String {
+    command
+        .iter()
+        .map(|a| {
+            let plain =
+                !a.is_empty() && !a.contains(|c: char| c.is_whitespace() || "'\"\\".contains(c));
+            if plain {
+                a.clone()
+            } else if !a.contains('\'') {
+                format!("'{a}'")
+            } else {
+                format!("\"{}\"", a.replace('\\', "\\\\").replace('"', "\\\""))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Comprueba una acción antes de guardarla; el error es para mostrarlo en el formulario.
+pub fn validate(a: &Action) -> Result<(), String> {
+    if a.name.trim().is_empty() {
+        return Err(tr("Escribe un nombre.").into());
+    }
+    if a.command.first().is_none_or(|p| p.trim().is_empty()) {
+        return Err(tr("Escribe el comando.").into());
+    }
+    if !a.matches.is_empty()
+        && let Err(e) = regex_lite::Regex::new(&a.matches)
+    {
+        return Err(crate::trf!("La expresión regular no es válida: {}", e));
+    }
+    // ¿Hay algún tipo elegido en el que se pueda mostrar? (p. ej. {path} no existe en un texto)
+    let any = Action {
+        matches: String::new(),
+        ..a.clone()
+    };
+    let possible = [
+        (Kind::Text, "x"),
+        (Kind::Code, "x"),
+        (Kind::Link, "https://x.org"),
+        (Kind::Color, "#fff"),
+        (Kind::Image, "/x.png"),
+        (Kind::File, "file:///x"),
+    ]
+    .iter()
+    .any(|(k, sample)| any.applies(*k, sample));
+    if !possible {
+        return Err(tr(
+            "Nunca aparecería: ningún tipo marcado tiene los datos que usa el comando.",
+        )
+        .into());
+    }
+    Ok(())
+}
+
 /// Acciones que aplican a un elemento, en el orden de la config.
 pub fn applicable<'a>(actions: &'a [Action], kind: Kind, content: &str) -> Vec<&'a Action> {
     actions
@@ -279,6 +369,73 @@ mod tests {
         assert_eq!(percent_decode("100%"), "100%");
         assert_eq!(percent_decode("%zz"), "%zz");
         assert_eq!(percent_decode("%ñ1"), "%ñ1", "sin partir caracteres UTF-8");
+    }
+
+    #[test]
+    fn linea_de_comando() {
+        let p = |s: &str| parse_command(s).unwrap();
+        assert_eq!(p("  wc   -c "), ["wc", "-c"]);
+        assert_eq!(
+            p(r#"a 'b  c' "d \"e\"" f\ g '' x"y"z"#),
+            ["a", "b  c", "d \"e\"", "f g", "", "xyz"]
+        );
+        assert_eq!(
+            p("echo #no $HOME ; *"),
+            ["echo", "#no", "$HOME", ";", "*"],
+            "no es un shell"
+        );
+        assert!(p("  ").is_empty());
+        assert!(parse_command("echo 'abierta").is_err());
+    }
+
+    #[test]
+    fn comando_ida_y_vuelta() {
+        let mut all: Vec<Vec<String>> = defaults().into_iter().map(|a| a.command).collect();
+        all.push(
+            [
+                "p",
+                "",
+                "it's",
+                "a\"b",
+                "c\\d",
+                "it's \"x\" \\",
+                "\\",
+                "dos\nlíneas",
+            ]
+            .map(String::from)
+            .to_vec(),
+        );
+        for c in all {
+            assert_eq!(parse_command(&format_command(&c)).unwrap(), c);
+        }
+        assert_eq!(
+            format_command(&["xdg-open".into(), "{file}".into()]),
+            "xdg-open {file}"
+        );
+    }
+
+    #[test]
+    fn valida_antes_de_guardar() {
+        for d in defaults() {
+            assert_eq!(validate(&d), Ok(()), "{}", d.name);
+        }
+        assert!(validate(&a(&["text"], "", &[])).is_err(), "sin comando");
+        assert!(
+            validate(&a(&["text"], "([", &["echo"])).is_err(),
+            "expresión inválida"
+        );
+        assert!(
+            validate(&a(&["text"], "", &["ls", "{path}"])).is_err(),
+            "un texto no tiene ruta"
+        );
+        assert!(validate(&a(&["text", "file"], "^z", &["ls", "{path}"])).is_ok());
+        assert!(
+            validate(&Action {
+                name: " ".into(),
+                ..a(&[], "", &["echo"])
+            })
+            .is_err()
+        );
     }
 
     #[test]

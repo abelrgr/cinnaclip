@@ -57,6 +57,7 @@ make emoji-data   # regenera data/emoji.tsv desde emojibase
 | `src/caret.rs` | posición del cursor de texto de la app activa por AT-SPI (`open_at = "caret"`) |
 | `src/shortcuts.rs` | atajos globales de Cinnamon con `gio::Settings` (`--setup-shortcuts`, `--remove-shortcuts`, primer arranque), detección de conflictos |
 | `src/ui/prefs.rs` | ventana de preferencias (`--preferences [PÁGINA]`), atajos editables, recarga en caliente de `config.toml` (`gio::FileMonitor`) |
+| `src/ui/prefs/actions_page.rs` | página Acciones: lista y formulario (comando en una línea ↔ argumentos con `actions::parse_command`/`format_command`) |
 | `src/ui/tray.rs` | icono del panel (StatusNotifierItem con `ksni`, hilo propio → `async_channel` → hilo de GTK), opción `show_tray_icon` |
 | `src/ui/theme.rs` | contraste WCAG, paleta de etiquetas clara/oscura según el tema, CSS de la ventana |
 | `src/ui/icons.rs` | icono propio o, si no está instalado, el genérico del tema |

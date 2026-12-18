@@ -78,7 +78,7 @@ Canela pone su icono en el panel de Cinnamon: **clic** abre el historial; el **m
 
 ## Acciones personalizadas
 
-En el menú de cada elemento (clic derecho) aparecen acciones que puedes definir en `config.toml`. La que marques `default = true` reemplaza a la acción por defecto de Ctrl+Enter. Vienen de ejemplo: buscar en la web, abrir en el editor de texto, formatear JSON y código QR (este último necesita `sudo apt install qrencode`).
+En el menú de cada elemento (clic derecho) aparecen acciones que puedes crear, cambiar, ordenar y borrar en **Preferencias → Acciones**. Las que marques para Ctrl+Enter reemplazan a la acción por defecto. También se pueden editar a mano en `config.toml`. Vienen de ejemplo: buscar en la web, abrir en el editor de texto, formatear JSON y código QR (este último necesita `sudo apt install qrencode`).
 
 ```toml
 [[actions]]
@@ -91,7 +91,7 @@ stdin = false                  # true: el contenido va por la entrada estándar
 output = ""                    # "copy", "paste" o "image" para usar lo que imprime el programa
 ```
 
-Variables: `{text}`, `{text_url}` (codificado para URLs), `{path}` y `{uri}` (archivos e imágenes; `{uri}` también enlaces) y `{file}` (un archivo temporal con el texto). El comando se ejecuta **sin shell**: cada elemento de `command` es un argumento, así que el contenido copiado nunca se interpreta como código. Preferencias → Acciones muestra las tuyas y cuáles faltan por un programa no instalado.
+Variables: `{text}`, `{text_url}` (codificado para URLs), `{path}` y `{uri}` (archivos e imágenes; `{uri}` también enlaces) y `{file}` (un archivo temporal con el texto). El comando se ejecuta **sin shell**: cada elemento de `command` es un argumento, así que el contenido copiado nunca se interpreta como código. En Preferencias el comando se escribe en una línea, con comillas para los argumentos que llevan espacios, y se avisa si falta el programa.
 
 ## Línea de comandos y D-Bus
 
@@ -122,7 +122,7 @@ gdbus call --session --dest io.github.canela.Canela --object-path /io/github/can
 
 ## Configuración
 
-Menú ☰ → **Preferencias…** (o `canela --preferences`): General (incluye el **idioma** y si las pestañas muestran su nombre o solo el icono), Portapapeles, Emoji, Pegado, **Atajos** (cambiar los atajos globales: clic en el atajo y pulsa la combinación nueva), Acciones (qué son, cuáles hay y cómo se usan), Avanzado y **Acerca de** (versión, licencia y autor; también en el menú ☰). Todo se aplica al momento, salvo el idioma (al reiniciar).
+Menú ☰ → **Preferencias…** (o `canela --preferences`): General (incluye el **idioma** y si las pestañas muestran su nombre o solo el icono), Portapapeles, Emoji, Pegado, **Atajos** (cambiar los atajos globales: clic en el atajo y pulsa la combinación nueva), Acciones (crearlas, cambiarlas, ordenarlas y borrarlas), Avanzado y **Acerca de** (versión, licencia y autor; también en el menú ☰). Todo se aplica al momento, salvo el idioma (al reiniciar).
 
 Todo vive en `~/.config/canela/config.toml` (se crea solo): tamaño del historial, pegado automático y su demora, posición (`pointer`/`center`), tamaño de ventana, ocultar al perder el foco, tono de piel, versión máxima de emoji (según la fuente instalada), guardar imágenes, `language` (`auto`, `es`, `en`), `show_tab_labels` (nombres en las pestañas), `search_mode` (`fuzzy` por letras o `words` por palabras), la lista de terminales y cómo se pega en ellas (`terminal_paste`: `ctrl+shift+v`, `shift+insert` o `ctrl+v`; con Shift+Insert también se llena la selección primaria), las **apps excluidas** (`excluded_apps`: lo que copies desde ellas no se guarda, por clase de ventana; míralas con `xprop WM_CLASS`) y los atajos elegidos (`[shortcuts]`). Si lo editas a mano, Canela lo recarga solo; si queda con un error, conserva la configuración anterior.
 

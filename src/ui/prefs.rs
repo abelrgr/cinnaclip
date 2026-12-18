@@ -1,6 +1,9 @@
 //! Configuración en vivo: recarga en caliente de config.toml (3.2) y ventana de preferencias (3.1).
 use super::*;
 
+mod actions_page;
+pub(super) use actions_page::ActionsPage;
+
 impl App {
     /// Vigila config.toml y aplica los cambios sin reiniciar (también los que hace la propia
     /// ventana de preferencias, que solo escribe el archivo).
@@ -65,6 +68,13 @@ impl App {
                     "solo iconos"
                 }
             );
+        }
+        // Las acciones se ven en las preferencias: al cambiar (ahí o en el archivo), se rehace la lista.
+        if self.cfg.borrow().actions != old.actions {
+            let page = self.prefs.borrow().as_ref().map(|p| p.actions.clone());
+            if let Some(p) = page {
+                self.fill_actions(&p);
+            }
         }
         if tray != old.show_tray_icon {
             self.set_tray(tray);
@@ -611,83 +621,9 @@ impl App {
         let (g, f) = self.shortcuts_page(&win);
         add(&g, "atajos", tr("Atajos"), &f);
 
-        // ---- Acciones (Fase 5): qué son, cómo se usan y cuáles hay; se editan en config.toml ----
-        let g = page();
-        let intro = |text: &str| {
-            let l = gtk::Label::new(Some(text));
-            l.set_xalign(0.0);
-            l.set_line_wrap(true);
-            l.set_max_width_chars(60);
-            let r = next_row(&g);
-            g.attach(&l, 0, r, 2, 1);
-        };
-        intro(tr(
-            "Las acciones hacen algo con un elemento del historial usando otro programa: buscar el \
-             texto en la web, abrirlo en el editor, ordenar un JSON, convertirlo en código QR…",
-        ));
-        intro(tr(
-            "Para usarlas, abre el portapapeles, haz clic derecho sobre un elemento (o pulsa \
-             Shift+F10) y elige la acción. Las marcadas con Ctrl+Enter se ejecutan directamente \
-             con esa tecla.",
-        ));
-        let heading = gtk::Label::new(None);
-        heading.set_markup(&format!("<b>{}</b>", tr("Acciones disponibles")));
-        heading.set_xalign(0.0);
-        heading.set_margin_top(6);
-        let r = next_row(&g);
-        g.attach(&heading, 0, r, 2, 1);
-        for a in &cfg.actions {
-            let kinds = if a.kinds.is_empty() {
-                tr("cualquier elemento").to_string()
-            } else {
-                a.kinds
-                    .iter()
-                    .map(|k| crate::db::Kind::parse(k).label().to_lowercase())
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            };
-            let prog = a.command.first().cloned().unwrap_or_default();
-            let mut help = trf!("Aparece en: {}", kinds);
-            if !a.matches.is_empty() {
-                help.push_str(&trf!(" · solo si el texto coincide con «{}»", a.matches));
-            }
-            let missing = glib::find_program_in_path(&prog).is_none();
-            if missing {
-                help.push_str(&trf!(" · no disponible: falta instalar «{}»", prog));
-            }
-            let tag = gtk::Label::new(Some(if missing {
-                tr("no disponible")
-            } else if a.default {
-                "Ctrl+Enter"
-            } else {
-                tr("en el menú")
-            }));
-            tag.style_context().add_class("dim-label");
-            row(&g, &a.name, Some(&help), &tag);
-        }
-        if cfg.actions.is_empty() {
-            row(
-                &g,
-                tr("No hay acciones"),
-                Some(tr("Agrégalas en config.toml (botón de abajo).")),
-                &gtk::Label::new(None),
-            );
-        }
-        let edit = gtk::Button::with_label(tr("Editar acciones en config.toml"));
-        edit.connect_clicked(weak!(self, app, |_| app.open_config()));
-        block(
-            &g,
-            tr("Crear o cambiar acciones"),
-            tr(
-                "Cada acción es un bloque [[actions]] en config.toml con: name (nombre), kinds (tipos: \
-                text, code, link, color, image, file), matches (expresión regular opcional), command \
-                (programa y argumentos; nunca pasa por un shell), default (Ctrl+Enter), stdin y \
-                output (\"copy\", \"paste\" o \"image\"). Variables: {text}, {text_url}, {path}, \
-                {uri}, {file}. Los cambios se aplican al guardar el archivo.",
-            ),
-            &edit,
-        );
-        add(&g, "acciones", tr("Acciones"), edit.upcast_ref());
+        // ---- Acciones (Fase 5): lista editable ----
+        let (g, f, actions) = self.actions_page();
+        add(&g, "acciones", tr("Acciones"), &f);
 
         // ---- Avanzado ----
         let g = page();
@@ -742,6 +678,7 @@ impl App {
             window: win,
             stack,
             first: first.into_inner(),
+            actions,
         }
     }
 
