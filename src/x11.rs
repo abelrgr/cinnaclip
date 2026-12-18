@@ -45,7 +45,7 @@ fn atom(conn: &RustConnection, name: &str) -> Option<u32> {
         .map(|r| r.atom)
 }
 
-fn keycode(conn: &RustConnection, keysym: u32) -> Option<u8> {
+pub fn keycode(conn: &RustConnection, keysym: u32) -> Option<u8> {
     let setup = conn.setup();
     let (min, max) = (setup.min_keycode, setup.max_keycode);
     let reply = conn

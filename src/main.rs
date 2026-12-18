@@ -10,8 +10,10 @@ mod config;
 mod db;
 mod emoji;
 mod fuzzy;
+mod grab;
 mod i18n;
 mod migrate;
+mod sandbox;
 mod shortcuts;
 mod ui;
 mod x11;
@@ -207,15 +209,31 @@ fn welcome(app: &Rc<App>) {
         return;
     }
     let overrides = app.cfg.borrow().shortcuts.clone();
+    if !shortcuts::available() {
+        if sandbox::in_flatpak() {
+            sandbox::request_autostart();
+        }
+        let body = match app.start_grabs().as_deref() {
+            Ok([]) => welcome_shortcuts().to_string(),
+            Ok(taken) => trf!(
+                "Some shortcuts are used by another program: {}. Choose others in Preferences → \
+                 Shortcuts.",
+                taken
+                    .iter()
+                    .map(|(t, b)| format!("{t} ({})", shortcuts::pretty(b)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            Err(_) => create_by_hand().to_string(),
+        };
+        notify_welcome(app, &body);
+        return;
+    }
     let body = match shortcuts::current_exe()
         .ok_or_else(|| "no path".to_string())
         .and_then(|e| shortcuts::install(&e, &overrides))
     {
-        Ok(p) if p.conflicts.is_empty() => tr(
-            "Super+V opens the clipboard history, Super+Ctrl+V the emoji and Super+Ctrl+C the \
-                 characters.",
-        )
-        .to_string(),
+        Ok(p) if p.conflicts.is_empty() => welcome_shortcuts().to_string(),
         Ok(p) => {
             let names: Vec<String> = p
                 .conflicts
@@ -230,13 +248,27 @@ fn welcome(app: &Rc<App>) {
         }
         Err(e) => {
             debug!("first run: shortcuts not registered ({e})");
-            tr("Create a keyboard shortcut that runs “cinnaclip --clipboard” to open the history.")
-                .to_string()
+            create_by_hand().to_string()
         }
     };
+    notify_welcome(app, &body);
+}
+
+fn welcome_shortcuts() -> &'static str {
+    tr(
+        "Super+V opens the clipboard history, Super+Ctrl+V the emoji and Super+Ctrl+C the \
+         characters.",
+    )
+}
+
+fn create_by_hand() -> &'static str {
+    tr("Create a keyboard shortcut that runs “cinnaclip --clipboard” to open the history.")
+}
+
+fn notify_welcome(app: &Rc<App>, body: &str) {
     debug!("first run: {body}");
     let n = gio::Notification::new(tr("CinnaClip is ready"));
-    n.set_body(Some(&body));
+    n.set_body(Some(body));
     app.gtk_app.send_notification(Some("welcome"), &n);
 }
 
@@ -344,6 +376,15 @@ fn main() -> glib::ExitCode {
             return glib::ExitCode::SUCCESS;
         }
         // Shortcuts: they need neither the instance nor the display, only GSettings.
+        Some("--setup-shortcuts") if !shortcuts::available() => {
+            println!(
+                "  {}",
+                tr(
+                    "This isn't a Cinnamon session: CinnaClip listens for its shortcuts by itself while it is running."
+                )
+            );
+            return glib::ExitCode::SUCCESS;
+        }
         Some("--setup-shortcuts") => {
             let exe = args.get(1).cloned().or_else(shortcuts::current_exe);
             let Some(exe) = exe else {
@@ -377,6 +418,11 @@ fn main() -> glib::ExitCode {
         let app = App::new(gapp);
         if first_run {
             welcome(&app);
+        } else if !shortcuts::available()
+            && shortcuts::editable()
+            && let Err(e) = app.start_grabs()
+        {
+            debug!("grab: {e}");
         }
         clip::start(&app);
         add_actions(&app);

@@ -275,8 +275,19 @@ fn schema(id: &str) -> Option<gio::SettingsSchema> {
 }
 
 /// Is Cinnamon (its shortcut schemas) present on this system?
-pub fn available() -> bool {
+fn has_schemas() -> bool {
     schema(SCHEMA).is_some() && schema(CUSTOM_SCHEMA).is_some()
+}
+
+/// Is this a Cinnamon session, so that its settings take care of the shortcuts? Otherwise, see
+/// `grab.rs`. Having the schemas isn't enough: Cinnamon may be installed next to another desktop.
+pub fn available() -> bool {
+    has_schemas() && is_cinnamon(std::env::var("XDG_CURRENT_DESKTOP").ok().as_deref())
+}
+
+/// `XDG_CURRENT_DESKTOP`, for example "X-Cinnamon" or "XFCE". Unknown (ssh, a minimal session): yes.
+fn is_cinnamon(desktop: Option<&str>) -> bool {
+    desktop.is_none_or(|d| d.trim().is_empty() || d.to_ascii_lowercase().contains("cinnamon"))
 }
 
 /// Can it be used as part of the GSettings path? With an empty id or one with '/' the path would be
@@ -367,7 +378,7 @@ pub fn install(exe: &str, overrides: &Overrides) -> Result<Plan, String> {
 
 /// Removes CinnaClip's shortcuts, leaving the others alone.
 pub fn remove() -> Result<Plan, String> {
-    if !available() {
+    if !has_schemas() {
         return Err(tr("Cinnamon was not found (schema org.cinnamon.desktop.keybindings)").into());
     }
     let (list, customs, others) = read();
@@ -379,6 +390,14 @@ pub fn remove() -> Result<Plan, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn detects_cinnamon_sessions() {
+        assert!(is_cinnamon(Some("X-Cinnamon")));
+        assert!(is_cinnamon(Some("Cinnamon:GNOME")));
+        assert!(is_cinnamon(None) && is_cinnamon(Some("")));
+        assert!(!is_cinnamon(Some("XFCE")) && !is_cinnamon(Some("KDE")));
+    }
 
     fn c(id: &str, name: &str, command: &str, binding: &str) -> Custom {
         Custom {

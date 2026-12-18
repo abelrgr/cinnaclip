@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Other desktops:** outside Cinnamon (on X11), the global shortcuts now work by themselves while CinnaClip is running, and can be changed in Preferences. If another program already uses one, it says so.
+
 ## 0.1.1
 
 - **Updates:** the package now adds CinnaClip's signed apt repository, so new versions arrive through Mint's Update Manager with the rest of your updates. To turn it off, comment out the line in `/etc/apt/sources.list.d/cinnaclip.list`.

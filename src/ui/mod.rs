@@ -114,6 +114,8 @@ pub struct App {
     prefs: RefCell<Option<Prefs>>,
     /// Shortcut (index in `shortcuts::SHORTCUTS`) waiting for a new combination (3.3).
     capturing: Cell<Option<usize>>,
+    /// Shortcuts requested directly to X, outside Cinnamon (ADR-035).
+    grabs: RefCell<Option<crate::grab::Grabs>>,
     /// Panel icon (4.1), if it is on.
     tray: RefCell<Option<ksni::blocking::Handle<tray::CinnaClipTray>>>,
     // Emoji
@@ -637,6 +639,7 @@ impl App {
             reload_pending: Cell::new(false),
             prefs: RefCell::new(None),
             capturing: Cell::new(None),
+            grabs: RefCell::new(None),
             tray: RefCell::new(None),
             emoji_flow,
             emoji_scroll,
@@ -909,6 +912,34 @@ impl App {
             return;
         }
         self.show(mode);
+    }
+
+    /// Outside Cinnamon: listens for the shortcuts (again, if they or the keyboard changed). Returns
+    /// those another program already has.
+    pub fn start_grabs(self: &Rc<Self>) -> Result<Vec<(String, String)>, String> {
+        self.grabs.replace(None); // first release the previous ones, or they would be "taken"
+        let w = Rc::downgrade(self);
+        let (grabs, taken) = crate::grab::start(&self.cfg.borrow().shortcuts, move |signal| {
+            let w = w.clone();
+            // In the next turn of the loop: the action may replace the source that is calling.
+            glib::idle_add_local_once(move || {
+                let Some(app) = w.upgrade() else { return };
+                match signal {
+                    crate::grab::Signal::Pressed("--clipboard") => app.toggle(Mode::Clipboard),
+                    crate::grab::Signal::Pressed("--emoji") => app.toggle(Mode::Emoji),
+                    crate::grab::Signal::Pressed("--chars") => app.toggle(Mode::Chars),
+                    crate::grab::Signal::Pressed("--incognito") => {
+                        app.set_incognito(!app.incognito.get())
+                    }
+                    crate::grab::Signal::Pressed(_) => {}
+                    crate::grab::Signal::KeyboardChanged => {
+                        let _ = app.start_grabs();
+                    }
+                }
+            });
+        })?;
+        *self.grabs.borrow_mut() = Some(grabs);
+        Ok(taken)
     }
 
     pub fn show(self: &Rc<Self>, mode: Mode) {

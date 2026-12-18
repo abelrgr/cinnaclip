@@ -1,6 +1,6 @@
 # CinnaClip
 
-Clipboard manager, emoji picker and character map for **Linux Mint / Cinnamon**.
+Clipboard manager, emoji picker and character map for **Linux Mint / Cinnamon**. It also runs on other X11 desktops, though it is less tested there.
 It does the same as [Glyphous](https://github.com/supSugam/glyphous) (which is a GNOME Shell extension and doesn't work on Cinnamon), but as a native app in **Rust + GTK3**: a single ~6 MB binary, ~20 MB of real RAM (PSS) and about 35 ms to open.
 
 > CinnaClip = Cinnamon + clipboard. It was called Canela until December 2026; the installer keeps the history and settings from that version.
@@ -31,7 +31,7 @@ The installer (no root, everything in your user account):
 - installs `build-essential pkg-config libgtk-3-dev` if missing (asks for sudo) and builds with `cargo build --profile dist`
 - copies the binary to `~/.local/bin/cinnaclip`
 - creates the menu entry and the autostart at login
-- registers the shortcuts in Cinnamon (System Settings → Keyboard → Shortcuts → Custom Shortcuts). If another shortcut already uses a combination, it doesn't overwrite it: it tells you so you can choose another one
+- registers the shortcuts in Cinnamon (System Settings → Keyboard → Shortcuts → Custom Shortcuts). If another shortcut already uses a combination, it doesn't overwrite it: it tells you so you can choose another one. In other desktops, CinnaClip listens for them by itself while it is running
 - leaves it running in the background
 
 To build by hand: `sudo apt install build-essential pkg-config libgtk-3-dev` + [Rust](https://rustup.rs), then `cargo build --release`.

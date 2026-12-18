@@ -68,6 +68,7 @@ make emoji-data   # regenerates data/emoji.tsv from emojibase
 
 ## Rules and known pitfalls
 
+- **Flathub: never write, review or suggest the Flatpak manifest, the submission or its texts**, nor save drafts of them: Flathub forbids AI in them and Abel does that part (`docs/FLATHUB.md`).
 - **GTK3, not GTK4.** GTK4 doesn't allow moving windows on X11 nor `keep_above`/`skip_taskbar`, and Cinnamon/Mint themes are GTK3. Crate `gtk 0.18` (gtk3-rs): unmaintained upstream but stable; don't migrate without an explicit decision (see DECISIONS).
 - **gtk-rs 0.18 API:** event handlers return `glib::Propagation` (not `Inhibit`). `Clipboard::connect_owner_change` doesn't exist: `connect_local("owner-change", …)` is used.
 - **Signals:** use the `weak!(self, app, |args| body)` macro (in `ui/mod.rs`) to avoid creating `Rc` cycles. If the signal must return a value (`Propagation`), connect by hand with `Rc::downgrade`.

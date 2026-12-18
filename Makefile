@@ -44,6 +44,7 @@ e2e: release
 	scripts/e2e.sh $(BIN_RELEASE)
 	scripts/hidpi-test.sh $(BIN_RELEASE)
 	scripts/return-test.sh $(BIN_RELEASE)
+	scripts/desktops-test.sh $(BIN_RELEASE)
 
 focus: build
 	scripts/focus-test.sh 20

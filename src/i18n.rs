@@ -132,6 +132,23 @@ const ES: &[(&str, &str)] = &[
     ("CinnaClip: character map", "CinnaClip: mapa de caracteres"),
     ("CinnaClip: incognito mode", "CinnaClip: modo incógnito"),
     ("No shortcut", "Sin atajo"),
+    ("another program", "otro programa"),
+    (
+        "Shortcuts apply right away, and work while CinnaClip is running.",
+        "Los atajos se aplican al momento y funcionan mientras CinnaClip está abierta.",
+    ),
+    (
+        "This isn't a Cinnamon session: CinnaClip listens for its shortcuts by itself while it is running.",
+        "Esta no es una sesión de Cinnamon: CinnaClip escucha sus atajos por su cuenta mientras está abierta.",
+    ),
+    (
+        "Some shortcuts are used by another program: {}. Choose others in Preferences → Shortcuts.",
+        "Otro programa usa algunos atajos: {}. Elige otros en Preferencias → Atajos.",
+    ),
+    (
+        "To save what you copy, CinnaClip has to be running.",
+        "Para guardar lo que copias, CinnaClip tiene que estar abierta.",
+    ),
     ("“{}”", "«{}»"),
     ("empty shortcut", "atajo vacío"),
     (
@@ -613,8 +630,8 @@ const ES: &[(&str, &str)] = &[
     ("About {}", "Acerca de {}"),
     ("Version {}", "Versión {}"),
     (
-        "Clipboard history, emoji and character map for Linux Mint / Cinnamon.",
-        "Historial del portapapeles, emoji y mapa de caracteres para Linux Mint / Cinnamon.",
+        "Clipboard history, emoji and character map for Linux Mint / Cinnamon and other X11 desktops.",
+        "Historial del portapapeles, emoji y mapa de caracteres para Linux Mint / Cinnamon y otros escritorios X11.",
     ),
     (
         "Free software, licensed under the GPL 3.0 or later.",
@@ -640,10 +657,6 @@ const ES: &[(&str, &str)] = &[
     (
         "Back to the default shortcuts",
         "Volver a los atajos por defecto",
-    ),
-    (
-        "Cinnamon was not found: create the shortcuts by hand in your desktop with “cinnaclip --clipboard”, etc.",
-        "No se encontró Cinnamon: crea los atajos a mano en tu escritorio con «cinnaclip --clipboard», etc.",
     ),
     (
         "The development build doesn't change your session's shortcuts (they would point to target/debug).",

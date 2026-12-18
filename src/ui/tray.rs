@@ -120,7 +120,8 @@ impl App {
             incognito: self.incognito.get(),
             tx,
         };
-        match tray.spawn() {
+        // Flatpak doesn't let an app own the usual name of these icons; panels accept it without one.
+        match tray.disable_dbus_name(crate::sandbox::in_flatpak()).spawn() {
             Ok(h) => {
                 *self.tray.borrow_mut() = Some(h);
                 crate::debug!("panel: icon registered");

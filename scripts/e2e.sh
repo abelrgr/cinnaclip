@@ -30,7 +30,7 @@ export HOME="$SANDBOX" XDG_DATA_HOME="$SANDBOX/data" XDG_CONFIG_HOME="$SANDBOX/c
 export XDG_RUNTIME_DIR="$SANDBOX/run"
 export CANBERRA_DRIVER=null  # the test sounds (6.6) never reach the speakers
 # Language "auto" → English, whatever the session uses: the checks look for English texts.
-export LANGUAGE=en
+export LANGUAGE=en XDG_CURRENT_DESKTOP=X-Cinnamon
 mkdir -p "$OUT" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
 case "$BIN" in
   */debug/*) DB="$XDG_DATA_HOME/cinnaclip-dev/history.db"; CFG="$XDG_CONFIG_HOME/cinnaclip-dev/config.toml" ;;

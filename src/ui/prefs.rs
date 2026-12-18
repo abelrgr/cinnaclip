@@ -285,7 +285,9 @@ fn about_page() -> (gtk::Grid, gtk::Widget) {
     ));
     label(&trf!("Version {}", env!("CARGO_PKG_VERSION")), true);
     label(
-        tr("Clipboard history, emoji and character map for Linux Mint / Cinnamon."),
+        tr(
+            "Clipboard history, emoji and character map for Linux Mint / Cinnamon and other X11 desktops.",
+        ),
         false,
     );
     label(
@@ -800,7 +802,7 @@ impl App {
         let status = gtk::Label::new(None);
         status.set_xalign(0.0);
         status.set_line_wrap(true);
-        let editable = crate::shortcuts::editable() && crate::shortcuts::available();
+        let editable = crate::shortcuts::editable();
         let mut buttons = Vec::new();
         for (i, (title, flag, _)) in crate::shortcuts::SHORTCUTS.iter().enumerate() {
             let current = crate::shortcuts::binding_for(flag, &self.cfg.borrow().shortcuts);
@@ -824,15 +826,14 @@ impl App {
         reset.set_sensitive(editable);
         row(&g, "", None, &reset);
         cell(&g, &status, true);
-        if !crate::shortcuts::available() {
-            status.set_text(tr(
-                "Cinnamon was not found: create the shortcuts by hand in your desktop with “cinnaclip \
-                 --clipboard”, etc.",
-            ));
-        } else if !crate::shortcuts::editable() {
+        if !crate::shortcuts::editable() {
             status.set_text(tr(
                 "The development build doesn't change your session's shortcuts (they would point \
                  to target/debug).",
+            ));
+        } else if !crate::shortcuts::available() {
+            status.set_text(tr(
+                "Shortcuts apply right away, and work while CinnaClip is running.",
             ));
         } else {
             status.set_text(tr(
@@ -919,7 +920,25 @@ impl App {
 
     /// Registers all the shortcuts again with the chosen ones (idempotent) and reports it in
     /// `status`.
-    fn apply_shortcuts(&self, status: &gtk::Label) {
+    fn apply_shortcuts(self: &Rc<Self>, status: &gtk::Label) {
+        if !crate::shortcuts::available() {
+            status.set_text(&match self.start_grabs() {
+                Ok(taken) if taken.is_empty() => tr("Shortcuts updated.").to_string(),
+                Ok(taken) => trf!(
+                    "Shortcuts updated, except: {}",
+                    taken
+                        .iter()
+                        .map(|(t, b)| {
+                            let key = crate::shortcuts::pretty(b);
+                            trf!("{} ({}, used by {})", t, key, tr("another program"))
+                        })
+                        .collect::<Vec<_>>()
+                        .join("; ")
+                ),
+                Err(e) => trf!("Could not update the shortcuts: {}", e),
+            });
+            return;
+        }
         let overrides = self.cfg.borrow().shortcuts.clone();
         let r = crate::shortcuts::current_exe()
             .ok_or_else(|| tr("no path to the binary").to_string())

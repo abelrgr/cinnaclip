@@ -5,11 +5,19 @@
 ## Current state
 
 - **Active phase:** 7 — Distribution (Phase 1 with manual tests pending; Phases 2 to 6 done)
-- **Next task:** 7.6 prepare for Flathub (ADR-033). Pending by hand: 1.1, 1.2, 1.5 (live theme change), 1.6 (`make memlog`) and the welcome of 2.3; see the log
+- **Next task:** none active: use it, collect problems, and 7.7 (Abel) when there is some history. Pending by hand: 1.1, 1.2, 1.5 (live theme change), 1.6 (`make memlog`) and the welcome of 2.3; see the log
 - **Version:** 0.1.1
-- `make check`: ✅ (90 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb-test`: ✅ (12 checks in a clean Ubuntu 24.04)
+- `make check`: ✅ (93 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb-test`: ✅ (12 checks in a clean Ubuntu 24.04)
 
 ## Log
+
+### 2026-12-18 — 7.6 Other desktops and Flatpak ✅
+**Done**
+- Own global shortcuts outside Cinnamon (`src/grab.rs`, ADR-035), editable in Preferences. `scripts/desktops-test.sh` (in `make e2e`): 11 checks with each window manager installed; here, Openbox, Metacity and Muffin.
+- Inside Flatpak (throwaway installation, GNOME 50 runtime): history, pasting, emoji, actions, panel icon and autostart work. What is left is in `docs/FLATHUB.md`.
+
+**Manual checks pending**
+- A real Xfce or MATE session.
 
 ### 2026-12-18 — 7.4 evaluated and 7.5: apt repository, released with 0.1.1 ✅
 **Done**
