@@ -29,6 +29,8 @@ pub struct Config {
     pub ignore_secrets: bool,
     /// Texts larger than this (in bytes) are not saved.
     pub max_text_bytes: usize,
+    /// Save the formatting of the text too (bold, links, tables) and paste with it.
+    pub keep_formatting: bool,
     /// Save copied images.
     pub save_images: bool,
     /// History search: "fuzzy" (by letters, in order even if others are missing) or "words" (each
@@ -74,6 +76,7 @@ impl Default for Config {
             emoji_max_version: 15.1,
             ignore_secrets: true,
             max_text_bytes: 1_000_000,
+            keep_formatting: true,
             save_images: true,
             terminal_paste: "ctrl+shift+v".into(),
             search_mode: "fuzzy".into(),

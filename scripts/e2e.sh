@@ -242,6 +242,27 @@ sleep 0.6; kill "$XC"; sleep 1
 check "with keep_clipboard = false it is not restored" "$(clip)" ""
 sed -i 's/^keep_clipboard = .*/keep_clipboard = true/' "$CFG"; sleep 1.2
 
+echo "Text formatting"
+html() { xclip -selection clipboard -t text/html -o 2>/dev/null | sed 's/<meta[^>]*>//'; }
+rich() { scripts/e2e/rich.py "$1" "$2" 2>/dev/null & sleep 1; }
+saved_html() { sqlite3 "$DB" "select count(*) from items where content = '$1' and html is not null"; }
+rich "piñata bold" "<p>piñata <b>bold</b></p>"
+check "the formatting is saved with the text" "$(saved_html 'piñata bold')" "1"
+copy "something else"
+"$BIN" --clipboard; sleep 0.6; shot 15-formatting; xdotool key Down Return; sleep 0.8
+check "Enter: pastes with formatting" "$(html)" "<p>piñata <b>bold</b></p>"
+check "and as text for the apps that want text" "$(clip)" "piñata bold"
+check "pasting it keeps its formatting in the history" "$(saved_html 'piñata bold')" "1"
+"$BIN" --clipboard; sleep 0.6; xdotool key shift+Return; sleep 0.8
+check "Shift+Enter: without formatting" "$(clip)|$(html)" "piñata bold|"
+check "and the item still has it" "$(saved_html 'piñata bold')" "1"
+copy "piñata bold"
+check "copied again as plain text: it loses it" "$(saved_html 'piñata bold')" "0"
+sed -i 's/^keep_formatting = .*/keep_formatting = false/' "$CFG"; sleep 1.2
+rich "no format" "<b>no format</b>"
+check "with keep_formatting = false only the text is saved" "$(saved_html 'no format') $(clip)" "0 no format"
+sed -i 's/^keep_formatting = .*/keep_formatting = true/' "$CFG"; sleep 1.2
+
 echo "Incognito"
 "$BIN" --incognito; sleep 0.3
 copy "secret incognito"

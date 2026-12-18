@@ -77,6 +77,8 @@ pub struct Item {
     pub pinned: bool,
     pub tag: Option<u8>,
     pub created: i64,
+    /// Its formatting was saved too; `Db::html` reads it (it can be large).
+    pub rich: bool,
 }
 
 /// Pinned items first; within each group the order (by date) is kept, so an item goes back to its
@@ -140,6 +142,8 @@ const MIGRATIONS: &[&str] = &[
         value TEXT NOT NULL,
         added INTEGER NOT NULL,
         PRIMARY KEY(kind, value));",
+    // 3 — the formatting (HTML) that came with the text, if any (ADR-037)
+    "ALTER TABLE items ADD COLUMN html TEXT;",
 ];
 
 /// `~/.local/share/cinnaclip` (or `cinnaclip-dev` in debug builds).
@@ -176,14 +180,29 @@ impl Db {
     }
 
     /// Inserts it or, if it already exists (same hash), moves it to the top. Returns the id.
-    pub fn add(&self, kind: Kind, content: &str, hash: &str) -> rusqlite::Result<i64> {
+    pub fn add(
+        &self,
+        kind: Kind,
+        content: &str,
+        hash: &str,
+        html: Option<&str>,
+    ) -> rusqlite::Result<i64> {
+        // The same text copied again: the formatting of the latest copy is the one that counts.
         self.conn.execute(
-            "INSERT INTO items(kind, content, hash, created) VALUES(?1, ?2, ?3, ?4)
-             ON CONFLICT(hash) DO UPDATE SET created = excluded.created",
-            params![kind.as_str(), content, hash, now_ms()],
+            "INSERT INTO items(kind, content, hash, created, html) VALUES(?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(hash) DO UPDATE SET created = excluded.created, html = excluded.html",
+            params![kind.as_str(), content, hash, now_ms(), html],
         )?;
         self.conn
             .query_row("SELECT id FROM items WHERE hash = ?1", [hash], |r| r.get(0))
+    }
+
+    /// Formatting saved with the item, if any.
+    pub fn html(&self, id: i64) -> Option<String> {
+        self.conn
+            .query_row("SELECT html FROM items WHERE id = ?1", [id], |r| r.get(0))
+            .ok()
+            .flatten()
     }
 
     pub fn exists(&self, hash: &str) -> bool {
@@ -196,8 +215,9 @@ impl Db {
     }
 
     pub fn list(&self, f: &Filter, limit: u32) -> Vec<Item> {
-        let mut sql =
-            String::from("SELECT id, kind, content, pinned, tag, created FROM items WHERE 1=1");
+        let mut sql = String::from(
+            "SELECT id, kind, content, pinned, tag, created, html IS NOT NULL FROM items WHERE 1=1",
+        );
         let mut args: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();
         let q = f.query.trim();
         if !q.is_empty() {
@@ -233,6 +253,7 @@ impl Db {
                     pinned: r.get::<_, i64>(3)? != 0,
                     tag: r.get::<_, Option<i64>>(4)?.map(|t| t as u8),
                     created: r.get(5)?,
+                    rich: r.get(6)?,
                 })
             },
         );
@@ -387,7 +408,7 @@ mod tests {
     }
 
     fn add(db: &Db, kind: Kind, s: &str) -> i64 {
-        db.add(kind, s, &hash(s.as_bytes())).unwrap()
+        db.add(kind, s, &hash(s.as_bytes()), None).unwrap()
     }
 
     #[test]
@@ -431,6 +452,21 @@ mod tests {
     }
 
     #[test]
+    fn keeps_the_formatting_of_the_latest_copy() {
+        let d = TmpDir::new();
+        let db = Db::open_at(&d.0).unwrap();
+        let h = hash(b"hi");
+        let id = db.add(Kind::Text, "hi", &h, Some("<b>hi</b>")).unwrap();
+        assert!(db.list(&Filter::default(), 1)[0].rich);
+        assert_eq!(db.html(id).as_deref(), Some("<b>hi</b>"));
+        db.touch(id);
+        assert!(db.html(id).is_some());
+        assert_eq!(db.add(Kind::Text, "hi", &h, None).unwrap(), id);
+        assert!(!db.list(&Filter::default(), 1)[0].rich);
+        assert_eq!(db.html(id), None);
+    }
+
+    #[test]
     fn deduplicates_and_moves_to_the_top() {
         let d = TmpDir::new();
         let db = Db::open_at(&d.0).unwrap();
@@ -450,7 +486,8 @@ mod tests {
         let db = Db::open_at(&d.0).unwrap();
         let link = add(&db, Kind::Link, "https://x.org/100%_real");
         add(&db, Kind::Text, "hello world");
-        db.add(Kind::Image, "/tmp/hello.png", "img-1").unwrap();
+        db.add(Kind::Image, "/tmp/hello.png", "img-1", None)
+            .unwrap();
         let q = |f: Filter| db.list(&f, 10).len();
         assert_eq!(
             q(Filter {
@@ -529,7 +566,7 @@ mod tests {
         let png = db.images_dir.join("x.png");
         std::fs::write(&png, b"png").unwrap();
         let id = db
-            .add(Kind::Image, &png.to_string_lossy(), "img-x")
+            .add(Kind::Image, &png.to_string_lossy(), "img-x", None)
             .unwrap();
         db.delete(id);
         assert!(!png.exists());

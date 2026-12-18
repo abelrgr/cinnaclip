@@ -571,6 +571,19 @@ impl App {
             }),
             &sounds,
         );
+        let formatting = switch(cfg.keep_formatting);
+        formatting.connect_active_notify(weak!(self, app, |s| {
+            let v = s.is_active();
+            app.update_cfg(|c| c.keep_formatting = v);
+        }));
+        row(
+            &copying,
+            tr("Keep text formatting"),
+            Some(tr(
+                "Bold, links, tables… Shift+Enter pastes without formatting.",
+            )),
+            &formatting,
+        );
         let imgs = switch(cfg.save_images);
         imgs.connect_active_notify(weak!(self, app, |s| {
             let v = s.is_active();

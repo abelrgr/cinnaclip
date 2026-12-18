@@ -180,3 +180,8 @@ See recipe 10 of `EXTENDING.md` to rename it.
 **Context:** the GPL was a provisional choice, pending Abel's confirmation.
 **Decision:** MIT, chosen by Abel, the only author. Checked before changing it: no code was copied from Glyphous, Copyous or Pano, and every dependency allows it (MIT, Apache-2.0, BSD, Unlicense, and `nucleo-matcher`, MPL-2.0, used unmodified).
 **Consequences:** anyone can reuse the code, also in closed programs, if they keep the notice. Versions 0.1.0 and 0.1.1 stay under the GPL for those who received them. New dependencies can't be GPL.
+
+### ADR-037 · Keep the formatting of copied text
+**Context:** the history kept only the text: pasting from it lost bold, links and tables, something that the Windows history does keep.
+**Decision:** next to the text, save the HTML that the source app offers (column `html`, migration 3) and offer both when pasting: each app takes the one it wants, as in a normal copy. Enter pastes with formatting and Shift+Enter without it. On by default (`keep_formatting`). Items are still identified by their text: copying the same text again replaces its formatting, or removes it if the new copy has none. Only HTML: it is what browsers and office suites share; RTF and each suite's own formats are left out.
+**Consequences:** the database grows with the HTML; if it exceeds `max_text_bytes`, only the text is saved. What suites keep only in their own format (formulas, for example) is lost. Search and actions still work on the text.

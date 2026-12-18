@@ -75,8 +75,9 @@ mod tests {
             let db = Db::open_at(&p("data/canela")).unwrap();
             let png = db.images_dir.join("a.png");
             std::fs::write(&png, "png").unwrap();
-            db.add(Kind::Image, png.to_str().unwrap(), "h1").unwrap();
-            db.add(Kind::Text, "/data/canela/images/a.png", "h2")
+            db.add(Kind::Image, png.to_str().unwrap(), "h1", None)
+                .unwrap();
+            db.add(Kind::Text, "/data/canela/images/a.png", "h2", None)
                 .unwrap();
         }
         let go = || {

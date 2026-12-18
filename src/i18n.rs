@@ -334,6 +334,16 @@ const ES: &[(&str, &str)] = &[
         "Paste as text (paths)  ·  Shift+Enter",
         "Pegar como texto (rutas)  ·  Shift+Enter",
     ),
+    (
+        "Paste without formatting  ·  Shift+Enter",
+        "Pegar sin formato  ·  Shift+Enter",
+    ),
+    ("{} with formatting", "{} con formato"),
+    ("Keep text formatting", "Conservar el formato del texto"),
+    (
+        "Bold, links, tables… Shift+Enter pastes without formatting.",
+        "Negritas, enlaces, tablas… Shift+Enter pega sin formato.",
+    ),
     ("Unpin", "Quitar fijado"),
     ("Pin", "Fijar"),
     ("No tag", "Sin etiqueta"),

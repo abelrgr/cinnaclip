@@ -244,6 +244,10 @@ impl App {
         hb.pack_end(&idx, false, false, 0);
 
         let mut subtitle = item.kind.label().to_string();
+        let rich = item.rich && self.cfg.borrow().keep_formatting;
+        if rich {
+            subtitle = trf!("{} with formatting", subtitle);
+        }
         match item.kind {
             Kind::Color => {
                 let da = gtk::DrawingArea::new();
@@ -423,8 +427,13 @@ impl App {
                 }
             });
         }
-        if matches!(item.kind, Kind::File | Kind::Image) {
-            let b = button(tr("Paste as text (paths)  ·  Shift+Enter"));
+        let rich = item.rich && self.cfg.borrow().keep_formatting;
+        if rich || matches!(item.kind, Kind::File | Kind::Image) {
+            let b = button(if rich {
+                tr("Paste without formatting  ·  Shift+Enter")
+            } else {
+                tr("Paste as text (paths)  ·  Shift+Enter")
+            });
             let w = Rc::downgrade(self);
             let p = pop.clone();
             b.connect_clicked(move |_| {
@@ -500,6 +509,13 @@ impl App {
         pop.popup();
     }
 
+    /// The item's formatting, unless the user turned it off.
+    fn saved_html(&self, item: &Item) -> Option<String> {
+        (item.rich && self.cfg.borrow().keep_formatting)
+            .then(|| self.db.html(item.id))
+            .flatten()
+    }
+
     pub(super) fn copy_item(&self, item: &Item) {
         let cb = Self::clipboard();
         match item.kind {
@@ -547,7 +563,36 @@ impl App {
                     }
                 });
             }
-            _ => cb.set_text(&item.content),
+            _ => match self.saved_html(item) {
+                Some(html) => {
+                    let (text, html_info) = (item.content.clone(), 0);
+                    let mut targets = vec![gtk::TargetEntry::new(
+                        clip::HTML,
+                        gtk::TargetFlags::empty(),
+                        html_info,
+                    )];
+                    // The names each app may use to ask for the plain text.
+                    targets.extend(
+                        [
+                            "UTF8_STRING",
+                            "text/plain;charset=utf-8",
+                            "text/plain",
+                            "STRING",
+                            "TEXT",
+                            "COMPOUND_TEXT",
+                        ]
+                        .map(|t| gtk::TargetEntry::new(t, gtk::TargetFlags::empty(), 1)),
+                    );
+                    cb.set_with_data(&targets, move |_, sd, info| {
+                        if info == html_info {
+                            sd.set(&gdk::Atom::intern(clip::HTML), 8, html.as_bytes());
+                        } else {
+                            sd.set_text(&text);
+                        }
+                    });
+                }
+                None => cb.set_text(&item.content),
+            },
         }
     }
 
@@ -756,8 +801,8 @@ impl App {
         self.gtk_app.send_notification(Some("action"), &n);
     }
 
-    /// Shift+Enter (6.2): paste as plain text. What is saved is already text, except files (their
-    /// paths are pasted, one per line) and images (the path of the saved PNG).
+    /// Shift+Enter (6.2): paste as plain text: without the formatting of the text; files, as their
+    /// paths (one per line), and images, as the path of the saved PNG.
     pub(super) fn activate_plain(self: &Rc<Self>, index: usize) {
         let Some(item) = self.items.borrow().get(index).cloned() else {
             return;

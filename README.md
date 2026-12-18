@@ -97,7 +97,7 @@ CinnaClip puts its icon in the Cinnamon panel: a **click** opens the history; th
 | Inside the window | |
 |---|---|
 | Enter | Copy (and paste) |
-| Shift+Enter | Paste as plain text (files and images: their path) |
+| Shift+Enter | Paste as plain text, without formatting (files and images: their path) |
 | Space (hold) | Large preview (image or full text) |
 | Ctrl+Enter | Default action · in characters: copy the U+XXXX code |
 | ↑ ↓ PgUp PgDn | Move |

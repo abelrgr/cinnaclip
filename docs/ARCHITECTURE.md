@@ -27,9 +27,9 @@ A single binary, two roles:
 1. GTK emits `owner-change` on `CLIPBOARD` when another app copies something (XFixes).
 2. If in incognito → nothing.
 3. The `TARGETS` are requested (async). If they include `x-kde-passwordManagerHint` and `ignore_secrets` → nothing.
-4. Priority: `text/uri-list` or `x-special/gnome-copied-files` → **File** (only `file://` URIs); `image/*` without text → **Image** (PNG in `images/`, hash of the pixels); text → `detect_kind` (Color › Link › Code › Text).
+4. Priority: `text/uri-list` or `x-special/gnome-copied-files` → **File** (only `file://` URIs); `image/*` without text → **Image** (PNG in `images/`, hash of the pixels); text → `detect_kind` (Color › Link › Code › Text). If the source also offers `text/html` and `keep_formatting` is on, that HTML is requested next and saved in `items.html`, converted to UTF-8 (`decode_html`).
 5. If the text matches `ignore_next` (the app itself copied it from emoji/characters) → it is discarded.
-6. `db.add` upserts by hash: if it already existed, only its date is bumped (the item goes back to the top). Then `prune(max_history)`.
+6. `db.add` upserts by hash: if it already existed, its date is bumped (the item goes back to the top) and its formatting is the one of the latest copy. Then `prune(max_history)`.
 7. If the window is visible, it is refreshed on `idle`.
 
 ### Opening the window (`ui/mod.rs`)
@@ -42,6 +42,8 @@ A single binary, two roles:
 `activate_clip / activate_emoji / activate_char` → put the content on the clipboard (the app becomes the owner; the content stays available while it runs) → `finish(paste)`: hides the window and, if `auto_paste`, after `paste_delay_ms` calls `x11::send_paste`, which looks at the `WM_CLASS` of the active window and sends Ctrl+V or, in terminals, the `terminal_paste` combination (with Shift+Insert it first copies the text to the primary selection).
 
 Files: they are published with `x-special/gnome-copied-files` + `text/uri-list` + text, so that Nemo pastes them as files.
+
+Text with formatting: `text/html` + text, and the target app chooses. Shift+Enter (`activate_plain`) publishes only the text.
 
 ## Data model
 

@@ -4,6 +4,42 @@ use crate::ui::App;
 use gtk::prelude::*;
 use gtk::{gdk, glib};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+/// Clipboard format that carries the formatting of a text.
+pub const HTML: &str = "text/html";
+/// How many times the clipboard has changed (to notice a change between two requests).
+static CHANGES: AtomicU32 = AtomicU32::new(0);
+
+/// HTML from the clipboard → UTF-8 text. Firefox sends it in UTF-16. The encoding is declared at the
+/// beginning, like Chrome does: without it, some apps read the accents wrong.
+pub fn decode_html(data: &[u8]) -> Option<String> {
+    let utf16 = |skip: usize, read: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = data[skip..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| read(*c))
+            .collect();
+        String::from_utf16_lossy(&units)
+    };
+    let text = match data {
+        [0xff, 0xfe, ..] => utf16(2, u16::from_le_bytes),
+        [0xfe, 0xff, ..] => utf16(2, u16::from_be_bytes),
+        [_, 0, ..] => utf16(0, u16::from_le_bytes),
+        _ => String::from_utf8(data.to_vec()).ok()?,
+    };
+    let text = text.trim_matches(['\0', '\u{feff}']);
+    if text.trim().is_empty() {
+        return None;
+    }
+    if text.to_ascii_lowercase().contains("charset=") {
+        return Some(text.to_string());
+    }
+    Some(format!(
+        "<meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">{text}"
+    ))
+}
 
 pub fn is_color(t: &str) -> bool {
     let t = t.trim();
@@ -157,6 +193,7 @@ pub fn start(app: &Rc<App>) {
                     gdk::OwnerChange::Destroy | gdk::OwnerChange::Close
                 )
             });
+        CHANGES.fetch_add(1, Ordering::Relaxed);
         if let Some(app) = app.upgrade() {
             if gone {
                 owner_gone(&app);
@@ -237,7 +274,13 @@ fn on_change(app: &Rc<App>) {
                 let uris: Vec<String> = uris.iter().map(|u| u.to_string()).collect();
                 if !uris.is_empty() && uris.iter().all(|u| u.starts_with("file://")) {
                     let content = uris.join("\n");
-                    store(&app, Kind::File, &content, &db::hash(content.as_bytes()));
+                    store(
+                        &app,
+                        Kind::File,
+                        &content,
+                        &db::hash(content.as_bytes()),
+                        None,
+                    );
                 }
             });
         } else if has_image && !has_text {
@@ -250,17 +293,19 @@ fn on_change(app: &Rc<App>) {
                 let bytes = pb.read_pixel_bytes();
                 let h = format!("img-{}", db::hash(&bytes));
                 if app.db.exists(&h) {
-                    store(&app, Kind::Image, "", &h);
+                    store(&app, Kind::Image, "", &h, None);
                     return;
                 }
                 let path = app.db.images_dir.join(format!("{h}.png"));
                 if pb.savev(&path, "png", &[]).is_ok() {
-                    store(&app, Kind::Image, &path.to_string_lossy(), &h);
+                    store(&app, Kind::Image, &path.to_string_lossy(), &h, None);
                 }
             });
         } else if has_text {
             let app = app.clone();
-            cb.request_text(move |_, text| {
+            let has_html = app.cfg.borrow().keep_formatting && has(HTML);
+            let change = CHANGES.load(Ordering::Relaxed);
+            cb.request_text(move |cb, text| {
                 let Some(text) = text else { return };
                 if text.trim().is_empty() || text.len() > app.cfg.borrow().max_text_bytes {
                     return;
@@ -270,21 +315,34 @@ fn on_change(app: &Rc<App>) {
                 if app.ignore_next.borrow_mut().take().as_deref() == Some(text) {
                     return;
                 }
-                store(&app, detect_kind(text), text, &db::hash(text.as_bytes()));
+                let (kind, text) = (detect_kind(text), text.to_string());
+                let hash = db::hash(text.as_bytes());
+                if !has_html {
+                    return store(&app, kind, &text, &hash, None);
+                }
+                let app = app.clone();
+                cb.request_contents(&gdk::Atom::intern(HTML), move |_, sd| {
+                    // If something else was copied meanwhile, this HTML is not from this text.
+                    let same = CHANGES.load(Ordering::Relaxed) == change;
+                    let max = app.cfg.borrow().max_text_bytes;
+                    let html = decode_html(&sd.data()).filter(|h| same && h.len() <= max);
+                    store(&app, kind, &text, &hash, html.as_deref());
+                });
             });
         }
     });
 }
 
-fn store(app: &Rc<App>, kind: Kind, content: &str, hash: &str) {
+fn store(app: &Rc<App>, kind: Kind, content: &str, hash: &str, html: Option<&str>) {
     crate::debug!(
-        "clipboard: save {} ({} bytes)",
+        "clipboard: save {} ({} bytes, {} of formatting)",
         kind.as_str(),
-        content.len()
+        content.len(),
+        html.map_or(0, str::len)
     );
     // If the hash already exists only the date is updated (the empty content is not used).
     let is_new = !app.db.exists(hash);
-    if app.db.add(kind, content, hash).is_ok() {
+    if app.db.add(kind, content, hash, html).is_ok() {
         if is_new {
             app.play_sound("message", crate::i18n::tr("CinnaClip: copied"));
         }
@@ -299,6 +357,23 @@ fn store(app: &Rc<App>, kind: Kind, content: &str, hash: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn html_in_any_encoding() {
+        let meta = "<meta http-equiv=\"content-type\" content=\"text/html; charset=utf-8\">";
+        let want = Some(format!("{meta}<b>ñ</b>"));
+        let units: Vec<u16> = "<b>ñ</b>".encode_utf16().collect();
+        let le: Vec<u8> = units.iter().flat_map(|u| u.to_le_bytes()).collect();
+        let be: Vec<u8> = units.iter().flat_map(|u| u.to_be_bytes()).collect();
+        assert_eq!(decode_html("<b>ñ</b>\0".as_bytes()), want);
+        assert_eq!(decode_html(&le), want);
+        assert_eq!(decode_html(&[&[0xff, 0xfe], &le[..]].concat()), want);
+        assert_eq!(decode_html(&[&[0xfe, 0xff], &be[..]].concat()), want);
+        // Already declared: untouched, so copying it again doesn't change it.
+        assert_eq!(decode_html(want.as_ref().unwrap().as_bytes()), want);
+        assert_eq!(decode_html(b""), None);
+        assert_eq!(decode_html(&[0x3c, 0xff, 0xff]), None);
+    }
 
     #[test]
     fn colors() {
