@@ -7,9 +7,18 @@
 - **Active phase:** 7 — Distribution (Phase 1 with manual tests pending; Phases 2 to 6 done)
 - **Next task:** 7.1 GitHub release with the .deb. Pending by hand: 1.1, 1.2, 1.5 (live theme change), 1.6 (`make memlog`) and the welcome of 2.3; see the log
 - **Version:** 0.1.0
-- `make check`: ✅ (89 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb`: ⬜ not verified (`cargo-deb` missing)
+- `make check`: ✅ (90 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb`: ⬜ not verified (`cargo-deb` missing)
 
 ## Log
+
+### 2026-12-18 — Renamed to CinnaClip ✅
+**Done**
+- New name everywhere (ADR-031): binary, app ID, folders, icons, `.desktop` files, scripts, docs and the repository, now https://github.com/abelrgr/cinnaclip.
+- `src/migrate.rs` adopts Canela's history and configuration, with tests, and `install.sh` removes the old installation.
+- First CI run on GitHub: only the sound check failed, because `canberra-gtk-play` wasn't installed. Fixed in the workflow; the check is now skipped if the program is missing.
+
+**Manual checks pending**
+- `./install.sh` over the installed Canela.
 
 ### 2026-12-18 — Project language: English ✅
 **Done**
@@ -19,7 +28,7 @@
 
 ### 2026-12-18 — It didn't paste with an "always on top" window ✅
 **Done**
-- Reported by Abel in xed. The log in his session showed that the key was going to Brave, which had a floating window always on top. Two causes: Muffin focuses the topmost one when Canela closes, and `activate_window` was losing the request. Fixed (ADR-029).
+- Reported by Abel in xed. The log in his session showed that the key was going to Brave, which had a floating window always on top. Two causes: Muffin focuses the topmost one when CinnaClip closes, and `activate_window` was losing the request. Fixed (ADR-029).
 - `scripts/return-test.sh` (Muffin in Xvfb): 5 checks, inside `make e2e`. The log now says which window receives the key.
 
 ### 2026-12-18 — "Mint native" redesign (ADR-026) ✅
@@ -55,7 +64,7 @@
 - **Clicking the Characters block list closed the window**: the drop-down list takes the keyboard and that arrived as a focus loss. Now it is decided 120 ms later and the window doesn't hide if the list is open or the window got the focus back (ADR-022). Reproduced and verified in Xvfb; check in e2e.
 - **Tab names**: option `show_tab_labels` (Preferences → General). When off, the tabs show only the icon and the name stays as a tooltip. Live.
 - **Actions page** rewritten: it explains what they are (with examples), how they are used (right click or Shift+F10, Ctrl+Enter), lists each action with where it appears and whether it is available or its program is missing, and leaves the technical format at the end.
-- **Spanish/English language** (`src/i18n.rs`, ADR-021): `language = "auto" | "es" | "en"` in Preferences → General, with a "Restart Canela" button (also `canela --restart`). ~200 texts translated: window, menus, preferences, panel, notifications, terminal help, Unicode blocks, categories and shortcut names. A test fails if a marked text has no translation.
+- **Spanish/English language** (`src/i18n.rs`, ADR-021): `language = "auto" | "es" | "en"` in Preferences → General, with a "Restart CinnaClip" button (also `cinnaclip --restart`). ~200 texts translated: window, menus, preferences, panel, notifications, terminal help, Unicode blocks, categories and shortcut names. A test fails if a marked text has no translation.
 - English emoji names: new column in `data/emoji.tsv` (at the end, optional), written by `tools/gen_emoji.py`. Regenerated with emojibase-data 18.0.0: same 1923 emoji and same columns as before, only the English name is added. Test `english_names`.
 - e2e: 61 → 69 (last character with Ctrl+1, block list opened and closed, tabs without a name, `--restart` with `language = en` and back to `es`, help in English). The e2e sets `LANGUAGE=es` because the checks look for text in Spanish.
 
@@ -67,7 +76,7 @@
 
 **Manual checks pending**
 - Try Shift+Insert in your real terminal.
-- With the system in English (`LANG=en_US`), `language = "auto"` puts Canela in English: choose "Español" in Preferences → General if preferred.
+- With the system in English (`LANG=en_US`), `language = "auto"` puts CinnaClip in English: choose "Español" in Preferences → General if preferred.
 
 
 ### 2026-12-17 — Phase 6: polish ✅
@@ -94,7 +103,7 @@
 - **5.1** `src/actions.rs` (pure, with tests): `[[actions]]` in config.toml with `name`, `kinds`, `matches` (regular expression, `regex-lite`), `command`, `default` and two more keys that the example actions need:
   - **`stdin`:** the content goes through standard input. There is no size limit, and content starting with `-` can't pass for an option of the program (argument injection).
   - **`output`:** `""` (launch and forget), `"copy"`, `"paste"` or `"image"` (PNG that is copied and pasted).
-  - **Variables:** `{text}`, `{text_url}` (percent-encoding RFC 3986), `{path}`, `{uri}` and `{file}` (private temporary file with the text, in `$XDG_RUNTIME_DIR/canela/`; those older than one day are deleted).
+  - **Variables:** `{text}`, `{text_url}` (percent-encoding RFC 3986), `{path}`, `{uri}` and `{file}` (private temporary file with the text, in `$XDG_RUNTIME_DIR/cinnaclip/`; those older than one day are deleted).
   - An action doesn't apply if the type or the expression don't match, if the expression is invalid or if it uses a variable that makes no sense for that type (e.g. `{path}` in a text). If its program is missing, it isn't shown.
 - Execution (`ui/clipboard.rs::run_action`): `gio::Subprocess` with argv, **never a shell** (ADR-018). When there is output, it is awaited in the GTK loop without blocking; if it fails, a notification appears with the reason.
 - **5.2** Item menu: below the type's own action appear the actions that apply. The one marked `default` replaces the type's action on Ctrl+Enter, and the type's one stays in the menu. Preferences → **Actions**: read-only list (types, Ctrl+Enter or menu, missing program) and an "Edit actions in config.toml" button.
@@ -113,7 +122,7 @@
   - Format JSON;
   - that the default config includes the example actions;
   - menu with the keyboard (Shift+F10 → "Format JSON").
-  - The e2e now uses its own `XDG_RUNTIME_DIR`: in an intermediate run the `{file}` file ended up in your `/run/user/1000/canela/`. It was deleted (it was the only one).
+  - The e2e now uses its own `XDG_RUNTIME_DIR`: in an intermediate run the `{file}` file ended up in your `/run/user/1000/cinnaclip/`. It was deleted (it was the only one).
 
 **Manual checks pending**
 - Right-click an item in your Cinnamon and use an action; install `qrencode` to see the QR one.
@@ -134,12 +143,12 @@
   - the click opens the clipboard;
   - incognito from the menu changes the icon, ticks the checkbox and doesn't save, and can be turned off;
   - `show_tray_icon = false/true` live.
-- **In your real session** (dev instance, a few seconds): `xapp-sn-watcher` registered `io.github.canela.Canela.Devel` with `edit-paste-symbolic`; an `Activate` over D-Bus opened the window, and when the instance closed the icon left the list.
+- **In your real session** (dev instance, a few seconds): `xapp-sn-watcher` registered `io.github.abelrgr.CinnaClip.Devel` with `edit-paste-symbolic`; an `Activate` over D-Bus opened the window, and when the instance closed the icon left the list.
 
-- Size and memory: `ksni` + zbus add 54 crates. The binary without symbols goes from 4.1 to 7.4 MB, and the icon adds ~0.1 MB of own RAM and 2 threads (measured in Xvfb with and without a panel). To compensate: `[profile.release]` with `strip` and "thin" LTO (7.2 MB, rebuilds in ~10 s; used by `make e2e`) and a new `[profile.dist]` with full LTO (6.0 MB) for `install.sh` and `make deb` (`target/dist/canela`).
+- Size and memory: `ksni` + zbus add 54 crates. The binary without symbols goes from 4.1 to 7.4 MB, and the icon adds ~0.1 MB of own RAM and 2 threads (measured in Xvfb with and without a panel). To compensate: `[profile.release]` with `strip` and "thin" LTO (7.2 MB, rebuilds in ~10 s; used by `make e2e`) and a new `[profile.dist]` with full LTO (6.0 MB) for `install.sh` and `make deb` (`target/dist/cinnaclip`).
 
 **Manual checks pending**
-- See the icon in your panel and use its menu with the mouse (and try incognito: the icon changes). It needs a reinstall (`./install.sh`): the installed Canela doesn't have an icon yet.
+- See the icon in your panel and use its menu with the mouse (and try incognito: the icon changes). It needs a reinstall (`./install.sh`): the installed CinnaClip doesn't have an icon yet.
 
 ### 2026-12-17 — Phase 3: preferences ✅
 **Done**
@@ -152,9 +161,9 @@
 - **3.1 Preferences window**: a normal window with a sidebar and 6 pages: General, Clipboard, Emoji, Pasting, Shortcuts and Advanced.
   - Each control saves right away to `config.toml` and applies without restarting. The lists (terminals, excluded apps) are edited one per line.
   - "Reset" asks for two clicks, without modal dialogs, and keeps the shortcuts.
-  - It opens from ☰ → Preferences…, with `canela --preferences [PAGE]` or with the D-Bus action `preferences`. With PAGE it opens on that page with the focus on its first control, remembered when building the window: `child_focus` on a page never shown picked any of them, as seen in the e2e.
+  - It opens from ☰ → Preferences…, with `cinnaclip --preferences [PAGE]` or with the D-Bus action `preferences`. With PAGE it opens on that page with the focus on its first control, remembered when building the window: `child_focus` on a page never shown picked any of them, as seen in the e2e.
 - **3.3 Editable shortcuts**: on the Shortcuts page, each button waits for the new combination (Esc cancels).
-  - It requires Ctrl, Alt or Super (`accel_from`) and is rejected if another Cinnamon shortcut, someone else's custom one or another of Canela's uses it (`check_binding`).
+  - It requires Ctrl, Alt or Super (`accel_from`) and is rejected if another Cinnamon shortcut, someone else's custom one or another of CinnaClip's uses it (`check_binding`).
   - The choice is saved in `config.toml` and all of them are registered again (`install` is idempotent); `--setup-shortcuts` and the first run respect it.
   - In dev it can't be edited, except with the test GSettings (`shortcuts::editable`).
 - Tests: config (7), clip (`excluded_apps`), shortcuts (`shortcuts_chosen_by_the_user`, `pressed_key_to_shortcut`, `readable_shortcut`, `checks_conflicts_on_change`). Total 54.
@@ -175,15 +184,15 @@
 ### 2026-12-17 — Phase 2: native shortcuts, conflicts and first run ✅
 **Done**
 - **2.1** `src/shortcuts.rs`: registers and removes the Cinnamon custom shortcuts with `gio::Settings`, without Python. Before opening anything it checks that the schemas exist (`SettingsSchemaSource::lookup`), because `Settings::new` aborts the process if one is missing. The pure part is separate, with tests (`plan`, `normalize`, `is_ours`, `valid_id`): which old entries to delete, which free `customN` to use, the final `custom-list` and the uninstall.
-  - CLI: `canela --setup-shortcuts [PATH]` and `canela --remove-shortcuts`. They run before creating the `gtk::Application`, so they need neither the instance nor the display.
+  - CLI: `cinnaclip --setup-shortcuts [PATH]` and `cinnaclip --remove-shortcuts`. They run before creating the `gtk::Application`, so they need neither the instance nor the display.
   - `install.sh` and `uninstall.sh` use the binary. `packaging/shortcuts.py` was deleted. `is_ours` also recognizes the entries created by the old script.
   - Robustness: an invalid id in `custom-list` (empty or with `/`) made GLib abort when opening the path. Now it is kept in the list without opening it. Found with the e2e.
 - **2.2** Conflicts: before registering, all the shortcuts of type `as` in `org.cinnamon.desktop.keybindings`, `.wm`, `.media-keys` and `org.cinnamon.muffin.keybindings` are read, plus other people's custom ones. They are compared normalized (`<Primary><Super>V` = `<Super><Control>v`). If there is a conflict, that shortcut isn't registered and it says what it conflicts with; the others are registered.
-- **2.3** First run (no `config.toml`): a **release** build registers the shortcuts with the path of the binary itself and shows the "Canela is ready" notification, with the shortcuts or with the ones that were in conflict. In dev, shortcuts are never registered, because they would point to `target/debug` and replace the installed one's.
+- **2.3** First run (no `config.toml`): a **release** build registers the shortcuts with the path of the binary itself and shows the "CinnaClip is ready" notification, with the shortcuts or with the ones that were in conflict. In dev, shortcuts are never registered, because they would point to `target/debug` and replace the installed one's.
 - e2e: "Shortcuts" section (8 checks in release, 7 in dev) on **test GSettings**: `GSETTINGS_BACKEND=keyfile` in the temporary HOME, never the real dconf. It covers the first run, Super+V, the conflict with someone else's custom shortcut and with a Cinnamon one (`show-desktop`), idempotence, that the foreign one isn't touched and `--remove-shortcuts`. All the Xvfb scripts now set `GSETTINGS_BACKEND=keyfile`. The CI installs `cinnamon-desktop-data` (the schemas) to run this part.
 
 **Manual checks pending**
-- See the welcome notification on real Cinnamon: with the `.deb`, or by temporarily moving `~/.config/canela/config.toml`.
+- See the welcome notification on real Cinnamon: with the `.deb`, or by temporarily moving `~/.config/cinnaclip/config.toml`.
 
 ### 2026-12-17 — 1.6 Prolonged use (partial)
 **Done**
@@ -191,8 +200,8 @@
   - **Own RAM (anonymous):** 28 → 35 MB while the history fills up (rows and thumbnails). From round 14 (300 items, the limit) it stays stable: +0.4 MB between rounds 15 and 30. ~~The right-click menu doesn't leak memory~~: **false**, the menu never actually opened (see Phase 5). With the menu fixed there was a leak of ~120 KB per opening, now corrected.
   - **`images/`:** deleting the oldest items also removes their PNGs, which stay at 28. 0 orphan PNGs and 0 rows without a PNG in the 30 rounds.
   - The RSS in Xvfb reaches 124 MB because it counts shared libraries and fonts in full, since there are hardly any other processes. It isn't used as a criterion.
-- Memory measure clarified: in the real session the installed Canela has an RSS of 57 MB, but its real cost (PSS) is ≈ 20 MB and its own memory 13 MB. The rest is GTK, librsvg and fonts, shared with the desktop. The "< 80 MB" criterion of NF-02 is measured as PSS.
-- `scripts/mem-log.sh` / `make memlog`: logs every 5 min the RSS, PSS and own RAM of the installed Canela, plus the number of items and images and the size of `images/`, in `target/mem/real.csv`. Summary with `scripts/mem-log.sh --report`. It only reads `/proc` and counts rows (DB read-only).
+- Memory measure clarified: in the real session the installed CinnaClip has an RSS of 57 MB, but its real cost (PSS) is ≈ 20 MB and its own memory 13 MB. The rest is GTK, librsvg and fonts, shared with the desktop. The "< 80 MB" criterion of NF-02 is measured as PSS.
+- `scripts/mem-log.sh` / `make memlog`: logs every 5 min the RSS, PSS and own RAM of the installed CinnaClip, plus the number of items and images and the size of `images/`, in `target/mem/real.csv`. Summary with `scripts/mem-log.sh --report`. It only reads `/proc` and counts rows (DB read-only).
 - No changes in the app code.
 
 **Missing to close 1.6 (Abel)**
@@ -211,34 +220,34 @@
   - **Code icon:** `text-x-script-symbolic` exists neither in Mint-Y nor in Adwaita, and GTK fell back to a color icon. Now it uses `utilities-terminal-symbolic`, with `text-x-generic-symbolic` as fallback.
 - Tests: `theme::tests` checks the 9 tags against the real backgrounds of the light and dark themes, dark theme detection and the generated CSS.
 
-**Limit (of the theme, not of Canela)**
-- The text of the selected row (white on the accent) gives 2.2–3.05:1 in the Mint themes. The theme defines it and it is the same in all Mint apps; Canela doesn't change it (ADR-015).
+**Limit (of the theme, not of CinnaClip)**
+- The text of the selected row (white on the accent) gives 2.2–3.05:1 in the Mint themes. The theme defines it and it is the same in all Mint apps; CinnaClip doesn't change it (ADR-015).
 
 **Manual checks pending**
-- Switch themes in System Settings → Themes with Canela open: the tag strips must move to the light or dark palette without restarting. In Xvfb there is no `xsettings` to test it.
+- Switch themes in System Settings → Themes with CinnaClip open: the tag strips must move to the light or dark palette without restarting. In Xvfb there is no `xsettings` to test it.
 
 ### 2026-12-17 — 1.4 Multi-monitor and HiDPI ✅
 **Done**
 - The window position moves to a pure function, `ui::place`, with tests that use Abel's real layout: 1366×768+0+259, 1920×1080+1366+81 and 1920×1080+3286+0. It is tested that the window never leaves the monitor, not even from the 4 corners of each one.
 - `ui::nearest_rect`: if the pointer falls in a gap between monitors, the nearest monitor is chosen. Before, `gdk::Display::monitor_at_point` returned any of them; with xdotool it was seen opening on the monitor at the opposite end. With a physical mouse it doesn't happen, because Muffin doesn't leave the pointer in the gaps.
-- `scripts/screens-test.sh` / `make screens`: in the real session, with the dev instance, it takes the pointer to the center and the 4 corners of each monitor, plus the gaps. At each point it opens Canela and checks that the window is whole on the pointer's monitor. At the end it returns the pointer to its place, without clicks or keys. Result: **18/18**, always above the panel (it respects the work area).
+- `scripts/screens-test.sh` / `make screens`: in the real session, with the dev instance, it takes the pointer to the center and the 4 corners of each monitor, plus the gaps. At each point it opens CinnaClip and checks that the window is whole on the pointer's monitor. At the end it returns the pointer to its place, without clicks or keys. Result: **18/18**, always above the panel (it respects the work area).
 - HiDPI: the image thumbnails came out blurry at scale 2, because they were 96×48 px stretched. Now they are loaded at 96N×48N px and drawn as a cairo surface with scale N (`GdkPixbufExt::create_surface`); the cache is keyed by (id, scale).
 - `scripts/hidpi-test.sh` (inside `make e2e` and the CI): Xvfb with `GDK_SCALE=2`. It checks the physical size of the window and leaves screenshots in `target/hidpi/`. The window asks for 447 logical px of width (the header doesn't fit in 440), so GTK widens it a little; nothing is cut off.
 
 **Limitations**
 - Xvfb can't simulate several monitors: it ignores `xrandr --setmonitor` and with Xinerama only one appears. That is why the multi-monitor test runs in the real session.
 - There is no real HiDPI monitor; the 2× scale was only tested in Xvfb.
-- The installed Canela doesn't have these fixes until it is reinstalled (`./install.sh`).
+- The installed CinnaClip doesn't have these fixes until it is reinstalled (`./install.sh`).
 
 ### 2026-12-17 — Clipboard shortcut: Super+V
 - Requested by Abel: the clipboard moves from Super+Shift+V to **Super+V** (like Win+V on Windows). Beforehand it was checked that Super+V wasn't assigned in Cinnamon (`gsettings list-recursively`) nor in the custom shortcuts.
 - Changed in `packaging/shortcuts.py`, `install.sh`, README, ARCHITECTURE and REQUIREMENTS. Emoji, characters and incognito stay the same.
-- Anyone who already has Canela installed must register the shortcuts again: `canela --setup-shortcuts` (or `./install.sh`).
+- Anyone who already has CinnaClip installed must register the shortcuts again: `cinnaclip --setup-shortcuts` (or `./install.sh`).
 
 ### 2026-12-17 — 1.3 Real capture ✅
 **Done**
-- `scripts/capture-test.sh` / `make capture` (isolated Xvfb, temporary profiles, no network): copies from real apps and looks at what Canela saved in the test DB. Result 4/4, stable in 2 runs:
-  - gnome-screenshot `-c` → 1280×800 image. gnome-screenshot exits as soon as it copies and leaves the image to the clipboard manager (`SAVE_TARGETS`); without one the image is lost before Canela reads it. In Cinnamon that manager is `csd-clipboard` (in your session it owns `CLIPBOARD_MANAGER`), so the test starts it too.
+- `scripts/capture-test.sh` / `make capture` (isolated Xvfb, temporary profiles, no network): copies from real apps and looks at what CinnaClip saved in the test DB. Result 4/4, stable in 2 runs:
+  - gnome-screenshot `-c` → 1280×800 image. gnome-screenshot exits as soon as it copies and leaves the image to the clipboard manager (`SAVE_TARGETS`); without one the image is lost before CinnaClip reads it. In Cinnamon that manager is `csd-clipboard` (in your session it owns `CLIPBOARD_MANAGER`), so the test starts it too.
   - Firefox, right click → Copy Image → 200×120 image. Firefox offers `text/html` + `image/*` without `text/plain`, so it is saved as an image (correct).
   - Nemo, 2 files (one with a space and ñ) + Ctrl+C → one item of type file with the 2 URIs.
   - OnlyOffice (instead of LibreOffice), bold text → text.
@@ -246,16 +255,16 @@
 - No changes in the app code.
 
 **Manual tests (Abel, real Cinnamon)**
-- ~~**Flameshot**~~ ✓ by hand (2026-12-17, real Cinnamon, Flameshot 12.1): the copied screenshot (Qt targets: `application/x-qt-image`, `image/png`…) was saved as an image, and when chosen in Canela it pasted fine. It wasn't automated: Flameshot is single-instance per user and the test's command could reach the session's Flameshot.
-- ~~**Real KeePassXC**~~ ✓ by hand (KeePassXC 2.8.0, Flatpak): the copy carries `x-kde-passwordManagerHint` and Canela didn't save it; when the time runs out, KeePassXC empties the clipboard (`targets = []`) and nothing happens.
+- ~~**Flameshot**~~ ✓ by hand (2026-12-17, real Cinnamon, Flameshot 12.1): the copied screenshot (Qt targets: `application/x-qt-image`, `image/png`…) was saved as an image, and when chosen in CinnaClip it pasted fine. It wasn't automated: Flameshot is single-instance per user and the test's command could reach the session's Flameshot.
+- ~~**Real KeePassXC**~~ ✓ by hand (KeePassXC 2.8.0, Flatpak): the copy carries `x-kde-passwordManagerHint` and CinnaClip didn't save it; when the time runs out, KeePassXC empties the clipboard (`targets = []`) and nothing happens.
 - LibreOffice isn't installed; formatted text was covered with OnlyOffice.
 
 **New known problems**
-- Without a clipboard manager (other desktops), what is copied by apps that exit right away (gnome-screenshot) doesn't reach the history. It doesn't happen in Cinnamon. Related to ADR-009 / task 6.1: Canela could act as `CLIPBOARD_MANAGER` if needed outside Cinnamon.
+- Without a clipboard manager (other desktops), what is copied by apps that exit right away (gnome-screenshot) doesn't reach the history. It doesn't happen in Cinnamon. Related to ADR-009 / task 6.1: CinnaClip could act as `CLIPBOARD_MANAGER` if needed outside Cinnamon.
 
 ### 2026-12-17 — 1.2 Real pasting (partial)
 **Done**
-- `scripts/paste-test.sh` / `make paste`: in Xvfb + Openbox with its own bus, it opens the real installed apps with temporary HOME and profiles and no network (proxy to 127.0.0.1:9), copies a text with ñ, accents and emoji (or an image, or a file), chooses it in Canela with Enter and reads the real result: saved file (xed, VS Code), page title (Firefox, Chrome), bytes received (gnome-terminal) or copied file (Nemo).
+- `scripts/paste-test.sh` / `make paste`: in Xvfb + Openbox with its own bus, it opens the real installed apps with temporary HOME and profiles and no network (proxy to 127.0.0.1:9), copies a text with ñ, accents and emoji (or an image, or a file), chooses it in CinnaClip with Enter and reads the real result: saved file (xed, VS Code), page title (Firefox, Chrome), bytes received (gnome-terminal) or copied file (Nemo).
 - Result: **8/8**, stable in 2 runs in a row. Then OnlyOffice was added (Flatpak, `--unshare=network`; read with Ctrl+A/Ctrl+C inside the virtual X): text and image ✓. The script only closes the OnlyOffice instance it opened, never yours. There was no need to change `paste_delay_ms` (120 ms) or `terminal_classes`. Table below.
 - It doesn't run in CI (it needs those apps installed).
 
@@ -265,12 +274,12 @@
 
 ### 2026-12-17 — 1.1 Focus with Muffin (partial)
 **Done**
-- `scripts/focus-test.sh` / `make focus`: in the real session, with the dev instance, it activates each open app, opens Canela and checks the active window (`_NET_ACTIVE_WINDOW`), the keyboard focus and that it doesn't have `_NET_WM_STATE_DEMANDS_ATTENTION` (the "is ready" notification). It doesn't send keys.
-- Result: **60/60 with focus** (20 × Nemo, gnome-terminal, xed). Negative control: when another window is activated, Canela hides and the detector sees it (it also confirms `hide_on_focus_out` in Muffin).
+- `scripts/focus-test.sh` / `make focus`: in the real session, with the dev instance, it activates each open app, opens CinnaClip and checks the active window (`_NET_ACTIVE_WINDOW`), the keyboard focus and that it doesn't have `_NET_WM_STATE_DEMANDS_ATTENTION` (the "is ready" notification). It doesn't send keys.
+- Result: **60/60 with focus** (20 × Nemo, gnome-terminal, xed). Negative control: when another window is activated, CinnaClip hides and the detector sees it (it also confirms `hide_on_focus_out` in Muffin).
 - No code change was needed: ADR-007 (`present_with_time` + `_NET_ACTIVE_WINDOW` with pager source) works in Muffin.
 
 **Missing to close 1.1 (by hand, Abel)**
-- Try with the **real shortcuts** (Super+V, Super+Ctrl+V, Super+Ctrl+C) from Firefox, LibreOffice, Nemo and a terminal: ~20 times, that you can type in the search box immediately and "Canela is ready" doesn't appear. The installed Canela (0.1.0) has the same focus code, so it works without reinstalling.
+- Try with the **real shortcuts** (Super+V, Super+Ctrl+V, Super+Ctrl+C) from Firefox, LibreOffice, Nemo and a terminal: ~20 times, that you can type in the search box immediately and "CinnaClip is ready" doesn't appear. The installed CinnaClip (0.1.0) has the same focus code, so it works without reinstalling.
 - `make focus` with Firefox and LibreOffice open (here they weren't).
 
 ### 2026-12-17 — Step 0: rebuild the development kit
@@ -281,7 +290,7 @@ and it included a binary in `bin/`. Everything this file said about the initial 
 **Done**
 - Deleted `src/ui.rs` (old copy from before splitting `ui/`). `bin/` out of the repo and in `.gitignore`; `install.sh` now always builds.
 - 2 clippy errors (`collapsible_if`) in `chars.rs` and `db.rs`.
-- Dev instance (ADR-010): in debug `APP_ID = io.github.canela.Canela.Devel` and `canela-dev` folders (`DIR_NAME` in `main.rs`).
+- Dev instance (ADR-010): in debug `APP_ID = io.github.abelrgr.CinnaClip.Devel` and `cinnaclip-dev` folders (`DIR_NAME` in `main.rs`).
 - Macro `crate::debug!` + `debug_enabled()`; logs at startup, commands, capture and pasting.
 - Versioned migrations (`MIGRATIONS` + `PRAGMA user_version`) and `Db::open_at`. Migration 1 is the 0.1.0 schema with `IF NOT EXISTS`, so existing DBs are migrated without loss (test `migrates_db_from_0_1_0`).
 - 26 unit tests: clip (6), db (10), emoji (5), chars (3), config (3).
@@ -298,9 +307,9 @@ and it included a binary in `bin/`. Everything this file said about the initial 
 - The performance figures in ARCHITECTURE/README (~35 ms, ~45 MB) come from the previous session; they weren't measured again.
 
 **New known problems**
-- In a real session the portal is already running, so there should be no delay; if Canela takes long to respond
+- In a real session the portal is already running, so there should be no delay; if CinnaClip takes long to respond
   at login, suspect the same portal activation (review in 1.1).
-- The Canela installed on this machine (`~/.local/bin/canela`) is the old 0.1.0 and uses the same ID as the new release.
+- The CinnaClip installed on this machine (`~/.local/bin/cinnaclip`) is the old 0.1.0 and uses the same ID as the new release.
 
 ### 2026-12-17 — Initial session (MVP + development kit)
 **Done**

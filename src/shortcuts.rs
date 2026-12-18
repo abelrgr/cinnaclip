@@ -16,11 +16,11 @@ pub type Overrides = BTreeMap<String, String>;
 
 /// (title, command-line option, shortcut)
 pub const SHORTCUTS: [(&str, &str, &str); 4] = [
-    ("Canela: clipboard", "--clipboard", "<Super>v"),
-    ("Canela: emoji", "--emoji", "<Primary><Super>v"),
-    ("Canela: character map", "--chars", "<Primary><Super>c"),
+    ("CinnaClip: clipboard", "--clipboard", "<Super>v"),
+    ("CinnaClip: emoji", "--emoji", "<Primary><Super>v"),
+    ("CinnaClip: character map", "--chars", "<Primary><Super>c"),
     (
-        "Canela: incognito mode",
+        "CinnaClip: incognito mode",
         "--incognito",
         "<Primary><Super><Shift>v",
     ),
@@ -46,9 +46,11 @@ pub struct Custom {
     pub binding: Vec<String>,
 }
 
-/// Is this custom shortcut Canela's? (created by this code or by the old shortcuts.py)
+/// Is this custom shortcut CinnaClip's? (created by this code or by the old shortcuts.py)
 pub fn is_ours(command: &str) -> bool {
-    command.contains("canela") && SHORTCUTS.iter().any(|(_, flag, _)| command.contains(flag))
+    // "canela" is the app's old name (ADR-031): its shortcuts are replaced by the new ones.
+    (command.contains("cinnaclip") || command.contains("canela"))
+        && SHORTCUTS.iter().any(|(_, flag, _)| command.contains(flag))
 }
 
 /// Canonical form of a shortcut for comparing: sorted modifiers + lowercase key.
@@ -79,10 +81,10 @@ pub fn normalize(accel: &str) -> Option<String> {
     )
 }
 
-/// What to do to install (or remove) Canela's shortcuts.
+/// What to do to install (or remove) CinnaClip's shortcuts.
 #[derive(Debug, Default, PartialEq)]
 pub struct Plan {
-    /// Old Canela entries to delete.
+    /// Old CinnaClip entries to delete.
     pub reset: Vec<String>,
     /// (customN id, title, command, shortcut) to write.
     pub add: Vec<(String, String, String, String)>,
@@ -107,8 +109,8 @@ pub fn binding_for(flag: &str, overrides: &Overrides) -> String {
         .unwrap_or_default()
 }
 
-/// Plans the installation. `others` are the shortcuts that aren't Canela's: (who, shortcuts). With
-/// `exe = None` it plans the removal (only deletes what is Canela's).
+/// Plans the installation. `others` are the shortcuts that aren't CinnaClip's: (who, shortcuts). With
+/// `exe = None` it plans the removal (only deletes what is CinnaClip's).
 pub fn plan(
     list: &[String],
     customs: &[Custom],
@@ -226,7 +228,7 @@ pub fn pretty(accel: &str) -> String {
 }
 
 /// Can `accel` be used for the option `flag`? `Err(who)` if another shortcut already uses it: a
-/// foreign one (`others`) or another of Canela's.
+/// foreign one (`others`) or another of CinnaClip's.
 pub fn check_binding(
     flag: &str,
     accel: &str,
@@ -255,7 +257,7 @@ pub fn check(flag: &str, accel: &str, overrides: &Overrides) -> Result<(), Strin
 }
 
 /// Can the shortcuts be changed from this build? Not in dev (they would point to target/debug and
-/// replace those of the installed Canela), except against the tests' own GSettings.
+/// replace those of the installed CinnaClip), except against the tests' own GSettings.
 pub fn editable() -> bool {
     !cfg!(debug_assertions) || std::env::var("GSETTINGS_BACKEND").as_deref() == Ok("keyfile")
 }
@@ -290,10 +292,10 @@ fn custom_settings(id: &str) -> gio::Settings {
     gio::Settings::with_path(CUSTOM_SCHEMA, &format!("{BASE}{id}/"))
 }
 
-/// Shortcuts that aren't Canela's: (who, their key combinations).
+/// Shortcuts that aren't CinnaClip's: (who, their key combinations).
 type Others = Vec<(String, Vec<String>)>;
 
-/// Reads the custom shortcuts and the system ones that aren't Canela's.
+/// Reads the custom shortcuts and the system ones that aren't CinnaClip's.
 fn read() -> (Vec<String>, Vec<Custom>, Others) {
     let root = gio::Settings::new(SCHEMA);
     let list: Vec<String> = root
@@ -352,7 +354,7 @@ fn apply(p: &Plan) {
     gio::Settings::sync();
 }
 
-/// Registers (or re-registers) Canela's shortcuts pointing to `exe`. Idempotent.
+/// Registers (or re-registers) CinnaClip's shortcuts pointing to `exe`. Idempotent.
 pub fn install(exe: &str, overrides: &Overrides) -> Result<Plan, String> {
     if !available() {
         return Err(tr("Cinnamon was not found (schema org.cinnamon.desktop.keybindings)").into());
@@ -363,7 +365,7 @@ pub fn install(exe: &str, overrides: &Overrides) -> Result<Plan, String> {
     Ok(p)
 }
 
-/// Removes Canela's shortcuts, leaving the others alone.
+/// Removes CinnaClip's shortcuts, leaving the others alone.
 pub fn remove() -> Result<Plan, String> {
     if !available() {
         return Err(tr("Cinnamon was not found (schema org.cinnamon.desktop.keybindings)").into());
@@ -408,18 +410,19 @@ mod tests {
     }
 
     #[test]
-    fn recognizes_canelas_own() {
-        assert!(is_ours("/home/a/.local/bin/canela --clipboard"));
-        assert!(is_ours("'/opt/my folder/canela' --emoji"));
+    fn recognizes_its_own() {
+        assert!(is_ours("/home/a/.local/bin/cinnaclip --clipboard"));
+        assert!(is_ours("'/opt/my folder/cinnaclip' --emoji"));
+        assert!(is_ours("/home/a/.local/bin/canela --clipboard"), "old name");
         assert!(!is_ours("flameshot gui"));
-        assert!(!is_ours("someone-elses-canela --something"));
+        assert!(!is_ours("someone-elses-cinnaclip --something"));
     }
 
     #[test]
     fn fresh_install() {
-        let p = plan(&[], &[], &[], Some("/usr/bin/canela"), &Overrides::new());
+        let p = plan(&[], &[], &[], Some("/usr/bin/cinnaclip"), &Overrides::new());
         assert_eq!(p.list, ids(&["custom0", "custom1", "custom2", "custom3"]));
-        assert_eq!(p.add[0].2, "/usr/bin/canela --clipboard");
+        assert_eq!(p.add[0].2, "/usr/bin/cinnaclip --clipboard");
         assert_eq!(p.add[0].3, "<Super>v");
         assert!(p.reset.is_empty() && p.conflicts.is_empty());
     }
@@ -430,15 +433,15 @@ mod tests {
         let customs = [
             c(
                 "custom0",
-                "Canela: clipboard",
-                "/x/canela --clipboard",
+                "CinnaClip: clipboard",
+                "/x/cinnaclip --clipboard",
                 "<Super><Shift>v",
             ),
             c("custom1", "Screenshot", "flameshot gui", "Print"),
             c(
                 "custom2",
-                "Canela: emoji",
-                "/x/canela --emoji",
+                "CinnaClip: emoji",
+                "/x/cinnaclip --emoji",
                 "<Primary><Super>v",
             ),
         ];
@@ -447,13 +450,13 @@ mod tests {
             &list,
             &customs,
             &others,
-            Some("/x/canela"),
+            Some("/x/cinnaclip"),
             &Overrides::new(),
         );
         assert_eq!(
             p.reset,
             ids(&["custom0", "custom2"]),
-            "Canela's old ones are deleted"
+            "CinnaClip's old ones are deleted"
         );
         assert!(
             p.list.contains(&"custom1".to_string()),
@@ -464,17 +467,21 @@ mod tests {
             p.add.iter().all(|(id, ..)| id != "custom1"),
             "doesn't reuse the foreign id"
         );
-        assert_eq!(p.list.len(), 5, "1 foreign + 4 of Canela's, no duplicates");
+        assert_eq!(
+            p.list.len(),
+            5,
+            "1 foreign + 4 of CinnaClip's, no duplicates"
+        );
     }
 
     #[test]
-    fn uninstall_only_removes_canelas_own() {
+    fn uninstall_only_removes_its_own() {
         let list = ids(&["custom0", "custom1"]);
         let customs = [
             c(
                 "custom0",
-                "Canela: clipboard",
-                "canela --clipboard",
+                "CinnaClip: clipboard",
+                "cinnaclip --clipboard",
                 "<Super>v",
             ),
             c("custom1", "Terminal", "gnome-terminal", "<Primary><Alt>t"),
@@ -501,11 +508,11 @@ mod tests {
             &[],
             &[],
             &others,
-            Some("/usr/bin/canela"),
+            Some("/usr/bin/cinnaclip"),
             &Overrides::new(),
         );
         assert_eq!(p.conflicts.len(), 1);
-        assert_eq!(p.conflicts[0].0, "Canela: emoji");
+        assert_eq!(p.conflicts[0].0, "CinnaClip: emoji");
         assert!(p.conflicts[0].2.contains("Notes"));
         assert_eq!(p.add.len(), 3, "the others are registered");
     }
@@ -514,7 +521,7 @@ mod tests {
     fn shortcuts_chosen_by_the_user() {
         let mut o = Overrides::new();
         o.insert("--clipboard".into(), "<Super><Alt>v".into());
-        let p = plan(&[], &[], &[], Some("/x/canela"), &o);
+        let p = plan(&[], &[], &[], Some("/x/cinnaclip"), &o);
         assert_eq!(p.add[0].3, "<Super><Alt>v");
         assert_eq!(
             p.add[1].3, "<Primary><Super>v",
@@ -572,7 +579,7 @@ mod tests {
                 .unwrap_err()
                 .contains("show-desktop")
         );
-        // Conflicts with another of Canela's own shortcuts (emoji = Ctrl+Super+V).
+        // Conflicts with another of CinnaClip's own shortcuts (emoji = Ctrl+Super+V).
         assert!(
             check_binding("--clipboard", "<Primary><Super>v", &others, &o)
                 .unwrap_err()
@@ -590,12 +597,12 @@ mod tests {
 
     #[test]
     fn odd_ids_are_kept_untouched() {
-        // "" has no entry read (it isn't valid): it isn't Canela's, so it is kept as is.
+        // "" has no entry read (it isn't valid): it isn't CinnaClip's, so it is kept as is.
         let p = plan(
             &ids(&["", "custom1"]),
             &[],
             &[],
-            Some("/x/canela"),
+            Some("/x/cinnaclip"),
             &Overrides::new(),
         );
         assert_eq!(p.list[0], "");
@@ -608,10 +615,10 @@ mod tests {
             &[],
             &[],
             &[],
-            Some("/opt/my folder/canela"),
+            Some("/opt/my folder/cinnaclip"),
             &Overrides::new(),
         );
-        assert_eq!(p.add[0].2, "'/opt/my folder/canela' --clipboard");
+        assert_eq!(p.add[0].2, "'/opt/my folder/cinnaclip' --clipboard");
         assert!(is_ours(&p.add[0].2));
     }
 }

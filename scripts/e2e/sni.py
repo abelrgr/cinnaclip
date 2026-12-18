@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plays the "panel" to test Canela's icon (StatusNotifierItem) on the test bus.
+"""Plays the "panel" to test CinnaClip's icon (StatusNotifierItem) on the test bus.
 
   sni.py watcher FILE      fake StatusNotifierWatcher: writes each registered icon to FILE
                            ("bus path" per line). Runs until it is killed.

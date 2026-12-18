@@ -58,7 +58,7 @@ States: ✅ done · 🟡 partial · ⬜ pending. The "Phase" column refers to `P
 | IN-03 | Global shortcuts editable from the app | ✅ (Preferences → Shortcuts) | 3 |
 | IN-04 | D-Bus interface: Toggle, Show, Hide, ClearHistory(b) | ✅ (`org.gtk.Actions`) | 0 |
 | IN-05 | Panel indicator | ✅ (StatusNotifierItem; `show_tray_icon`) | 4 |
-| IN-06 | Preferences window | ✅ (`canela --preferences`) | 3 |
+| IN-06 | Preferences window | ✅ (`cinnaclip --preferences`) | 3 |
 | IN-07 | Autostart | ✅ | 0 |
 | IN-08 | Per-user installation without root | ✅ | 0 |
 | IN-09 | .deb package | ✅ | 0 |

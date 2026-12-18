@@ -98,10 +98,10 @@ const ES: &[(&str, &str)] = &[
         "Algunos atajos ya estaban ocupados y no se tocaron: {}. Asígnalos en Configuración del sistema → Teclado → Atajos → Personalizados.",
     ),
     (
-        "Create a keyboard shortcut that runs “canela --clipboard” to open the history.",
-        "Crea un atajo de teclado que ejecute «canela --clipboard» para abrir el historial.",
+        "Create a keyboard shortcut that runs “cinnaclip --clipboard” to open the history.",
+        "Crea un atajo de teclado que ejecute «cinnaclip --clipboard» para abrir el historial.",
     ),
-    ("Canela is ready", "Canela está lista"),
+    ("CinnaClip is ready", "CinnaClip está lista"),
     (
         "Create the shortcuts by hand with the commands in the README.",
         "Crea los atajos a mano con los comandos del README.",
@@ -111,26 +111,26 @@ const ES: &[(&str, &str)] = &[
         "Cambia esos atajos en Configuración del sistema → Teclado → Atajos.",
     ),
     (
-        "Could not find canela's path; pass it: --setup-shortcuts PATH",
-        "No se pudo saber la ruta de canela; pásala: --setup-shortcuts RUTA",
+        "Could not find cinnaclip's path; pass it: --setup-shortcuts PATH",
+        "No se pudo saber la ruta de cinnaclip; pásala: --setup-shortcuts RUTA",
     ),
     (
         "Unknown option: {} (see --help)",
         "Opción desconocida: {} (usa --help)",
     ),
     (
-        "Canela shortcuts removed: {}",
-        "Atajos de Canela quitados: {}",
+        "CinnaClip shortcuts removed: {}",
+        "Atajos de CinnaClip quitados: {}",
     ),
     (
         "{}: NOT registered, already used by {}",
         "{}: NO registrado, ya lo usa {}",
     ),
     // shortcuts.rs
-    ("Canela: clipboard", "Canela: portapapeles"),
-    ("Canela: emoji", "Canela: emoji"),
-    ("Canela: character map", "Canela: mapa de caracteres"),
-    ("Canela: incognito mode", "Canela: modo incógnito"),
+    ("CinnaClip: clipboard", "CinnaClip: portapapeles"),
+    ("CinnaClip: emoji", "CinnaClip: emoji"),
+    ("CinnaClip: character map", "CinnaClip: mapa de caracteres"),
+    ("CinnaClip: incognito mode", "CinnaClip: modo incógnito"),
     ("No shortcut", "Sin atajo"),
     ("“{}”", "«{}»"),
     ("empty shortcut", "atajo vacío"),
@@ -160,7 +160,7 @@ const ES: &[(&str, &str)] = &[
         "{} no aplica a un elemento de tipo {}",
     ),
     // clip.rs
-    ("Canela: copied", "Canela: copiado"),
+    ("CinnaClip: copied", "CinnaClip: copiado"),
     // chars.rs
     ("Basic Latin", "Latín básico"),
     ("Latin-1 (accents, ñ, ¿¡)", "Latín-1 (acentos, ñ, ¿¡)"),
@@ -386,8 +386,8 @@ const ES: &[(&str, &str)] = &[
     ),
     ("Hide when focus is lost", "Ocultar al perder el foco"),
     (
-        "Clicking another window closes Canela.",
-        "Al hacer clic en otra ventana, Canela se cierra.",
+        "Clicking another window closes CinnaClip.",
+        "Al hacer clic en otra ventana, CinnaClip se cierra.",
     ),
     ("Tab names", "Nombres en las pestañas"),
     (
@@ -397,10 +397,10 @@ const ES: &[(&str, &str)] = &[
     ("Language", "Idioma"),
     ("System language", "El del sistema"),
     (
-        "Applied when Canela restarts.",
-        "Se aplica al reiniciar Canela.",
+        "Applied when CinnaClip restarts.",
+        "Se aplica al reiniciar CinnaClip.",
     ),
-    ("Restart Canela", "Reiniciar Canela"),
+    ("Restart CinnaClip", "Reiniciar CinnaClip"),
     ("Items in the history", "Elementos en el historial"),
     ("Search", "Búsqueda"),
     ("By letters", "Por letras"),
@@ -430,7 +430,7 @@ const ES: &[(&str, &str)] = &[
         "Needs canberra-gtk-play (package gnome-session-canberra).",
         "Necesita canberra-gtk-play (paquete gnome-session-canberra).",
     ),
-    ("Canela: sound on", "Canela: sonido activado"),
+    ("CinnaClip: sound on", "CinnaClip: sonido activado"),
     ("Save images", "Guardar imágenes"),
     ("Don't save passwords", "No guardar contraseñas"),
     (
@@ -476,8 +476,8 @@ const ES: &[(&str, &str)] = &[
         "Combinación para pegar en terminales",
     ),
     (
-        "The one your terminal uses. With Shift+Insert, Canela also fills the primary selection (the middle-click one), which is what xterm or kitty paste.",
-        "La que usa tu terminal. Con Shift+Insert, Canela también llena la selección primaria (la del clic central), que es la que pegan xterm o kitty.",
+        "The one your terminal uses. With Shift+Insert, CinnaClip also fills the primary selection (the middle-click one), which is what xterm or kitty paste.",
+        "La que usa tu terminal. Con Shift+Insert, CinnaClip también llena la selección primaria (la del clic central), que es la que pegan xterm o kitty.",
     ),
     ("Shortcuts", "Atajos"),
     ("Actions", "Acciones"),
@@ -642,8 +642,8 @@ const ES: &[(&str, &str)] = &[
         "Volver a los atajos por defecto",
     ),
     (
-        "Cinnamon was not found: create the shortcuts by hand in your desktop with “canela --clipboard”, etc.",
-        "No se encontró Cinnamon: crea los atajos a mano en tu escritorio con «canela --clipboard», etc.",
+        "Cinnamon was not found: create the shortcuts by hand in your desktop with “cinnaclip --clipboard”, etc.",
+        "No se encontró Cinnamon: crea los atajos a mano en tu escritorio con «cinnaclip --clipboard», etc.",
     ),
     (
         "The development build doesn't change your session's shortcuts (they would point to target/debug).",

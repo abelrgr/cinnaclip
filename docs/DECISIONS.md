@@ -19,7 +19,7 @@ Format: context → decision → consequences. To change a decision, add a new o
 
 ### ADR-004 · Global shortcuts as Cinnamon "custom shortcuts"
 **Context:** alternatives: grab keys with XGrabKey (keybinder) or delegate to the desktop.
-**Decision:** register Cinnamon custom shortcuts via gsettings that run `canela --x`.
+**Decision:** register Cinnamon custom shortcuts via gsettings that run `cinnaclip --x`.
 **Consequences:** the user sees and edits them in System Settings → Keyboard; no grab conflicts; depends on Cinnamon (on other desktops they are created by hand).
 
 ### ADR-005 · Embedded SQLite (rusqlite `bundled`)
@@ -33,23 +33,23 @@ No system dependency; WAL; schema versioned with `user_version` (`MIGRATIONS`).
 ### ADR-007 · Focus with `_NET_ACTIVE_WINDOW` (source = pager)
 **Context:** Muffin may block the focus of windows that appear without direct interaction.
 **Decision:** `present_with_time(X server time)` + `_NET_ACTIVE_WINDOW` message with source 2.
-**State:** verified in Openbox; in Muffin (Mint 22, 2026-12-17) 60/60 openings with focus and without "demanding attention" from Nemo, gnome-terminal and xed, invoking `canela --clipboard` without prior interaction (the hardest case for focus stealing prevention). Pending: with the real shortcuts (Phase 1.1).
+**State:** verified in Openbox; in Muffin (Mint 22, 2026-12-17) 60/60 openings with focus and without "demanding attention" from Nemo, gnome-terminal and xed, invoking `cinnaclip --clipboard` without prior interaction (the hardest case for focus stealing prevention). Pending: with the real shortcuts (Phase 1.1).
 
 ### ADR-008 · Embedded emoji data from emojibase, filtered by version
 **Decision:** `data/emoji.tsv` generated from emojibase (CLDR es + en + GitHub shortcodes), embedded with `include_str!`; `emoji_max_version` (15.1 on Mint 22) hides the ones the font doesn't draw.
 
 ### ADR-009 · Don't retake clipboard ownership on capture — **replaced by ADR-019**
 **Context:** some managers copy the content and become the owner so that it survives the source app closing.
-**Decision (for now):** don't do it, so as not to lose rich formats (HTML, LibreOffice). The content does persist when chosen from the history (there Canela is the owner).
+**Decision (for now):** don't do it, so as not to lose rich formats (HTML, LibreOffice). The content does persist when chosen from the history (there CinnaClip is the owner).
 **Review in:** Phase 6.1 (as an option).
 
 ### ADR-010 · Separate development instance
-**State:** implemented in Step 0 (it wasn't in the initial commit). Debug builds use `io.github.canela.Canela.Devel` and `canela-dev` folders, to develop with the installed version active.
+**State:** implemented in Step 0 (it wasn't in the initial commit). Debug builds use `io.github.abelrgr.CinnaClip.Devel` and `cinnaclip-dev` folders, to develop with the installed version active.
 
 ### ADR-011 · GPL-3.0-or-later license — **pending confirmation by Abel**
 Same family as Glyphous/Copyous/Pano (their code was not copied). Change it in `Cargo.toml` and `LICENSE` if MIT/Apache is preferred.
 
-### ADR-012 · Name "Canela" — **provisional**
+### ADR-012 · Name "CinnaClip" — **provisional**
 See recipe 10 of `EXTENDING.md` to rename it.
 
 ### ADR-013 · The e2e uses a session bus without service activation
@@ -58,12 +58,12 @@ See recipe 10 of `EXTENDING.md` to rename it.
 **Consequences:** startup in ~100 ms and a result independent of what is installed on the machine. The e2e doesn't test portals, gvfs or notifications (they were already not shown in Xvfb).
 
 ### ADR-014 · `install.sh` always builds; no binaries in the repo
-**Context:** the initial commit included `bin/canela` and the installer preferred it over the code, so it could install a binary older than the code.
+**Context:** the initial commit included `bin/cinnaclip` and the installer preferred it over the code, so it could install a binary older than the code.
 **Decision:** `bin/` in `.gitignore`; `install.sh` runs `cargo build --release`. Binaries will be distributed as a `.deb` in releases (Phase 7.1).
 
 ### ADR-015 · Tag colors depend on the theme; the selection belongs to the theme
 **Context:** with a single color per tag, no set of 9 recognizable colors passes 3:1 (WCAG, non-text elements) both on white backgrounds and on the dark grays of Mint-Y-Dark and Mint-L-Dark.
-**Decision:** two variants per tag in `TAG_COLORS` (light and dark). Which one is used depends on the luminance of `theme_base_color` (< 0.18 = dark), and the CSS is regenerated if the theme changes. The selection and text colors belong to the theme: Canela doesn't change them, it only avoids making them worse (no opacity in the selected row).
+**Decision:** two variants per tag in `TAG_COLORS` (light and dark). Which one is used depends on the luminance of `theme_base_color` (< 0.18 = dark), and the CSS is regenerated if the theme changes. The selection and text colors belong to the theme: CinnaClip doesn't change them, it only avoids making them worse (no opacity in the selected row).
 **Consequences:** the same tag changes hue slightly between light and dark themes. The contrast is verified in tests (`theme::tests`) and with `make themes`.
 
 ### ADR-016 · Preferences = editor of config.toml; the chosen shortcuts live in the config
@@ -109,9 +109,9 @@ See recipe 10 of `EXTENDING.md` to rename it.
 **Consequences:** a single combination for all the terminals in the list. With Shift+Insert the previous primary selection (the last thing selected with the mouse) is lost, and it doesn't work for images or files, which aren't text.
 
 ### ADR-024 · Own icon in hicolor, with a generic fallback
-**Context:** Canela used `edit-paste`, the same as any app's paste button. The panel loads icons by name in its own process, so a name that isn't installed leaves a gap.
+**Context:** CinnaClip used `edit-paste`, the same as any app's paste button. The panel loads icons by name in its own process, so a name that isn't installed leaves a gap.
 **Decision:** own SVGs in `packaging/icons/hicolor` (color, 16 px and symbolic), installed by `install.sh` and the `.deb`. At startup it checks whether the theme has them (`ui/icons.rs`); if not, `edit-paste` and `edit-paste-symbolic` are used. In dev they are taken from the repository. In incognito the panel still uses `view-conceal-symbolic`, which is easier to tell apart than a variant of our own.
-**Consequences:** the check is done once: if the icons are installed with Canela open, it has to be restarted (`install.sh` already does it).
+**Consequences:** the check is done once: if the icons are installed with CinnaClip open, it has to be restarted (`install.sh` already does it).
 
 ### ADR-025 · Actions editable in Preferences, with the command on one line
 **Context:** actions could only be changed in `config.toml`, where the command is a list of arguments.
@@ -134,11 +134,16 @@ See recipe 10 of `EXTENDING.md` to rename it.
 **Consequences:** it no longer opens its own window; the wait from ADR-022 is kept for the two popovers.
 
 ### ADR-029 · On closing, return to the source window; and never paste into another one
-**Context:** when Canela hides, Muffin gives the focus to the topmost window, not to the previous one. With an "always on top" one (Brave's floating video), the Ctrl+V landed there.
-**Decision:** on opening, the active window is saved (`origin`). When choosing an item, with Esc or with the shortcut, `leave` gives it back the focus **before** hiding Canela: asking for it afterwards is a race. Before pasting, it checks that the window is active; if it isn't within half a second and it is still open, nothing is pasted (the chosen item is already copied). `x11::activate_window` waits for the server's reply: if the connection closes earlier, the request is lost.
+**Context:** when CinnaClip hides, Muffin gives the focus to the topmost window, not to the previous one. With an "always on top" one (Brave's floating video), the Ctrl+V landed there.
+**Decision:** on opening, the active window is saved (`origin`). When choosing an item, with Esc or with the shortcut, `leave` gives it back the focus **before** hiding CinnaClip: asking for it afterwards is a race. Before pasting, it checks that the window is active; if it isn't within half a second and it is still open, nothing is pasted (the chosen item is already copied). `x11::activate_window` waits for the server's reply: if the connection closes earlier, the request is lost.
 **Consequences:** when another window is clicked nothing is forced, the focus stays where the user put it. Openbox doesn't reproduce the problem, so `scripts/return-test.sh` uses Muffin (part of `make e2e`).
 
 ### ADR-030 · English as the project language
 **Context:** the code, comments, docs and commits were in Spanish. Abel asked for all the code and documentation to be in English.
 **Decision:** English is the language of the code, comments, tests, scripts, docs and commits from now on. The strings in the code are in English and `src/i18n.rs` holds the Spanish (table `ES`); the interface stays bilingual. The page names for `--preferences` are now in English (`general`, `clipboard`, `emoji`, `pasting`, `shortcuts`, `actions`, `advanced`, `about`) and the old Spanish ones still work.
 **Consequences:** earlier commit messages stay in Spanish: the history is not rewritten. Replaces the source language of ADR-021; the rest of that decision still stands.
+
+### ADR-031 · New name: CinnaClip (it was Canela)
+**Context:** "Canela" was provisional. With the repository public, the name had to be settled before the first release.
+**Decision:** CinnaClip (Cinnamon + clipboard): it says what it does and for which desktop, and it is almost unused on GitHub. Binary, folders and CSS classes are `cinnaclip`; the ID is `io.github.abelrgr.CinnaClip`, which matches the GitHub account. The name was also replaced in the older docs. On the first start, `src/migrate.rs` moves Canela's folders and fixes the absolute image paths in the history; `is_ours` still recognises the old shortcuts, so they are replaced; `install.sh` removes the old files.
+**Consequences:** only the commits before this one and the migration mention Canela. The icon stays: a cinnamon stick suits the new name too.

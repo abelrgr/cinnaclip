@@ -142,7 +142,7 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY(kind, value));",
 ];
 
-/// `~/.local/share/canela` (or `canela-dev` in debug builds).
+/// `~/.local/share/cinnaclip` (or `cinnaclip-dev` in debug builds).
 pub fn data_dir() -> PathBuf {
     gtk::glib::user_data_dir().join(crate::DIR_NAME)
 }
@@ -372,7 +372,7 @@ mod tests {
         fn new() -> Self {
             static N: AtomicU32 = AtomicU32::new(0);
             let p = std::env::temp_dir().join(format!(
-                "canela-test-{}-{}",
+                "cinnaclip-test-{}-{}",
                 std::process::id(),
                 N.fetch_add(1, Ordering::SeqCst)
             ));

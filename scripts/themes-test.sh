@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Task 1.5: Canela with Mint's themes (light and dark), in an isolated Xvfb.
+# Task 1.5: CinnaClip with Mint's themes (light and dark), in an isolated Xvfb.
 #   scripts/themes-test.sh [path-to-binary] [theme ...]
 # For each theme: measures the contrast (scripts/themes/contrast.py; fails if anything misses WCAG AA)
 # and leaves screenshots of the 3 tabs with tagged, pinned and selected rows:
@@ -7,30 +7,30 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-if [ -z "${CANELA_THEMES_INNER:-}" ]; then
+if [ -z "${CINNACLIP_THEMES_INNER:-}" ]; then
   DISP=":$(( 50 + RANDOM % 9 ))"
   Xvfb "$DISP" -screen 0 1280x800x24 >/dev/null 2>&1 &
   XPID=$!
   sleep 1
-  CANELA_THEMES_INNER=1 DISPLAY="$DISP" dbus-run-session --config-file="$PWD/scripts/e2e/session-bus.conf" \
+  CINNACLIP_THEMES_INNER=1 DISPLAY="$DISP" dbus-run-session --config-file="$PWD/scripts/e2e/session-bus.conf" \
     -- "$0" "$@" 2>/dev/null
   code=$?
   kill "$XPID" 2>/dev/null
   exit $code
 fi
 
-BIN="$(realpath "${1:-target/release/canela}")"; shift || true
+BIN="$(realpath "${1:-target/release/cinnaclip}")"; shift || true
 THEMES=("$@")
 [ ${#THEMES[@]} -gt 0 ] || THEMES=(Mint-Y-Dark-Aqua Mint-Y-Dark Mint-Y Mint-X Mint-L-Dark Mint-L-Darker Adwaita-dark)
-ICONS="${CANELA_ICONS:-Mint-Y-Sand}"
+ICONS="${CINNACLIP_ICONS:-Mint-Y-Sand}"
 OUT="$PWD/target/themes"; mkdir -p "$OUT"; rm -f "$OUT"/*.png
-SB="$(mktemp -d /tmp/canela-themes.XXXXXX)"
+SB="$(mktemp -d /tmp/cinnaclip-themes.XXXXXX)"
 export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME/gtk-3.0"
-case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db" ;; *) DB="$XDG_DATA_HOME/canela/history.db" ;; esac
+case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/cinnaclip-dev/history.db" ;; *) DB="$XDG_DATA_HOME/cinnaclip/history.db" ;; esac
 
 openbox >/dev/null 2>&1 &
-start() { CANELA_DEBUG=1 "$BIN" >>"$OUT/daemon.log" 2>&1 & for _ in $(seq 1 300); do [ -f "$DB" ] && break; sleep 0.1; done; sleep 0.8; }
+start() { CINNACLIP_DEBUG=1 "$BIN" >>"$OUT/daemon.log" 2>&1 & for _ in $(seq 1 300); do [ -f "$DB" ] && break; sleep 0.1; done; sleep 0.8; }
 
 # Sample content (only once): 9 texts with the 9 tags, a pinned item, color, image, code.
 start
@@ -59,7 +59,7 @@ for t in "${THEMES[@]}"; do
   start
   xdotool mousemove 300 120
   "$BIN" --clipboard; sleep 0.8
-  W=$(xdotool search --onlyvisible --name '^Canela$' | head -1)
+  W=$(xdotool search --onlyvisible --name '^CinnaClip$' | head -1)
   xdotool key Down; sleep 0.3   # second row selected: both states are visible
   import -window "$W" "$OUT/$t-clipboard.png"
   "$BIN" --emoji; sleep 0.8; import -window "$W" "$OUT/$t-emoji.png"
@@ -67,7 +67,7 @@ for t in "${THEMES[@]}"; do
   "$BIN" --quit; sleep 0.5
 done
 # Summary: the clipboard tab in each theme, side by side.
-montage "$OUT"/*-clipboard.png -tile x2 -geometry 330x+6+6 -title "Canela by theme" "$OUT/summary.png" 2>/dev/null \
+montage "$OUT"/*-clipboard.png -tile x2 -geometry 330x+6+6 -title "CinnaClip by theme" "$OUT/summary.png" 2>/dev/null \
   || convert "$OUT"/*-clipboard.png -resize 330x +append "$OUT/summary.png"
 rm -rf "$SB"
 echo "Screenshots in $OUT/ (summary.png)"

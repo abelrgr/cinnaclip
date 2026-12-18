@@ -4,8 +4,8 @@ use gtk::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Same name in dev and in the installed one: it doesn't depend on `APP_ID`.
-const NAME: &str = "io.github.canela.Canela";
-const SYMBOLIC: &str = "io.github.canela.Canela-symbolic";
+const NAME: &str = "io.github.abelrgr.CinnaClip";
+const SYMBOLIC: &str = "io.github.abelrgr.CinnaClip-symbolic";
 
 /// In dev, the icons are taken from the repository, without installing anything.
 const DEV_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/packaging/icons");

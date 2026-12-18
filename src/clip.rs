@@ -286,7 +286,7 @@ fn store(app: &Rc<App>, kind: Kind, content: &str, hash: &str) {
     let is_new = !app.db.exists(hash);
     if app.db.add(kind, content, hash).is_ok() {
         if is_new {
-            app.play_sound("message", crate::i18n::tr("Canela: copied"));
+            app.play_sound("message", crate::i18n::tr("CinnaClip: copied"));
         }
         app.db.prune(app.cfg.borrow().max_history);
         if app.window.is_visible() {

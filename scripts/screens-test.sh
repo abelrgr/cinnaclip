@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Task 1.4: does the window appear on the pointer's monitor and without being cut off? In your REAL session.
 #   scripts/screens-test.sh
-# Uses the DEV instance (the installed Canela and your history are not touched). Moves the pointer to
+# Uses the DEV instance (the installed CinnaClip and your history are not touched). Moves the pointer to
 # tricky points of each monitor (center, 4 corners, and outside every monitor if your layout leaves
-# gaps), opens Canela, measures its window and closes it. No clicks or keys. At the end it puts the
+# gaps), opens CinnaClip, measures its window and closes it. No clicks or keys. At the end it puts the
 # pointer back where it was.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-BIN="$PWD/target/debug/canela"
+BIN="$PWD/target/debug/cinnaclip"
 OUT="$PWD/target/screens"; mkdir -p "$OUT"
 for t in xdotool xrandr; do command -v "$t" >/dev/null || { echo "Missing '$t'"; exit 2; }; done
 [ -n "${DISPLAY:-}" ] || { echo "No DISPLAY: run this in your graphical session"; exit 2; }
@@ -53,7 +53,7 @@ for p in "${POINTS[@]}"; do read -r px py <<<"$p"
   # Muffin doesn't leave the pointer in the gaps between monitors: compare with where it really ended up.
   eval "$(xdotool getmouselocation --shell)"; [ "$X,$Y" != "$px,$py" ] && { px=$X; py=$Y; }
   "$BIN" --clipboard; sleep 0.5
-  W=$(xdotool search --onlyvisible --pid "$PID" --name '^Canela$' 2>/dev/null | head -1)
+  W=$(xdotool search --onlyvisible --pid "$PID" --name '^CinnaClip$' 2>/dev/null | head -1)
   pm=$(monitor_of "$px" "$py"); n=$((n + 1))
   if [ -z "$W" ]; then printf '%-12s %-14s %-24s ✗ did not open\n' "$px,$py" "$pm" "-"; fails=$((fails + 1)); continue; fi
   eval "$(xdotool getwindowgeometry --shell "$W")"

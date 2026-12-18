@@ -10,7 +10,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-if [ -z "${CANELA_PASTE_INNER:-}" ]; then
+if [ -z "${CINNACLIP_PASTE_INNER:-}" ]; then
   for t in Xvfb openbox xdotool xclip convert dbus-run-session; do
     command -v "$t" >/dev/null || { echo "Missing '$t'. Run: make setup"; exit 2; }
   done
@@ -18,19 +18,19 @@ if [ -z "${CANELA_PASTE_INNER:-}" ]; then
   Xvfb "$DISP" -screen 0 1280x800x24 >/dev/null 2>&1 &
   XPID=$!
   sleep 1
-  CANELA_PASTE_INNER=1 DISPLAY="$DISP" dbus-run-session --config-file="$PWD/scripts/e2e/session-bus.conf" \
+  CINNACLIP_PASTE_INNER=1 DISPLAY="$DISP" dbus-run-session --config-file="$PWD/scripts/e2e/session-bus.conf" \
     -- "$0" "$@" 2>/dev/null
   code=$?
   kill "$XPID" 2>/dev/null
   exit $code
 fi
 
-BIN="$(realpath "${1:-target/release/canela}")"; shift || true
+BIN="$(realpath "${1:-target/release/cinnaclip}")"; shift || true
 OUT="$PWD/target/paste"; mkdir -p "$OUT"; rm -f "$OUT"/*.png
-SB="$(mktemp -d /tmp/canela-paste.XXXXXX)"
+SB="$(mktemp -d /tmp/cinnaclip-paste.XXXXXX)"
 export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config" XDG_CACHE_HOME="$SB/cache"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db" ;; *) DB="$XDG_DATA_HOME/canela/history.db" ;; esac
+case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/cinnaclip-dev/history.db" ;; *) DB="$XDG_DATA_HOME/cinnaclip/history.db" ;; esac
 
 APPS=("$@")
 if [ ${#APPS[@]} -eq 0 ]; then
@@ -44,9 +44,9 @@ if [ ${#APPS[@]} -eq 0 ]; then
 fi
 
 openbox >/dev/null 2>&1 &
-CANELA_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
+CINNACLIP_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
 for _ in $(seq 1 300); do [ -f "$DB" ] && break; sleep 0.1; done
-[ -f "$DB" ] || { echo "Canela did not start; see $OUT/daemon.log"; exit 3; }
+[ -f "$DB" ] || { echo "CinnaClip did not start; see $OUT/daemon.log"; exit 3; }
 sleep 0.5
 
 RESULTS="$OUT/results.md"
@@ -69,12 +69,12 @@ wait_win() { # class seconds
   echo "$w"
 }
 copy_text() { printf '%s' "$1" | xclip -selection clipboard -i; sleep 0.5; }
-# Opens Canela, chooses the first item (the most recent) with Enter and lets it paste.
+# Opens CinnaClip, chooses the first item (the most recent) with Enter and lets it paste.
 paste_latest() { "$BIN" --clipboard; sleep 0.7; xdotool key Return; sleep 1.2; }
 close_win() { xdotool windowclose "$1" 2>/dev/null || xdotool windowkill "$1" 2>/dev/null; sleep 0.5; }
 
 # Test text: accents, ñ and emoji (multi-byte UTF-8), no line breaks.
-token() { printf 'canela-%s-ñandú-🌮' "$1"; }
+token() { printf 'cinnaclip-%s-ñandú-🌮' "$1"; }
 
 test_editor() { # app class command...
   local app=$1 cls=$2; shift 2
@@ -97,9 +97,9 @@ test_editor() { # app class command...
 test_terminal() {
   local f="$SB/term.out" t; t=$(token terminal)
   local n; n=$(printf '%s' "$t" | wc -c)
-  /usr/libexec/gnome-terminal-server --app-id io.github.canela.PasteTest >/dev/null 2>&1 &
+  /usr/libexec/gnome-terminal-server --app-id io.github.abelrgr.PasteTest >/dev/null 2>&1 &
   sleep 1
-  gnome-terminal --app-id io.github.canela.PasteTest -- bash -c "stty -icanon -echo; head -c $n > '$f'" >/dev/null 2>&1 &
+  gnome-terminal --app-id io.github.abelrgr.PasteTest -- bash -c "stty -icanon -echo; head -c $n > '$f'" >/dev/null 2>&1 &
   local w; w=$(wait_win gnome-terminal 20)
   [ -n "$w" ] || { record gnome-terminal text fail "the terminal did not open"; return; }
   sleep 1; copy_text "$t"
@@ -181,7 +181,7 @@ test_browser_img() { # firefox|chrome
 }
 
 test_nemo() {
-  local src="$SB/source/report canela.txt" dst="$SB/target"
+  local src="$SB/source/report cinnaclip.txt" dst="$SB/target"
   mkdir -p "$SB/source" "$dst"; echo hello >"$src"
   printf 'file://%s\n' "$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))' "$src")" \
     | xclip -selection clipboard -t text/uri-list -i; sleep 0.6
@@ -191,7 +191,7 @@ test_nemo() {
   sleep 2; xdotool windowactivate --sync "$w"; sleep 0.5
   paste_latest; sleep 1
   import -window root "$OUT/nemo.png" 2>/dev/null
-  if [ -f "$dst/report canela.txt" ]; then record nemo files ok "copies the file"; else
+  if [ -f "$dst/report cinnaclip.txt" ]; then record nemo files ok "copies the file"; else
     record nemo files fail "target: [$(ls "$dst")]"; fi
   close_win "$w"; pkill -f "nemo --no-desktop $dst" 2>/dev/null
 }

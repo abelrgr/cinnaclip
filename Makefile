@@ -1,6 +1,6 @@
-# Canela — development tasks. `make help` lists the targets.
-BIN_DEBUG   := target/debug/canela
-BIN_RELEASE := target/release/canela
+# CinnaClip — development tasks. `make help` lists the targets.
+BIN_DEBUG   := target/debug/cinnaclip
+BIN_RELEASE := target/release/cinnaclip
 DEB_DIR     := target/deb
 
 .PHONY: help setup build release dist check fmt test e2e focus paste capture screens themes soak memlog dev open-clip open-emoji open-chars install deb emoji-data clean
@@ -12,11 +12,11 @@ help:
 	@echo "make focus        task 1.1: 20 openings per open app in your real session (dev instance, no typing)"
 	@echo "make paste        task 1.2: pasting into the real apps installed (isolated Xvfb, temporary profiles, no network)"
 	@echo "make capture      task 1.3: capture from real apps (screenshots, Firefox, Nemo, OnlyOffice) in Xvfb"
-	@echo "make screens      task 1.4: in your real session, opens Canela on each monitor and corner (dev instance, no clicks)"
+	@echo "make screens      task 1.4: in your real session, opens CinnaClip on each monitor and corner (dev instance, no clicks)"
 	@echo "make themes       task 1.5: WCAG contrast and screenshots with the installed Mint themes (Xvfb)"
 	@echo "make soak         task 1.6: accelerated heavy use in Xvfb (stable own RAM, no orphan PNGs)"
-	@echo "make memlog       task 1.6: records the RAM of your installed Canela every 5 min (summary: scripts/mem-log.sh --report)"
-	@echo "make dev          DEV instance in the foreground with logs (io.github.canela.Canela.Devel)"
+	@echo "make memlog       task 1.6: records the RAM of your installed CinnaClip every 5 min (summary: scripts/mem-log.sh --report)"
+	@echo "make dev          DEV instance in the foreground with logs (io.github.abelrgr.CinnaClip.Devel)"
 	@echo "make open-clip    (another terminal) opens the dev instance's window; also open-emoji / open-chars"
 	@echo "make install      installs the release version for your user (changes shortcuts and autostart)"
 	@echo "make deb          .deb package (needs cargo-deb)"
@@ -87,8 +87,8 @@ dist:
 deb: dist
 	@command -v cargo-deb >/dev/null || { echo "Missing cargo-deb: cargo install cargo-deb"; exit 2; }
 	mkdir -p $(DEB_DIR)
-	sed 's|@BIN@|/usr/bin/canela|g' packaging/io.github.canela.Canela.desktop.in > $(DEB_DIR)/io.github.canela.Canela.desktop
-	sed 's|@BIN@|/usr/bin/canela|g' packaging/canela-autostart.desktop.in > $(DEB_DIR)/canela-autostart.desktop
+	sed 's|@BIN@|/usr/bin/cinnaclip|g' packaging/io.github.abelrgr.CinnaClip.desktop.in > $(DEB_DIR)/io.github.abelrgr.CinnaClip.desktop
+	sed 's|@BIN@|/usr/bin/cinnaclip|g' packaging/cinnaclip-autostart.desktop.in > $(DEB_DIR)/cinnaclip-autostart.desktop
 	cargo deb --no-build
 
 emoji-data:

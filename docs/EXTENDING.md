@@ -1,4 +1,4 @@
-# How to extend Canela (recipes)
+# How to extend CinnaClip (recipes)
 
 Each recipe lists **all** the places to touch. At the end of any of them: `make check`, `make e2e` if there is UI, and update `docs/PROGRESS.md` + `README.md`.
 
@@ -46,7 +46,7 @@ Example: `Email`, `Path`, `Number`, `Json`.
 
 1. `src/shortcuts.rs` → `SHORTCUTS` (`title, flag, binding`). Binding format: `<Super><Primary><Shift>key`. If it conflicts with a Cinnamon shortcut or someone else's custom one, `--setup-shortcuts` doesn't register it and says so.
 2. Check that it doesn't conflict with Cinnamon shortcuts: `gsettings list-recursively org.cinnamon.desktop.keybindings | grep -i <key>`.
-3. README → global shortcuts table. The user has to run `./install.sh` again (or `canela --setup-shortcuts`).
+3. README → global shortcuts table. The user has to run `./install.sh` again (or `cinnaclip --setup-shortcuts`).
 
 ## 6. New tab (`Mode`)
 
@@ -86,7 +86,7 @@ Icons: `packaging/icons/hicolor` has the color one (`scalable`), one redrawn for
 
 ## 10. Renaming the app
 
-`src/main.rs` (`APP_ID`, `APP_NAME`, `BIN`, `HELP_EN`, `HELP_ES`), `Cargo.toml` (`name`, deb assets), `install.sh` / `uninstall.sh` (`APP_ID`, paths), `packaging/*.desktop.in` (file name and `Name=`), `src/shortcuts.rs` (titles of `SHORTCUTS`, `is_ours`), `Makefile` (`BIN_*`), `scripts/e2e.sh` (DB paths), README and these docs. Then `grep -ri canela .` for whatever is left. Existing users' data stays in the old folders: decide whether to migrate it.
+`src/main.rs` (`APP_ID`, `APP_NAME`, `BIN`, `HELP_EN`, `HELP_ES`), `Cargo.toml` (`name`, deb assets), `install.sh` / `uninstall.sh` (`APP_ID`, paths), `packaging/*.desktop.in` (file name and `Name=`), `src/shortcuts.rs` (titles of `SHORTCUTS`, `is_ours`), `Makefile` (`BIN_*`), `scripts/e2e.sh` (DB paths), README and these docs. Then `grep -ri cinnaclip .` for whatever is left. Existing users' data stays in the old folders: decide whether to migrate it.
 
 ## 11. New example action (Phase 5)
 

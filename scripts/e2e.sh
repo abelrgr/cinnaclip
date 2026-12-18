@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # End-to-end test in a virtual X11 (Xvfb); your real session and history are never touched.
-#   scripts/e2e.sh [path-to-binary]      (default: target/release/canela)
+#   scripts/e2e.sh [path-to-binary]      (default: target/release/cinnaclip)
 # Leaves screenshots in target/e2e/*.png. Exits with a code ≠ 0 if anything fails.
 # Requires: xvfb openbox xdotool xclip imagemagick zenity dbus-x11 sqlite3 (make setup)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-if [ -z "${CANELA_E2E_INNER:-}" ]; then
+if [ -z "${CINNACLIP_E2E_INNER:-}" ]; then
   for t in Xvfb openbox xdotool xclip import zenity dbus-run-session sqlite3 python3; do
     command -v "$t" >/dev/null || { echo "Missing '$t'. Run: make setup"; exit 2; }
   done
@@ -14,16 +14,16 @@ if [ -z "${CANELA_E2E_INNER:-}" ]; then
   Xvfb "$DISP" -screen 0 1280x800x24 >/dev/null 2>&1 &
   XPID=$!
   sleep 1
-  CANELA_E2E_INNER=1 DISPLAY="$DISP" dbus-run-session --config-file="$PWD/scripts/e2e/session-bus.conf" \
+  CINNACLIP_E2E_INNER=1 DISPLAY="$DISP" dbus-run-session --config-file="$PWD/scripts/e2e/session-bus.conf" \
     -- "$0" "$@" 2> >(grep -v "fd limit" >&2)
   code=$?
   kill "$XPID" 2>/dev/null
   exit $code
 fi
 
-BIN="$(realpath "${1:-target/release/canela}")"
+BIN="$(realpath "${1:-target/release/cinnaclip}")"
 OUT="$PWD/target/e2e"
-SANDBOX="$(mktemp -d /tmp/canela-e2e.XXXXXX)"
+SANDBOX="$(mktemp -d /tmp/cinnaclip-e2e.XXXXXX)"
 export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile  # no accessibility bus (the test bus doesn't activate services)
 export HOME="$SANDBOX" XDG_DATA_HOME="$SANDBOX/data" XDG_CONFIG_HOME="$SANDBOX/config"
 # Own runtime directory: the actions' temporary files ({file}) go there.
@@ -33,8 +33,8 @@ export CANBERRA_DRIVER=null  # the test sounds (6.6) never reach the speakers
 export LANGUAGE=en
 mkdir -p "$OUT" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
 case "$BIN" in
-  */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db"; CFG="$XDG_CONFIG_HOME/canela-dev/config.toml" ;;
-  *) DB="$XDG_DATA_HOME/canela/history.db"; CFG="$XDG_CONFIG_HOME/canela/config.toml" ;;
+  */debug/*) DB="$XDG_DATA_HOME/cinnaclip-dev/history.db"; CFG="$XDG_CONFIG_HOME/cinnaclip-dev/config.toml" ;;
+  *) DB="$XDG_DATA_HOME/cinnaclip/history.db"; CFG="$XDG_CONFIG_HOME/cinnaclip/config.toml" ;;
 esac
 
 fails=0
@@ -49,13 +49,13 @@ openbox >/dev/null 2>&1 &
 # Own accessibility bus (AT-SPI), to open next to the text cursor (6.3).
 ATSPI=/usr/libexec/at-spi-bus-launcher
 [ -x "$ATSPI" ] && { "$ATSPI" --launch-immediately >/dev/null 2>&1 & sleep 0.8; }
-# Fake "panel" (StatusNotifierWatcher) for the Phase 4 icon: it has to be there before Canela.
+# Fake "panel" (StatusNotifierWatcher) for the Phase 4 icon: it has to be there before CinnaClip.
 SNI="$SANDBOX/sni-items"
 scripts/e2e/sni.py watcher "$SNI" >/dev/null 2>&1 &
 sleep 0.5
 # Own icon (7.3), where install.sh puts it.
 mkdir -p "$XDG_DATA_HOME/icons"; cp -r packaging/icons/hicolor "$XDG_DATA_HOME/icons/"
-CANELA_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
+CINNACLIP_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
 # Wait for the instance to finish starting (it creates the DB at startup).
 t0=$(date +%s%N)
 for _ in $(seq 1 300); do [ -f "$DB" ] && break; sleep 0.1; done
@@ -71,7 +71,7 @@ if gsettings list-schemas 2>/dev/null | grep -x "$KB" >/dev/null; then
   echo "Shortcuts (test GSettings)"
   entry() { echo "$KB.custom-keybinding:/org/cinnamon/desktop/keybindings/custom-keybindings/$1/"; }
   ids() { gsettings get "$KB" custom-list | sed "s/^@as //; s/[][',]//g"; }
-  ours() { local n=0 id; for id in $(ids); do gsettings get "$(entry "$id")" command | grep canela >/dev/null && n=$((n + 1)); done; echo $n; }
+  ours() { local n=0 id; for id in $(ids); do gsettings get "$(entry "$id")" command | grep cinnaclip >/dev/null && n=$((n + 1)); done; echo $n; }
   case "$BIN" in
     */debug/*) check "first start in dev registers no shortcuts" "$(ours)" "0" ;;
     *) check "first start registers the 4 shortcuts" "$(ours)" "4"
@@ -82,17 +82,17 @@ if gsettings list-schemas 2>/dev/null | grep -x "$KB" >/dev/null; then
   gsettings set "$(entry custom9)" command "xed"
   gsettings set "$(entry custom9)" binding "['<Super><Control>c']"
   gsettings set "$KB" custom-list "[$(for id in $(ids); do printf "'%s', " "$id"; done)'custom9']"
-  out=$("$BIN" --setup-shortcuts /opt/canela/canela)
+  out=$("$BIN" --setup-shortcuts /opt/cinnaclip/cinnaclip)
   check "doesn't overwrite someone else's shortcut and reports it" "$(grep -c 'NOT registered' <<<"$out")" "1"
   check "registers the other 3" "$(ours)" "3"
-  "$BIN" --setup-shortcuts /opt/canela/canela >/dev/null
+  "$BIN" --setup-shortcuts /opt/cinnaclip/cinnaclip >/dev/null
   check "registering again doesn't duplicate" "$(ours)" "3"
   check "the other shortcut is untouched" "$(gsettings get "$(entry custom9)" command)" "'xed'"
   "$BIN" --remove-shortcuts >/dev/null
   check "--remove-shortcuts leaves only the other one" "$(ids | xargs)" "custom9"
   # Conflict with one of Cinnamon's own shortcuts: "show desktop" on Super+V.
   gsettings set "$KB.wm" show-desktop "['<Super>v']"
-  out=$("$BIN" --setup-shortcuts /opt/canela/canela)
+  out=$("$BIN" --setup-shortcuts /opt/cinnaclip/cinnaclip)
   check "doesn't overwrite a Cinnamon shortcut and reports it" "$(grep -c 'NOT registered, already used by Cinnamon.s “show-desktop”' <<<"$out")" "1"
   gsettings reset "$KB.wm" show-desktop; "$BIN" --remove-shortcuts >/dev/null
 else
@@ -112,13 +112,13 @@ check "detected kinds" "$kinds" "text,link,color,code,file,image"
 xdotool mousemove 300 200
 "$BIN" --clipboard; sleep 0.7; shot 01-clipboard
 # Filter with the mouse: the third button is "Code"; Enter copies the only thing left in the list.
-eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Canela$' | head -1)")"
+eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^CinnaClip$' | head -1)")"
 xdotool mousemove $((X + 105)) $((Y + 108)) click 1; sleep 0.5; shot 01b-filter
 xdotool key Return; sleep 0.5
 check "click on the \"Code\" filter" "$(clip | head -1)" "$(sqlite3 "$DB" "select content from items where kind='code' limit 1" | head -1)"
 # The filter is kept when reopening: go back to "All" for the rest of the test.
 "$BIN" --clipboard; sleep 0.6
-eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Canela$' | head -1)")"
+eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^CinnaClip$' | head -1)")"
 xdotool mousemove $((X + 30)) $((Y + 108)) click 1; sleep 0.4
 xdotool type --delay 20 "glyph"; sleep 0.5; shot 02-search
 xdotool key Return; sleep 0.5
@@ -191,13 +191,13 @@ xdotool type --delay 20 "u+2192"; sleep 0.5; xdotool key ctrl+Return; sleep 0.5
 check "Ctrl+Enter copies the code" "$(clip)" "U+2192"
 # Opening the block list must not close the window (the list grabs the keyboard: focus loss).
 "$BIN" --chars; sleep 0.7
-CW=$(xdotool search --onlyvisible --name '^Canela$' | head -1)
+CW=$(xdotool search --onlyvisible --name '^CinnaClip$' | head -1)
 eval "$(xdotool getwindowgeometry --shell "$CW")"
 xdotool mousemove $((X + 100)) $((Y + 112)) click 1; sleep 0.8; shot 05b-blocks
-check "click on the block list: the window stays open" "$(xdotool search --onlyvisible --name '^Canela$' | grep -c "^$CW$")" "1"
+check "click on the block list: the window stays open" "$(xdotool search --onlyvisible --name '^CinnaClip$' | grep -c "^$CW$")" "1"
 xdotool key Down Return; sleep 0.5; shot 05c-chosen-block
 check "choosing a block with the keyboard" "$(grep -c 'characters: block 3' "$OUT/daemon.log")" "1"
-check "and also after the list closes" "$(xdotool search --onlyvisible --name '^Canela$' | grep -c "^$CW$")" "1"
+check "and also after the list closes" "$(xdotool search --onlyvisible --name '^CinnaClip$' | grep -c "^$CW$")" "1"
 xdotool key Escape; sleep 0.3
 # Fixed row with the last 5 characters used: Ctrl+1 is the latest (→, from U+2192).
 "$BIN" --chars; sleep 0.7; xdotool key ctrl+1; sleep 0.5
@@ -253,10 +253,10 @@ copy "end of the hidden ones"; wait "$s1" "$s2" 2>/dev/null  # they exit when th
 echo "Panel icon (Phase 4)"
 sni() { scripts/e2e/sni.py "$1" "$SNI" "${@:2}" 2>/dev/null; }
 check "the icon registers in the panel" "$([ -s "$SNI" ] && echo yes)" "yes"
-check "normal icon" "$(sni prop IconName)" "io.github.canela.Canela-symbolic"
+check "normal icon" "$(sni prop IconName)" "io.github.abelrgr.CinnaClip-symbolic"
 check "full menu" "$(sni menu | grep -cE '^(\[x\] )?(Clipboard|Emoji|Characters|Incognito mode|Clear|Preferences|Quit)')" "7"
 sni activate; sleep 0.7
-check "click on the icon opens the clipboard" "$([ -n "$(xdotool search --onlyvisible --name '^Canela$' | head -1)" ] && echo yes)" "yes"
+check "click on the icon opens the clipboard" "$([ -n "$(xdotool search --onlyvisible --name '^CinnaClip$' | head -1)" ] && echo yes)" "yes"
 "$BIN" --clipboard; sleep 0.3
 sni click "Incognito mode"; sleep 0.5
 check "incognito from the menu: the icon changes" "$(sni prop IconName)" "view-conceal-symbolic"
@@ -264,11 +264,11 @@ check "and the box is checked" "$(sni menu | grep -c '^\[x\] Incognito mode')" "
 copy "copied in incognito via the panel"
 check "and nothing is saved" "$(sqlite3 "$DB" "select count(*) from items where content like 'copied in incognito%'")" "0"
 sni click "Incognito mode"; sleep 0.5
-check "incognito turned off from the menu" "$(sni prop IconName)" "io.github.canela.Canela-symbolic"
+check "incognito turned off from the menu" "$(sni prop IconName)" "io.github.abelrgr.CinnaClip-symbolic"
 sed -i 's/^show_tray_icon = .*/show_tray_icon = false/' "$CFG"; sleep 1.5
 check "show_tray_icon = false removes the icon (live)" "$(sni prop IconName || echo removed)" "removed"
 sed -i 's/^show_tray_icon = .*/show_tray_icon = true/' "$CFG"; sleep 1.5
-check "show_tray_icon = true brings it back" "$(sni prop IconName)" "io.github.canela.Canela-symbolic"
+check "show_tray_icon = true brings it back" "$(sni prop IconName)" "io.github.abelrgr.CinnaClip-symbolic"
 
 echo "Live configuration (Phase 3)"
 cp "$CFG" "$SANDBOX/config.bak"
@@ -351,8 +351,8 @@ check "{file}: the text reaches the program" "$(cat "$SANDBOX/action.txt" 2>/dev
 ctrl_enter "inj \$(touch $SANDBOX/pwned); touch $SANDBOX/pwned2"
 check "no shell: the content arrives as is" "$(clip)" "inj \$(touch $SANDBOX/pwned); touch $SANDBOX/pwned2"
 check "and nothing is executed" "$(ls "$SANDBOX"/pwned* 2>/dev/null | wc -l)" "0"
-ctrl_enter '{"name":"Canela","kinds":[1,2]}'
-check "Format JSON (example action)" "$(clip | head -2 | tr -d '\n')" '{  "name": "Canela",'
+ctrl_enter '{"name":"CinnaClip","kinds":[1,2]}'
+check "Format JSON (example action)" "$(clip | head -2 | tr -d '\n')" '{  "name": "CinnaClip",'
 check "the default config includes the example actions" "$JSONCMD" "ok"
 cp "$SANDBOX/config.bak" "$CFG"; sleep 1.2
 # Item menu with the keyboard (Shift+F10): Copy, Search the web, Open in the text editor,
@@ -372,13 +372,13 @@ if [ -x "$ATSPI" ]; then
   xdotool windowmove "$ZW" 100 100; sleep 0.5; xdotool type --delay 20 "hello cursor"; sleep 0.3
   xdotool mousemove 1200 780; sleep 0.2
   "$BIN" --clipboard; sleep 0.8
-  eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Canela$' | head -1)")"
+  eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^CinnaClip$' | head -1)")"
   check "opens next to the text cursor, not next to the pointer" "$([ "$X" -lt 400 ] && [ "$Y" -lt 400 ] && echo yes || echo "no ($X,$Y)")" "yes"
   "$BIN" --clipboard; kill "$ZC" 2>/dev/null; sleep 0.5
   # Without a focused, accessible text control: next to the pointer, as usual.
   xdotool mousemove 900 500; sleep 0.2
   "$BIN" --clipboard; sleep 0.8
-  eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^Canela$' | head -1)")"
+  eval "$(xdotool getwindowgeometry --shell "$(xdotool search --onlyvisible --name '^CinnaClip$' | head -1)")"
   check "no accessible text cursor: next to the pointer" "$([ "$X" -gt 600 ] && echo yes || echo "no ($X,$Y)")" "yes"
   "$BIN" --clipboard; sed -i 's/^open_at = .*/open_at = "pointer"/' "$CFG"; sleep 1.2
 else
@@ -387,7 +387,7 @@ fi
 
 echo "Preferences"
 "$BIN" --preferences; sleep 1
-PW=$(xdotool search --onlyvisible --name 'Canela Preferences' | head -1)
+PW=$(xdotool search --onlyvisible --name 'CinnaClip Preferences' | head -1)
 check "--preferences opens the window" "$([ -n "$PW" ] && echo yes)" "yes"
 # Editable actions: create one with the keyboard (focus on "Add action"), edit it and delete it.
 n0=$(grep -c '^\[\[actions\]\]' "$CFG")
@@ -426,7 +426,7 @@ if [ -n "$PW" ] && [ -n "${KB:-}" ] && gsettings list-schemas 2>/dev/null | grep
   "$BIN" --remove-shortcuts >/dev/null
 fi
 [ -n "$PW" ] && { xdotool windowactivate --sync "$PW"; xdotool key alt+F4; sleep 0.5; }
-check "the preferences window closes" "$(xdotool search --onlyvisible --name 'Canela Preferences' | head -1)" ""
+check "the preferences window closes" "$(xdotool search --onlyvisible --name 'CinnaClip Preferences' | head -1)" ""
 
 echo "Language"
 # language = "es" and --restart: the new instance (the panel shows its menu) is in Spanish.
@@ -435,7 +435,7 @@ OLD=$(pgrep -f "^$BIN\$" | head -1)
 "$BIN" --restart; sleep 3
 check "--restart: the previous instance exited" "$(kill -0 "$OLD" 2>/dev/null && echo alive || echo exited)" "exited"
 check "language = es: panel menu in Spanish" "$(sni menu | grep -cE '^(\[x\] )?(Portapapeles|Emoji|Caracteres|Modo incógnito|Limpiar|Preferencias|Salir)')" "7"
-check "and the help too" "$("$BIN" --help | head -1)" "Canela — portapapeles, emoji y caracteres para Cinnamon"
+check "and the help too" "$("$BIN" --help | head -1)" "CinnaClip — portapapeles, emoji y caracteres para Cinnamon"
 sed -i 's/^language = .*/language = "en"/' "$CFG"; sleep 1.2
 "$BIN" --restart; sleep 3
 check "language = en: back to English" "$(sni menu | grep -c '^Clipboard$')" "1"

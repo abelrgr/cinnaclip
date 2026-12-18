@@ -30,7 +30,7 @@ Goal: confirm on the real desktop what can't be tested in Xvfb, and fix what fai
 - [x] **1.4 Multi-monitor and HiDPI.** The window appears on the pointer's monitor and isn't cut off; with 2× scaling the thumbnails and the grid look right.
   *State (2026-12-17):* `make screens` in the real session (3 misaligned monitors) → 18/18 whole on the pointer's monitor, corners included. 2× scale in Xvfb (`make e2e`): window at double size and sharp thumbnails after the fix; grids fine. There is no real HiDPI monitor to test with.
 - [x] **1.5 Dark theme.** Mint-Y-Dark and Mint-X: correct contrast of rows, tags and status bar (adjust `CSS` in `ui/mod.rs`).
-  *State (2026-12-17):* `make themes` → WCAG AA contrast in 7 themes (Mint-Y, Mint-Y-Dark, Mint-Y-Dark-Aqua, Mint-X, Mint-L-Dark, Mint-L-Darker, Adwaita-dark) and screenshots reviewed. Tags with a light/dark palette depending on the theme (ADR-015). Missing by hand: switching themes with Canela open.
+  *State (2026-12-17):* `make themes` → WCAG AA contrast in 7 themes (Mint-Y, Mint-Y-Dark, Mint-Y-Dark-Aqua, Mint-X, Mint-L-Dark, Mint-L-Darker, Adwaita-dark) and screenshots reviewed. Tags with a light/dark palette depending on the theme (ADR-015). Missing by hand: switching themes with CinnaClip open.
 - [ ] **1.6 Prolonged use.** 1 day of use: stable RAM (< 80 MB), no growth of `images/` beyond what is expected.
   *State (2026-12-17):* `make soak` (600 texts + 60 images, 30 rounds in Xvfb) → own RAM stable at 35 MB once the history is full, 0 orphan PNGs. **Missing:** a real day with `make memlog` (now PSS ≈ 20 MB).
 
@@ -38,7 +38,7 @@ Goal: confirm on the real desktop what can't be tested in Xvfb, and fix what fai
 
 ## Phase 2 — First run and native shortcuts ✅ (2026-12-17; still to see the welcome notification on real Cinnamon)
 
-- [x] **2.1 `canela --setup-shortcuts` in Rust** with `gio::Settings` (first check with `SettingsSchemaSource::default().lookup("org.cinnamon.desktop.keybindings", true)`, because `Settings::new` aborts if the schema doesn't exist). Replaces `shortcuts.py` in install.sh and in the .deb.
+- [x] **2.1 `cinnaclip --setup-shortcuts` in Rust** with `gio::Settings` (first check with `SettingsSchemaSource::default().lookup("org.cinnamon.desktop.keybindings", true)`, because `Settings::new` aborts if the schema doesn't exist). Replaces `shortcuts.py` in install.sh and in the .deb.
   *Criterion:* same result as `shortcuts.py` (idempotent, no duplicates, `--remove-shortcuts` cleans up); e2e test with `GSETTINGS_BACKEND=keyfile`.
 - [x] **2.2 Conflict detection.** Before registering, look for the binding in `org.cinnamon.desktop.keybindings.*` and in the existing custom ones; warn and don't overwrite.
 - [x] **2.3 First run.** If there is no config, register shortcuts (if it is Cinnamon) and show a welcome notification with the main shortcut. That way the .deb works without manual steps.
@@ -47,7 +47,7 @@ Goal: confirm on the real desktop what can't be tested in Xvfb, and fix what fai
 
 ## Phase 3 — Preferences ✅ (2026-12-17; shortcut capture still to be tested by hand on real Cinnamon)
 
-- [x] **3.1 Preferences window** (a normal window, not a popover; opened from the ☰ menu and with `canela --preferences`): all the `Config` keys grouped (General, Clipboard, Emoji, Pasting, Advanced).
+- [x] **3.1 Preferences window** (a normal window, not a popover; opened from the ☰ menu and with `cinnaclip --preferences`): all the `Config` keys grouped (General, Clipboard, Emoji, Pasting, Advanced).
 - [x] **3.2 Live reload:** `gio::FileMonitor` on `config.toml`; apply size, position, tone, etc. without restarting.
 - [x] **3.3 Global shortcuts editable** from the preferences (key capture → rewrite the custom keybinding).
 - [x] **3.4 Exclusion list:** don't save what is copied from certain apps (by `WM_CLASS` of the active window when copying).

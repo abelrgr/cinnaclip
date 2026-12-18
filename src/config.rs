@@ -1,4 +1,4 @@
-//! Configuration in ~/.config/canela/config.toml (`canela-dev` in dev; created with default
+//! Configuration in ~/.config/cinnaclip/config.toml (`cinnaclip-dev` in dev; created with default
 //! values).
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -49,7 +49,7 @@ pub struct Config {
     pub keep_clipboard: bool,
     /// Sound when something new is saved to the history (6.6; with canberra-gtk-play).
     pub sounds: bool,
-    /// Show the Canela icon in the panel (system tray).
+    /// Show the CinnaClip icon in the panel (system tray).
     pub show_tray_icon: bool,
     /// Show the name of each tab (Clipboard, Emoji, Characters) next to its icon.
     pub show_tab_labels: bool,

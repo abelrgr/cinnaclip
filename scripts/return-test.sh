@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# The focus goes back to the source window when Canela closes, and the paste lands there, even with an
+# The focus goes back to the source window when CinnaClip closes, and the paste lands there, even with an
 # "always on top" window (a floating video). Uses Muffin in Xvfb: Openbox doesn't choose the same way (ADR-029).
 #   scripts/return-test.sh [path-to-binary]
 set -uo pipefail
 cd "$(dirname "$0")/.."
 command -v muffin >/dev/null || { echo "Focus on close: no muffin, skipped"; exit 0; }
-BIN="$(realpath "${1:-target/release/canela}")"
-if [ -z "${CANELA_RETURN_INNER:-}" ]; then
+BIN="$(realpath "${1:-target/release/cinnaclip}")"
+if [ -z "${CINNACLIP_RETURN_INNER:-}" ]; then
   DISP=":$(( 80 + RANDOM % 9 ))"
   Xvfb "$DISP" -screen 0 1280x800x24 +extension GLX >/dev/null 2>&1 & XPID=$!
   sleep 1
-  CANELA_RETURN_INNER=1 DISPLAY="$DISP" timeout 90 dbus-run-session \
+  CINNACLIP_RETURN_INNER=1 DISPLAY="$DISP" timeout 90 dbus-run-session \
     --config-file="$PWD/scripts/e2e/session-bus.conf" -- "$0" "$BIN" 2>/dev/null
   code=$?; kill "$XPID" 2>/dev/null; exit $code
 fi
 echo "Focus on close, with an always-on-top window (Muffin)"
-SB="$(mktemp -d /tmp/canela-return.XXXXXX)"
+SB="$(mktemp -d /tmp/cinnaclip-return.XXXXXX)"
 export HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config" XDG_RUNTIME_DIR="$SB/run"
-export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile CANBERRA_DRIVER=null LIBGL_ALWAYS_SOFTWARE=1 CANELA_DEBUG=1
+export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile CANBERRA_DRIVER=null LIBGL_ALWAYS_SOFTWARE=1 CINNACLIP_DEBUG=1
 mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
 fails=0
 check() { if [ "$2" = "$3" ]; then echo "  ✓ $1"; else echo "  ✗ $1 (expected: [$3], got: [$2])"; fails=$((fails + 1)); fi; }
@@ -36,7 +36,7 @@ for how in Enter click Esc; do
   zenity --entry --title=Target --text=x >"$SB/out" & ZPID=$!
   sleep 1.5; xdotool windowactivate "$(win Target)"; sleep 0.5; xdotool mousemove 800 200
   "$BIN" --clipboard; sleep 1
-  eval "$(xdotool getwindowgeometry --shell "$(win Canela)")"
+  eval "$(xdotool getwindowgeometry --shell "$(win CinnaClip)")"
   case $how in
     Enter) xdotool key Return ;;
     click) xdotool mousemove $((X + 200)) $((Y + 155)); sleep 0.3; xdotool click 1 ;;

@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=Canela
+Name=CinnaClip
 GenericName=Clipboard and emoji
 GenericName[es]=Portapapeles y emoji
 Comment=Clipboard history, emoji picker and character map
 Comment[es]=Historial del portapapeles, selector de emoji y mapa de caracteres
 Exec=@BIN@ --clipboard
-Icon=io.github.canela.Canela
+Icon=io.github.abelrgr.CinnaClip
 Categories=Utility;
 Keywords=clipboard;emoji;unicode;characters;
 Keywords[es]=clipboard;portapapeles;emoji;unicode;caracteres;

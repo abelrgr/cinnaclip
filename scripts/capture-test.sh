@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Task 1.3: does Canela save correctly what real apps copy? In Xvfb + Openbox with its own bus.
+# Task 1.3: does CinnaClip save correctly what real apps copy? In Xvfb + Openbox with its own bus.
 #   scripts/capture-test.sh [path-to-binary] [case ...]
 #   cases: gnome-screenshot firefox-img nemo onlyoffice (default: those available)
 # Flameshot is NOT tested here: it is single-instance per user (shared memory and a socket in /tmp),
@@ -10,7 +10,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-if [ -z "${CANELA_CAPTURE_INNER:-}" ]; then
+if [ -z "${CINNACLIP_CAPTURE_INNER:-}" ]; then
   for t in Xvfb openbox xdotool xclip convert sqlite3 dbus-run-session; do
     command -v "$t" >/dev/null || { echo "Missing '$t'. Run: make setup"; exit 2; }
   done
@@ -18,19 +18,19 @@ if [ -z "${CANELA_CAPTURE_INNER:-}" ]; then
   Xvfb "$DISP" -screen 0 1280x800x24 >/dev/null 2>&1 &
   XPID=$!
   sleep 1
-  CANELA_CAPTURE_INNER=1 DISPLAY="$DISP" dbus-run-session --config-file="$PWD/scripts/e2e/session-bus.conf" \
+  CINNACLIP_CAPTURE_INNER=1 DISPLAY="$DISP" dbus-run-session --config-file="$PWD/scripts/e2e/session-bus.conf" \
     -- "$0" "$@" 2>/dev/null
   code=$?
   kill "$XPID" 2>/dev/null
   exit $code
 fi
 
-BIN="$(realpath "${1:-target/release/canela}")"; shift || true
+BIN="$(realpath "${1:-target/release/cinnaclip}")"; shift || true
 OUT="$PWD/target/capture"; mkdir -p "$OUT"; rm -f "$OUT"/*.png
-SB="$(mktemp -d /tmp/canela-capture.XXXXXX)"
+SB="$(mktemp -d /tmp/cinnaclip-capture.XXXXXX)"
 export NO_AT_BRIDGE=1 GSETTINGS_BACKEND=keyfile LANG=C.UTF-8 HOME="$SB" XDG_DATA_HOME="$SB/data" XDG_CONFIG_HOME="$SB/config" XDG_CACHE_HOME="$SB/cache"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/canela-dev/history.db" ;; *) DB="$XDG_DATA_HOME/canela/history.db" ;; esac
+case "$BIN" in */debug/*) DB="$XDG_DATA_HOME/cinnaclip-dev/history.db" ;; *) DB="$XDG_DATA_HOME/cinnaclip/history.db" ;; esac
 
 CASES=("$@")
 if [ ${#CASES[@]} -eq 0 ]; then
@@ -44,9 +44,9 @@ openbox >/dev/null 2>&1 &
 # Cinnamon's clipboard manager (owner of CLIPBOARD_MANAGER): keeps what is copied by apps that
 # exit right away (gnome-screenshot). Without it, that image is lost in Xvfb.
 if [ -x /usr/bin/csd-clipboard ]; then /usr/bin/csd-clipboard >"$OUT/csd-clipboard.log" 2>&1 & sleep 1; fi
-CANELA_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
+CINNACLIP_DEBUG=1 "$BIN" >"$OUT/daemon.log" 2>&1 &
 for _ in $(seq 1 300); do [ -f "$DB" ] && break; sleep 0.1; done
-[ -f "$DB" ] || { echo "Canela did not start; see $OUT/daemon.log"; exit 3; }
+[ -f "$DB" ] || { echo "CinnaClip did not start; see $OUT/daemon.log"; exit 3; }
 sleep 0.5
 
 RESULTS="$OUT/results.md"
@@ -164,10 +164,10 @@ test_onlyoffice() {
   done
   if [ -z "$w" ]; then record "onlyoffice: formatted text" text fail "did not open"; kill_new_onlyoffice "$before_inst"; return; fi
   sleep 6; xdotool windowactivate --sync "$w"; sleep 0.5
-  xdotool key ctrl+b; xdotool type --delay 30 "Formatted text canela"; xdotool key ctrl+b; sleep 0.5
+  xdotool key ctrl+b; xdotool type --delay 30 "Formatted text cinnaclip"; xdotool key ctrl+b; sleep 0.5
   local before; before=$(count)
   xdotool key ctrl+a; sleep 0.3; xdotool key ctrl+c
-  expect_new "onlyoffice: formatted text" text "$before" "content like 'Formatted text canela%'"
+  expect_new "onlyoffice: formatted text" text "$before" "content like 'Formatted text cinnaclip%'"
   local tg; tg=$(xclip -selection clipboard -t TARGETS -o 2>/dev/null | tr '\n' ' ')
   echo "OnlyOffice targets: $tg" >>"$OUT/onlyoffice.log"
   import -window root "$OUT/onlyoffice.png" 2>/dev/null

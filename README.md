@@ -1,22 +1,23 @@
-# Canela
+# CinnaClip
 
 Clipboard manager, emoji picker and character map for **Linux Mint / Cinnamon**.
 It does the same as [Glyphous](https://github.com/supSugam/glyphous) (which is a GNOME Shell extension and doesn't work on Cinnamon), but as a native app in **Rust + GTK3**: a single ~6 MB binary, ~20 MB of real RAM (PSS) and about 35 ms to open.
 
-> "Canela" is a provisional name (canela = cinnamon). To rename it, see the end.
+> CinnaClip = Cinnamon + clipboard. It was called Canela until December 2026; the installer keeps the history and settings from that version.
 
 ![screenshots](screenshots.png)
 
 ## Installation
 
 ```bash
-cd canela
+git clone https://github.com/abelrgr/cinnaclip.git
+cd cinnaclip
 ./install.sh            # builds the release version and installs it for your user
 ```
 
 The installer (no root, everything in your user account):
 - installs `build-essential pkg-config libgtk-3-dev` if missing (asks for sudo) and builds with `cargo build --profile dist`
-- copies the binary to `~/.local/bin/canela`
+- copies the binary to `~/.local/bin/cinnaclip`
 - creates the menu entry and the autostart at login
 - registers the shortcuts in Cinnamon (System Settings → Keyboard → Shortcuts → Custom Shortcuts). If another shortcut already uses a combination, it doesn't overwrite it: it tells you so you can choose another one
 - leaves it running in the background
@@ -43,11 +44,11 @@ Uninstall: `./uninstall.sh` (or `./uninstall.sh --purge` to delete the history t
 
 **Characters**: Unicode blocks, search by name (`arrow`, `euro`) or code (`U+2192`, `0x20AC`), copy the character or its code. The **last 5 used** are always at hand in a row at the top (click or Ctrl+1…5); the full list of recent ones is under "Recent".
 
-**Language**: English or Spanish (`language = "auto"` follows the system language). Change it in Preferences → General; it applies when Canela restarts ("Restart Canela" button or `canela --restart`).
+**Language**: English or Spanish (`language = "auto"` follows the system language). Change it in Preferences → General; it applies when CinnaClip restarts ("Restart CinnaClip" button or `cinnaclip --restart`).
 
 ## Panel icon
 
-Canela puts its icon in the Cinnamon panel: a **click** opens the history; the **menu** has Emoji, Characters, Incognito mode (the icon changes while it is on), Clear history, Preferences and Quit. Turn it off in Preferences → General → Panel icon.
+CinnaClip puts its icon in the Cinnamon panel: a **click** opens the history; the **menu** has Emoji, Characters, Incognito mode (the icon changes while it is on), Clear history, Preferences and Quit. Turn it off in Preferences → General → Panel icon.
 
 ## Shortcuts
 
@@ -96,37 +97,37 @@ Variables: `{text}`, `{text_url}` (encoded for URLs), `{path}` and `{uri}` (file
 ## Command line and D-Bus
 
 ```
-canela                 starts in the background
-canela --clipboard     opens/closes the clipboard   (-c)
-canela --emoji         opens/closes emoji           (-e)
-canela --chars         opens/closes characters      (-u)
-canela --incognito     toggles incognito            (-i)
-canela --clear         clears (keeps pinned/tagged items)
-canela --clear-all     deletes everything
-canela --preferences   opens the preferences (optional: general, clipboard, emoji, pasting, shortcuts, actions, advanced, about)
-canela --config        opens the configuration
-canela --restart       restarts Canela (e.g. to apply the language)
-canela --quit
-canela --setup-shortcuts     registers the global shortcuts in Cinnamon (doesn't overwrite existing ones)
-canela --remove-shortcuts    removes Canela's shortcuts
+cinnaclip                 starts in the background
+cinnaclip --clipboard     opens/closes the clipboard   (-c)
+cinnaclip --emoji         opens/closes emoji           (-e)
+cinnaclip --chars         opens/closes characters      (-u)
+cinnaclip --incognito     toggles incognito            (-i)
+cinnaclip --clear         clears (keeps pinned/tagged items)
+cinnaclip --clear-all     deletes everything
+cinnaclip --preferences   opens the preferences (optional: general, clipboard, emoji, pasting, shortcuts, actions, advanced, about)
+cinnaclip --config        opens the configuration
+cinnaclip --restart       restarts CinnaClip (e.g. to apply the language)
+cinnaclip --quit
+cinnaclip --setup-shortcuts     registers the global shortcuts in Cinnamon (doesn't overwrite existing ones)
+cinnaclip --remove-shortcuts    removes CinnaClip's shortcuts
 ```
 
-The first time it starts (without `~/.config/canela/config.toml`), Canela registers the shortcuts by itself and shows a welcome notification: with the `.deb` no manual step is needed.
+The first time it starts (without `~/.config/cinnaclip/config.toml`), CinnaClip registers the shortcuts by itself and shows a welcome notification: with the `.deb` no manual step is needed.
 
-The same actions are on D-Bus (`io.github.canela.Canela`, interface `org.gtk.Actions`): `toggle(s)`, `hide`, `incognito`, `clear-history(b)`, `preferences`, `quit`. Example:
+The same actions are on D-Bus (`io.github.abelrgr.CinnaClip`, interface `org.gtk.Actions`): `toggle(s)`, `hide`, `incognito`, `clear-history(b)`, `preferences`, `quit`. Example:
 
 ```bash
-gdbus call --session --dest io.github.canela.Canela --object-path /io/github/canela/Canela \
+gdbus call --session --dest io.github.abelrgr.CinnaClip --object-path /io/github/abelrgr/CinnaClip \
   --method org.gtk.Actions.Activate 'toggle' '[<"emoji">]' '{}'
 ```
 
 ## Configuration
 
-☰ menu → **Preferences…** (or `canela --preferences`): General (includes the **language** and whether the tabs show their name or just the icon), Clipboard, Emoji, Pasting, **Shortcuts** (change the global shortcuts: click the shortcut and press the new combination), Actions (create, change, reorder and delete them), Advanced and **About** (version, license and author; also in the ☰ menu). Everything applies right away, except the language (on restart).
+☰ menu → **Preferences…** (or `cinnaclip --preferences`): General (includes the **language** and whether the tabs show their name or just the icon), Clipboard, Emoji, Pasting, **Shortcuts** (change the global shortcuts: click the shortcut and press the new combination), Actions (create, change, reorder and delete them), Advanced and **About** (version, license and author; also in the ☰ menu). Everything applies right away, except the language (on restart).
 
-Everything lives in `~/.config/canela/config.toml` (created automatically): history size, automatic pasting and its delay, position (`pointer`/`center`/`caret`), window size, hiding when focus is lost, skin tone, highest emoji version (depending on the installed font), saving images, `language` (`auto`, `es`, `en`), `show_tab_labels` (tab names), `search_mode` (`fuzzy` by letters or `words` by words), the list of terminals and how to paste in them (`terminal_paste`: `ctrl+shift+v`, `shift+insert` or `ctrl+v`; with Shift+Insert the primary selection is filled too), the **excluded apps** (`excluded_apps`: what you copy from them isn't saved, by window class; look them up with `xprop WM_CLASS`) and the chosen shortcuts (`[shortcuts]`). If you edit it by hand, Canela reloads it by itself; if it ends up with an error, the previous configuration is kept.
+Everything lives in `~/.config/cinnaclip/config.toml` (created automatically): history size, automatic pasting and its delay, position (`pointer`/`center`/`caret`), window size, hiding when focus is lost, skin tone, highest emoji version (depending on the installed font), saving images, `language` (`auto`, `es`, `en`), `show_tab_labels` (tab names), `search_mode` (`fuzzy` by letters or `words` by words), the list of terminals and how to paste in them (`terminal_paste`: `ctrl+shift+v`, `shift+insert` or `ctrl+v`; with Shift+Insert the primary selection is filled too), the **excluded apps** (`excluded_apps`: what you copy from them isn't saved, by window class; look them up with `xprop WM_CLASS`) and the chosen shortcuts (`[shortcuts]`). If you edit it by hand, CinnaClip reloads it by itself; if it ends up with an error, the previous configuration is kept.
 
-Data: `~/.local/share/canela/` (`history.db` in SQLite and `images/`).
+Data: `~/.local/share/cinnaclip/` (`history.db` in SQLite and `images/`).
 
 ## Development
 
@@ -139,12 +140,12 @@ make paste    # pastes into the real installed apps (Firefox, Chrome, VS Code…
 make screens  # in your session: the window opens whole on the pointer's monitor (dev instance)
 make themes   # contrast and screenshots with every installed Mint theme (light and dark)
 make soak     # accelerated heavy use: RAM doesn't grow and no orphan images are left
-make memlog   # logs the RAM of your Canela during the day (summary: scripts/mem-log.sh --report)
-make capture  # checks what Canela saves when copying from real apps, inside a virtual X
+make memlog   # logs the RAM of your CinnaClip during the day (summary: scripts/mem-log.sh --report)
+make capture  # checks what CinnaClip saves when copying from real apps, inside a virtual X
 make dev      # development instance with logs; in another terminal: make open-clip
 ```
 
-Debug builds use another ID (`io.github.canela.Canela.Devel`) and other folders (`~/.config/canela-dev`, `~/.local/share/canela-dev`), so they don't clash with the installed Canela. `CANELA_DEBUG=1` turns on the logs in the release version. Guide for agents: `CLAUDE.md` and `docs/`.
+Debug builds use another ID (`io.github.abelrgr.CinnaClip.Devel`) and other folders (`~/.config/cinnaclip-dev`, `~/.local/share/cinnaclip-dev`), so they don't clash with the installed CinnaClip. `CINNACLIP_DEBUG=1` turns on the logs in the release version. Guide for agents: `CLAUDE.md` and `docs/`.
 
 ## Code structure
 
@@ -160,7 +161,7 @@ src/i18n.rs     interface language (English/Spanish): tr("…") and the Spanish 
 packaging/      .desktop templates and icons (icons/hicolor)
 ```
 
-Decisions: GTK3 because it is Cinnamon's toolkit (it picks up the Mint-Y/Mint-X theme and allows positioning the window on X11, which GTK4 no longer does); a resident process so that opening is instant; `canela --x` calls are forwarded to that process over D-Bus.
+Decisions: GTK3 because it is Cinnamon's toolkit (it picks up the Mint-Y/Mint-X theme and allows positioning the window on X11, which GTK4 no longer does); a resident process so that opening is instant; `cinnaclip --x` calls are forwarded to that process over D-Bus.
 
 ## Still missing compared to Glyphous
 

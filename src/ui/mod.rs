@@ -115,7 +115,7 @@ pub struct App {
     /// Shortcut (index in `shortcuts::SHORTCUTS`) waiting for a new combination (3.3).
     capturing: Cell<Option<usize>>,
     /// Panel icon (4.1), if it is on.
-    tray: RefCell<Option<ksni::blocking::Handle<tray::CanelaTray>>>,
+    tray: RefCell<Option<ksni::blocking::Handle<tray::CinnaClipTray>>>,
     // Emoji
     emoji_flow: gtk::FlowBox,
     emoji_scroll: gtk::ScrolledWindow,
@@ -175,10 +175,10 @@ mod tray;
 /// light, dark and the accent color. scripts/themes/contrast.py reads opacities and mixes from
 /// here.
 const CSS: &str = r#"
-.canela-window { background: @theme_base_color; }
-.canela-window.rounded { background: transparent; }
-.canela-root { background: @theme_base_color; border: 1px solid alpha(@theme_fg_color, 0.25); }
-.rounded .canela-root { border-radius: 10px; }
+.cinnaclip-window { background: @theme_base_color; }
+.cinnaclip-window.rounded { background: transparent; }
+.cinnaclip-root { background: @theme_base_color; border: 1px solid alpha(@theme_fg_color, 0.25); }
+.rounded .cinnaclip-root { border-radius: 10px; }
 .head { background: @theme_bg_color; border-bottom: 1px solid alpha(@theme_fg_color, 0.15); padding: 8px 8px 0 8px; }
 .rounded .head { border-radius: 9px 9px 0 0; }
 .foot { background: @theme_bg_color; border-top: 1px solid alpha(@theme_fg_color, 0.15); padding: 7px 12px; }
@@ -202,7 +202,7 @@ const CSS: &str = r#"
 .glyph { font-size: 22px; }
 .status { font-size: 11px; opacity: 0.87; }
 .key { font-size: 11px; border: 1px solid alpha(@theme_fg_color, 0.35); border-radius: 4px; padding: 0 5px; }
-.canela-root undershoot, .canela-root overshoot, .canela-prefs undershoot, .canela-prefs overshoot { background: none; }
+.cinnaclip-root undershoot, .cinnaclip-root overshoot, .cinnaclip-prefs undershoot, .cinnaclip-prefs overshoot { background: none; }
 .preview { background: @theme_base_color; border-radius: 6px; box-shadow: 0 2px 10px alpha(black, 0.35); }
 .blocks label { padding: 7px 10px; }
 .incog:checked { background: #c01c28; color: white; }
@@ -355,7 +355,7 @@ impl App {
         window.set_skip_pager_hint(true);
         window.set_keep_above(true);
         window.set_default_size(cfg.width, cfg.height);
-        window.style_context().add_class("canela-window");
+        window.style_context().add_class("cinnaclip-window");
         // Rounded corners only with compositing (Cinnamon always has it): without it, the
         // transparent part would look black.
         if let Some(screen) = gdk::Screen::default()
@@ -366,7 +366,7 @@ impl App {
             window.style_context().add_class("rounded");
         }
         let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        root.style_context().add_class("canela-root");
+        root.style_context().add_class("cinnaclip-root");
         window.add(&root);
 
         // ---------- Header: search box, incognito and menu; below, the tabs ----------
@@ -732,7 +732,7 @@ impl App {
         quit.connect_clicked(weak!(self, app, |_| app.gtk_app.quit()));
     }
 
-    /// Restarts Canela (to apply the language): launches a new instance that waits for this one to
+    /// Restarts CinnaClip (to apply the language): launches a new instance that waits for this one to
     /// release its D-Bus name (see `main`) and then quits. With `prefs`, the new one opens the
     /// preferences again.
     pub fn restart(&self, prefs: bool) {
@@ -923,7 +923,7 @@ impl App {
     }
 
     /// Event sound from the system sound theme (6.6), if the user turned it on.
-    /// `canberra.enable=1`: the option is explicit in Canela, so it plays even if the system's
+    /// `canberra.enable=1`: the option is explicit in CinnaClip, so it plays even if the system's
     /// event sounds are off.
     pub fn play_sound(&self, id: &str, description: &str) {
         if !self.cfg.borrow().sounds || glib::find_program_in_path("canberra-gtk-play").is_none() {
@@ -959,7 +959,7 @@ impl App {
     }
 
     /// Gives the focus back to the origin window and closes. That order matters (ADR-029): if
-    /// Canela closes while it has the focus, Muffin gives it to the topmost window; with an "always
+    /// CinnaClip closes while it has the focus, Muffin gives it to the topmost window; with an "always
     /// on top" one (a floating video), it would be that one, and asking it to switch afterwards
     /// isn't reliable.
     fn leave(&self) {
@@ -970,7 +970,7 @@ impl App {
                 .and_then(|w| w.downcast::<gdkx11::X11Window>().ok())
                 .map_or(0, |w| gdkx11::functions::x11_get_server_time(&w));
             x11::activate_window(win, time);
-            // It usually takes 1-5 ms; capped, so Canela doesn't stay open if there is no answer.
+            // It usually takes 1-5 ms; capped, so CinnaClip doesn't stay open if there is no answer.
             let start = Instant::now();
             while x11::active_window() != Some(win) && start.elapsed() < Duration::from_millis(150)
             {

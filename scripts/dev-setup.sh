@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepares Linux Mint / Ubuntu for developing Canela.
+# Prepares Linux Mint / Ubuntu for developing CinnaClip.
 set -euo pipefail
 PKGS=(build-essential pkg-config libgtk-3-dev          # build
       xvfb openbox xdotool xclip imagemagick zenity dbus-x11 sqlite3 python3-gi   # e2e

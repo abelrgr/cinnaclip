@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Canela
+Name=CinnaClip
 Comment=Clipboard manager
 Comment[es]=Gestor de portapapeles
 Exec=@BIN@
-Icon=io.github.canela.Canela
+Icon=io.github.abelrgr.CinnaClip
 X-GNOME-Autostart-enabled=true
 NoDisplay=true

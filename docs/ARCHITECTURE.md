@@ -6,7 +6,7 @@
  Cinnamon shortcut (Super+V)
         │  runs
         ▼
- canela --clipboard  ──D-Bus (GApplication, ~35 ms)──►  canela (resident process)
+ cinnaclip --clipboard  ──D-Bus (GApplication, ~35 ms)──►  cinnaclip (resident process)
                                                           │
           ┌───────────────────────────────────────────────┼───────────────────────────┐
           ▼                                               ▼                           ▼
@@ -14,12 +14,12 @@
    of the X11 clipboard                       (3 tabs in a Stack)             toggle/hide/incognito/...
           │                                               │
           ▼                                               ▼
-   db.rs (SQLite ~/.local/share/canela)        x11.rs: simulated Ctrl+V (XTest)
+   db.rs (SQLite ~/.local/share/cinnaclip)        x11.rs: simulated Ctrl+V (XTest)
 ```
 
 A single binary, two roles:
-- **Primary instance** (`canela` without arguments, launched by autostart): creates the hidden window at startup (so that opening it is instant), watches the clipboard and maintains the DB.
-- **Remote instance** (`canela --emoji`, etc.): GApplication detects that there is already a primary with the same `APP_ID`, forwards the command line to it over D-Bus and exits. The primary processes it in `handle()`.
+- **Primary instance** (`cinnaclip` without arguments, launched by autostart): creates the hidden window at startup (so that opening it is instant), watches the clipboard and maintains the DB.
+- **Remote instance** (`cinnaclip --emoji`, etc.): GApplication detects that there is already a primary with the same `APP_ID`, forwards the command line to it over D-Bus and exits. The primary processes it in `handle()`.
 
 ## Flows
 
@@ -74,7 +74,7 @@ favorites(kind TEXT /*'emoji'*/, value TEXT, added INT, PRIMARY KEY(kind, value)
 |---|---|
 | Installed binary (`dist`: full LTO, no symbols) | ~6 MB |
 | Resident RAM | ~45 MB (12 MB anonymous) |
-| `canela --clipboard` until the window shows | ~35 ms |
+| `cinnaclip --clipboard` until the window shows | ~35 ms |
 | Unit tests | 26, < 0.2 s |
 
 ## Dependencies

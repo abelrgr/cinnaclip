@@ -513,9 +513,9 @@ mod tests {
         );
         let x = a(&[], "", &["xed", "{file}"]);
         assert_eq!(
-            x.expand(Kind::Text, "hello", Some("/run/u/canela/t.txt"))
+            x.expand(Kind::Text, "hello", Some("/run/u/cinnaclip/t.txt"))
                 .unwrap()[1],
-            "/run/u/canela/t.txt"
+            "/run/u/cinnaclip/t.txt"
         );
     }
 

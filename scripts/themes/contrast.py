@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Contrast (WCAG 2.1) of Canela's texts and marks with a GTK3 theme.
+"""Contrast (WCAG 2.1) of CinnaClip's texts and marks with a GTK3 theme.
 
 Usage: contrast.py THEME [src/ui/mod.rs]
 Reads the theme's named colors (theme_fg_color, theme_base_color, …) and applies to them the
-opacities from Canela's CSS and its tag palette (light or dark, as theme.rs does), both read
+opacities from CinnaClip's CSS and its tag palette (light or dark, as theme.rs does), both read
 from src/ui/mod.rs. Prints a table and exits with code 1 if anything misses the minimum:
 text 4.5:1 (AA); row numbers and tag marks 3:1 (AA for non-text elements).
 """

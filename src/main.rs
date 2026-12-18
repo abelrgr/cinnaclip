@@ -1,6 +1,6 @@
-//! Canela — clipboard, emoji and character map for Linux Mint / Cinnamon.
+//! CinnaClip — clipboard, emoji and character map for Linux Mint / Cinnamon.
 //!
-//! A single binary: the first run stays resident (it watches the clipboard); later ones (`canela
+//! A single binary: the first run stays resident (it watches the clipboard); later ones (`cinnaclip
 //! --clipboard`, `--emoji`, …) are forwarded to that instance over D-Bus.
 mod actions;
 mod caret;
@@ -11,6 +11,7 @@ mod db;
 mod emoji;
 mod fuzzy;
 mod i18n;
+mod migrate;
 mod shortcuts;
 mod ui;
 mod x11;
@@ -23,27 +24,27 @@ use std::rc::Rc;
 use ui::{App, Mode};
 
 /// Debug builds use a different ID and different folders so they don't clash with the installed
-/// Canela: if they shared the ID, `cargo run` would forward the command to the installed one
+/// CinnaClip: if they shared the ID, `cargo run` would forward the command to the installed one
 /// (ADR-010).
 #[cfg(not(debug_assertions))]
-pub const APP_ID: &str = "io.github.canela.Canela";
+pub const APP_ID: &str = "io.github.abelrgr.CinnaClip";
 #[cfg(debug_assertions)]
-pub const APP_ID: &str = "io.github.canela.Canela.Devel";
-pub const APP_NAME: &str = "Canela";
-pub const BIN: &str = "canela";
+pub const APP_ID: &str = "io.github.abelrgr.CinnaClip.Devel";
+pub const APP_NAME: &str = "CinnaClip";
+pub const BIN: &str = "cinnaclip";
 /// First argument of the instance launched by `App::restart`: wait for the previous one to close.
 pub const AFTER_RESTART: &str = "--after-restart";
 /// Name of the data and configuration folders (`~/.local/share/<DIR_NAME>`,
 /// `~/.config/<DIR_NAME>`).
 #[cfg(not(debug_assertions))]
-pub const DIR_NAME: &str = "canela";
+pub const DIR_NAME: &str = "cinnaclip";
 #[cfg(debug_assertions)]
-pub const DIR_NAME: &str = "canela-dev";
+pub const DIR_NAME: &str = "cinnaclip-dev";
 
-/// `debug!` messages are always printed in dev, and in release only with `CANELA_DEBUG=1`.
+/// `debug!` messages are always printed in dev, and in release only with `CINNACLIP_DEBUG=1`.
 pub fn debug_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| cfg!(debug_assertions) || std::env::var_os("CANELA_DEBUG").is_some())
+    *ON.get_or_init(|| cfg!(debug_assertions) || std::env::var_os("CINNACLIP_DEBUG").is_some())
 }
 
 /// `crate::debug!("x = {x}")`: debug log to stderr (see `debug_enabled`).
@@ -51,14 +52,14 @@ pub fn debug_enabled() -> bool {
 macro_rules! debug {
     ($($arg:tt)*) => {
         if $crate::debug_enabled() {
-            eprintln!("[canela] {}", format_args!($($arg)*));
+            eprintln!("[cinnaclip] {}", format_args!($($arg)*));
         }
     };
 }
 
-const HELP_ES: &str = "Canela — portapapeles, emoji y caracteres para Cinnamon
+const HELP_ES: &str = "CinnaClip — portapapeles, emoji y caracteres para Cinnamon
 
-Uso: canela [OPCIÓN]
+Uso: cinnaclip [OPCIÓN]
 
   (sin opciones)     Inicia en segundo plano (si ya corre, abre el portapapeles)
   -c, --clipboard    Abrir/cerrar el historial del portapapeles
@@ -71,23 +72,23 @@ Uso: canela [OPCIÓN]
                      Abrir las preferencias (general, clipboard, emoji, pasting,
                      shortcuts, actions, advanced, about)
       --config       Abrir el archivo de configuración (config.toml)
-      --restart      Reiniciar Canela (p. ej. para aplicar el idioma)
-  -q, --quit         Cerrar Canela
+      --restart      Reiniciar CinnaClip (p. ej. para aplicar el idioma)
+  -q, --quit         Cerrar CinnaClip
       --setup-shortcuts [RUTA]
                      Registrar los atajos globales en Cinnamon (apuntan a RUTA o a este
                      binario). No pisa atajos que ya existen: avisa del conflicto.
       --remove-shortcuts
-                     Quitar los atajos globales de Canela (los demás no se tocan)
+                     Quitar los atajos globales de CinnaClip (los demás no se tocan)
   -h, --help         Mostrar esta ayuda
   -v, --version      Mostrar la versión
 
-D-Bus (acciones de GApplication en io.github.canela.Canela; en dev, ...Canela.Devel):
+D-Bus (acciones de GApplication en io.github.abelrgr.CinnaClip; en dev, ...CinnaClip.Devel):
   toggle(s: clipboard|emoji|chars), hide, incognito, clear-history(b), preferences, quit
 ";
 
-const HELP_EN: &str = "Canela — clipboard, emoji and characters for Cinnamon
+const HELP_EN: &str = "CinnaClip — clipboard, emoji and characters for Cinnamon
 
-Usage: canela [OPTION]
+Usage: cinnaclip [OPTION]
 
   (no options)       Start in the background (if already running, open the clipboard)
   -c, --clipboard    Open/close the clipboard history
@@ -100,17 +101,17 @@ Usage: canela [OPTION]
                      Open the preferences (general, clipboard, emoji, pasting,
                      shortcuts, actions, advanced, about)
       --config       Open the configuration file (config.toml)
-      --restart      Restart Canela (e.g. to apply the language)
-  -q, --quit         Quit Canela
+      --restart      Restart CinnaClip (e.g. to apply the language)
+  -q, --quit         Quit CinnaClip
       --setup-shortcuts [PATH]
                      Register the global shortcuts in Cinnamon (they run PATH or this
                      binary). Existing shortcuts are never overwritten: conflicts are reported.
       --remove-shortcuts
-                     Remove Canela's global shortcuts (others are left alone)
+                     Remove CinnaClip's global shortcuts (others are left alone)
   -h, --help         Show this help
   -v, --version      Show the version
 
-D-Bus (GApplication actions on io.github.canela.Canela; in dev, ...Canela.Devel):
+D-Bus (GApplication actions on io.github.abelrgr.CinnaClip; in dev, ...CinnaClip.Devel):
   toggle(s: clipboard|emoji|chars), hide, incognito, clear-history(b), preferences, quit
 ";
 
@@ -199,7 +200,7 @@ fn add_actions(app: &Rc<App>) {
 
 /// First run: register the shortcuts (if this is Cinnamon) and show a welcome with the main
 /// shortcut. This way the .deb works with no manual steps. Never in dev: the shortcuts would point
-/// to target/debug and replace those of the installed Canela.
+/// to target/debug and replace those of the installed CinnaClip.
 fn welcome(app: &Rc<App>) {
     if cfg!(debug_assertions) {
         debug!("first run (dev): shortcuts are not registered");
@@ -229,12 +230,12 @@ fn welcome(app: &Rc<App>) {
         }
         Err(e) => {
             debug!("first run: shortcuts not registered ({e})");
-            tr("Create a keyboard shortcut that runs “canela --clipboard” to open the history.")
+            tr("Create a keyboard shortcut that runs “cinnaclip --clipboard” to open the history.")
                 .to_string()
         }
     };
     debug!("first run: {body}");
-    let n = gio::Notification::new(tr("Canela is ready"));
+    let n = gio::Notification::new(tr("CinnaClip is ready"));
     n.set_body(Some(&body));
     app.gtk_app.send_notification(Some("welcome"), &n);
 }
@@ -252,7 +253,10 @@ fn report(r: Result<shortcuts::Plan, String>) -> glib::ExitCode {
         }
         Ok(p) => {
             if p.add.is_empty() && p.conflicts.is_empty() {
-                println!("  {}", trf!("Canela shortcuts removed: {}", p.reset.len()));
+                println!(
+                    "  {}",
+                    trf!("CinnaClip shortcuts removed: {}", p.reset.len())
+                );
             }
             for (_, title, _, binding) in &p.add {
                 println!("  {binding:<28} {title}");
@@ -312,6 +316,12 @@ fn main() -> glib::ExitCode {
         wait_for_old_instance();
     }
     let args: Vec<String> = argv.iter().skip(1).cloned().collect();
+    if !matches!(
+        args.first().map(String::as_str),
+        Some("-h" | "--help" | "-v" | "--version")
+    ) {
+        migrate::from_canela();
+    }
     // The language comes before any text (including the help and the terminal messages).
     let language = config::Config::try_load()
         .map(|c| c.language)
@@ -339,7 +349,7 @@ fn main() -> glib::ExitCode {
             let Some(exe) = exe else {
                 eprintln!(
                     "{}",
-                    tr("Could not find canela's path; pass it: --setup-shortcuts PATH")
+                    tr("Could not find cinnaclip's path; pass it: --setup-shortcuts PATH")
                 );
                 return glib::ExitCode::FAILURE;
             };

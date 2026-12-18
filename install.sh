@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Canela installer for Linux Mint / Cinnamon (installs only for your user, without root
+# CinnaClip installer for Linux Mint / Cinnamon (installs only for your user, without root
 # except for missing dependencies).
 set -euo pipefail
 cd "$(dirname "$0")"
 
-APP_ID="io.github.canela.Canela"
+APP_ID="io.github.abelrgr.CinnaClip"
 PREFIX="$HOME/.local"
-BIN="$PREFIX/bin/canela"
+BIN="$PREFIX/bin/cinnaclip"
 
-echo "==> Canela: installation"
+echo "==> CinnaClip: installation"
 if [ "${XDG_SESSION_TYPE:-x11}" = "wayland" ]; then
-  echo "WARNING: Wayland session detected. Canela is designed for Cinnamon on X11 (Mint's"
+  echo "WARNING: Wayland session detected. CinnaClip is designed for Cinnamon on X11 (Mint's"
   echo "         default). On Wayland it will run through XWayland with limitations."
 fi
 
@@ -30,12 +30,26 @@ if ! command -v cargo >/dev/null 2>&1; then
   exit 1
 fi
 cargo build --profile dist   # release with full LTO (Cargo.toml)
-SRC=./target/dist/canela
+SRC=./target/dist/cinnaclip
 
 # Color emoji font (comes with Mint, but just in case).
 dpkg -s fonts-noto-color-emoji >/dev/null 2>&1 || sudo apt-get install -y fonts-noto-color-emoji || true
 
-pkill -x canela 2>/dev/null || true
+pkill -x cinnaclip 2>/dev/null || true
+
+# The app used to be called Canela: close it and remove its files. CinnaClip adopts the history and
+# the configuration by itself, and --setup-shortcuts (below) replaces the old shortcuts.
+if [ -x "$PREFIX/bin/canela" ] || pgrep -x canela >/dev/null; then
+  echo "==> Replacing Canela (the app's old name); your history and settings are kept"
+  "$PREFIX/bin/canela" --quit 2>/dev/null || true
+  sleep 1
+  pkill -x canela 2>/dev/null || true
+  OLD=io.github.canela.Canela
+  rm -f "$PREFIX/bin/canela" "$PREFIX/share/applications/$OLD.desktop" \
+        "$HOME/.config/autostart/canela.desktop" \
+        "$PREFIX"/share/icons/hicolor/{scalable,16x16}/apps/$OLD.svg \
+        "$PREFIX/share/icons/hicolor/symbolic/apps/$OLD-symbolic.svg"
+fi
 install -Dm755 "$SRC" "$BIN"
 echo "==> Installed at $BIN"
 
@@ -50,7 +64,7 @@ install -d "$PREFIX/share/applications"
 cat > "$PREFIX/share/applications/$APP_ID.desktop" <<DESK
 [Desktop Entry]
 Type=Application
-Name=Canela
+Name=CinnaClip
 GenericName=Clipboard and emoji
 GenericName[es]=Portapapeles y emoji
 Comment=Clipboard history, emoji picker and character map
@@ -65,10 +79,10 @@ DESK
 
 # 3) Autostart at login.
 install -d "$HOME/.config/autostart"
-cat > "$HOME/.config/autostart/canela.desktop" <<DESK
+cat > "$HOME/.config/autostart/cinnaclip.desktop" <<DESK
 [Desktop Entry]
 Type=Application
-Name=Canela
+Name=CinnaClip
 Comment=Clipboard manager
 Comment[es]=Gestor de portapapeles
 Exec=$BIN
@@ -85,5 +99,5 @@ echo "==> Keyboard shortcuts:"
 nohup "$BIN" >/dev/null 2>&1 &
 disown || true
 echo
-echo "Done. Canela is now running in the background."
+echo "Done. CinnaClip is now running in the background."
 echo "Try Super+V. Change the shortcuts in System Settings → Keyboard → Shortcuts → Custom Shortcuts."

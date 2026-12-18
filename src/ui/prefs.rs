@@ -375,7 +375,7 @@ impl App {
         win.set_title(&trf!("{} Preferences", crate::APP_NAME));
         win.set_icon_name(Some(icons::app()));
         win.set_default_size(820, 620);
-        win.style_context().add_class("canela-prefs");
+        win.style_context().add_class("cinnaclip-prefs");
         win.set_position(gtk::WindowPosition::Center);
         let stack = gtk::Stack::new();
         stack.set_transition_type(gtk::StackTransitionType::None);
@@ -464,7 +464,7 @@ impl App {
         row(
             &g,
             tr("Hide when focus is lost"),
-            Some(tr("Clicking another window closes Canela.")),
+            Some(tr("Clicking another window closes CinnaClip.")),
             &hide,
         );
         let tab_labels = switch(cfg.show_tab_labels);
@@ -485,7 +485,7 @@ impl App {
         lang.append(Some("es"), "Español");
         lang.append(Some("en"), "English");
         lang.set_active_id(Some(&cfg.language));
-        let restart = gtk::Button::with_label(tr("Restart Canela"));
+        let restart = gtk::Button::with_label(tr("Restart CinnaClip"));
         restart.set_sensitive(crate::i18n::resolve(&cfg.language) != crate::i18n::current());
         let rb = restart.clone();
         lang.connect_changed(weak!(self, app, |c| {
@@ -496,7 +496,7 @@ impl App {
         row(
             &system,
             tr("Language"),
-            Some(tr("Applied when Canela restarts.")),
+            Some(tr("Applied when CinnaClip restarts.")),
             &lang,
         );
         restart.connect_clicked(weak!(self, app, |_| app.restart(true)));
@@ -560,7 +560,7 @@ impl App {
         sounds.connect_active_notify(weak!(self, app, |s| {
             let v = s.is_active();
             app.update_cfg(|c| c.sounds = v);
-            app.play_sound("message", tr("Canela: sound on"));
+            app.play_sound("message", tr("CinnaClip: sound on"));
         }));
         row(
             &copying,
@@ -702,7 +702,7 @@ impl App {
             &g,
             tr("Key combination to paste in terminals"),
             Some(tr(
-                "The one your terminal uses. With Shift+Insert, Canela also fills the primary \
+                "The one your terminal uses. With Shift+Insert, CinnaClip also fills the primary \
                  selection (the middle-click one), which is what xterm or kitty paste.",
             )),
             &term_key,
@@ -811,7 +811,7 @@ impl App {
                 app.capturing.set(Some(i));
                 b.set_label(tr("Press the combination… (Esc cancels)"));
             }));
-            let name = tr(title).trim_start_matches("Canela: ");
+            let name = tr(title).trim_start_matches("CinnaClip: ");
             let mut chars = name.chars();
             let name: String = chars
                 .next()
@@ -826,7 +826,7 @@ impl App {
         cell(&g, &status, true);
         if !crate::shortcuts::available() {
             status.set_text(tr(
-                "Cinnamon was not found: create the shortcuts by hand in your desktop with “canela \
+                "Cinnamon was not found: create the shortcuts by hand in your desktop with “cinnaclip \
                  --clipboard”, etc.",
             ));
         } else if !crate::shortcuts::editable() {

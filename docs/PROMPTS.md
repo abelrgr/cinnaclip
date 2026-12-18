@@ -33,7 +33,7 @@ my real session has to be touched (install.sh, shortcuts, gsettings), or a test 
 ## Prompt to report a bug found in real use
 
 ```
-Bug in Canela: <what I did> → <what I expected> → <what happened>. App involved: <Firefox/terminal/...>.
+Bug in CinnaClip: <what I did> → <what I expected> → <what happened>. App involved: <Firefox/terminal/...>.
 Reproduce it in scripts/e2e.sh if possible (add a check that fails), fix it, verify with
 make check and make e2e, and record the case in docs/PROGRESS.md.
 ```

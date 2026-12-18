@@ -1,6 +1,6 @@
-# Canela — guide for agents (Claude Code)
+# CinnaClip — guide for agents (Claude Code)
 
-Native app for **Linux Mint / Cinnamon (X11)**: clipboard history, emoji picker and character map. Equivalent to Glyphous (a GNOME Shell extension, which doesn't work on Cinnamon). Rust + GTK3 + SQLite. A single resident binary; `canela --x` invocations are forwarded to that instance over D-Bus (GApplication).
+Native app for **Linux Mint / Cinnamon (X11)**: clipboard history, emoji picker and character map. Equivalent to Glyphous (a GNOME Shell extension, which doesn't work on Cinnamon). Rust + GTK3 + SQLite. A single resident binary; `cinnaclip --x` invocations are forwarded to that instance over D-Bus (GApplication).
 
 Project language: **English** (code, comments, docs, commits). The UI is bilingual (English and Spanish) and English is the source language. The user, Abel, may still write in Spanish.
 
@@ -31,9 +31,9 @@ make deb          # .deb package (cargo-deb)
 make emoji-data   # regenerates data/emoji.tsv from emojibase
 ```
 
-**Dev vs installed instance:** debug builds use `APP_ID = io.github.canela.Canela.Devel` and the folders `~/.config/canela-dev`, `~/.local/share/canela-dev`. That way `cargo run` does NOT clash with the installed Canela (if they used the same ID, the command would be forwarded to the installed one). The global shortcuts point to the installed one; to test the dev one use `make open-*`.
+**Dev vs installed instance:** debug builds use `APP_ID = io.github.abelrgr.CinnaClip.Devel` and the folders `~/.config/cinnaclip-dev`, `~/.local/share/cinnaclip-dev`. That way `cargo run` does NOT clash with the installed CinnaClip (if they used the same ID, the command would be forwarded to the installed one). The global shortcuts point to the installed one; to test the dev one use `make open-*`.
 
-**Logs:** `crate::debug!(...)` prints always in dev, and in release with `CANELA_DEBUG=1`.
+**Logs:** `crate::debug!(...)` prints always in dev, and in release with `CINNACLIP_DEBUG=1`.
 
 ## Code map
 
@@ -54,6 +54,7 @@ make emoji-data   # regenerates data/emoji.tsv from emojibase
 | `src/actions.rs` | custom actions (pure): `[[actions]]`, variables, whether they apply; they run without a shell in `ui/clipboard.rs::run_action` |
 | `src/fuzzy.rs` | history search: by letters (`nucleo-matcher`) or by words (`search_mode`) |
 | `src/i18n.rs` | interface language: `tr("text in English")`, `trf!`, table `ES`; a test requires a translation for every marked text |
+| `src/migrate.rs` | adopts the data of Canela, the app's old name (ADR-031) |
 | `src/caret.rs` | position of the active app's text cursor through AT-SPI (`open_at = "caret"`) |
 | `src/shortcuts.rs` | Cinnamon global shortcuts with `gio::Settings` (`--setup-shortcuts`, `--remove-shortcuts`, first run), conflict detection |
 | `src/ui/prefs.rs` | preferences window (`--preferences [PAGE]`), editable shortcuts, live reload of `config.toml` (`gio::FileMonitor`) |
@@ -79,5 +80,5 @@ make emoji-data   # regenerates data/emoji.tsv from emojibase
 - **Visible text:** always in English inside `tr("…")`/`trf!`, with its Spanish translation in the `ES` table of `src/i18n.rs` (recipe 12). `debug!` messages are in English and are not translated.
 - **Style:** no hard-coded colors; use the theme's (`@theme_…`) in `CSS` (`ui/mod.rs`) and check with `make themes` (ADR-026). Preferences pages: `card()` + `row`/`block`.
 - **Emoji data:** `data/emoji.tsv` is generated; don't edit it by hand (use `make emoji-data` / `tools/gen_emoji.py`).
-- Don't run `./install.sh`, `make install`, `./uninstall.sh`, `canela --setup-shortcuts` or `canela --remove-shortcuts` without asking for confirmation: they modify the user's real session. To test shortcuts use `GSETTINGS_BACKEND=keyfile` with a temporary HOME (like `scripts/e2e.sh`).
+- Don't run `./install.sh`, `make install`, `./uninstall.sh`, `cinnaclip --setup-shortcuts` or `cinnaclip --remove-shortcuts` without asking for confirmation: they modify the user's real session. To test shortcuts use `GSETTINGS_BACKEND=keyfile` with a temporary HOME (like `scripts/e2e.sh`).
 - Wayland: out of scope except in its own phase. Everything assumes X11 (`gdk::set_allowed_backends("x11")`).

@@ -16,12 +16,12 @@ pub enum Cmd {
     Quit,
 }
 
-pub struct CanelaTray {
+pub struct CinnaClipTray {
     pub incognito: bool,
     tx: async_channel::Sender<Cmd>,
 }
 
-impl CanelaTray {
+impl CinnaClipTray {
     fn send(&self, c: Cmd) {
         let _ = self.tx.send_blocking(c);
     }
@@ -36,16 +36,16 @@ pub fn icon_for(incognito: bool) -> &'static str {
     }
 }
 
-fn item(label: &str, cmd: Cmd) -> MenuItem<CanelaTray> {
+fn item(label: &str, cmd: Cmd) -> MenuItem<CinnaClipTray> {
     StandardItem {
         label: label.into(),
-        activate: Box::new(move |t: &mut CanelaTray| t.send(cmd)),
+        activate: Box::new(move |t: &mut CinnaClipTray| t.send(cmd)),
         ..Default::default()
     }
     .into()
 }
 
-impl ksni::Tray for CanelaTray {
+impl ksni::Tray for CinnaClipTray {
     fn id(&self) -> String {
         crate::APP_ID.into()
     }
@@ -116,7 +116,7 @@ impl App {
             return;
         }
         let (tx, rx) = async_channel::unbounded();
-        let tray = CanelaTray {
+        let tray = CinnaClipTray {
             incognito: self.incognito.get(),
             tx,
         };
@@ -175,7 +175,7 @@ mod tests {
     #[test]
     fn complete_menu() {
         let (tx, rx) = async_channel::unbounded();
-        let t = CanelaTray {
+        let t = CinnaClipTray {
             incognito: true,
             tx,
         };

@@ -64,7 +64,7 @@ impl App {
         crate::debug!("theme: background {base:?}, dark = {dark}");
     }
 
-    /// Applies the CSS again when the user switches themes with Canela open.
+    /// Applies the CSS again when the user switches themes with CinnaClip open.
     pub(super) fn watch_theme(self: &Rc<Self>) {
         let Some(settings) = gtk::Settings::default() else {
             return;
