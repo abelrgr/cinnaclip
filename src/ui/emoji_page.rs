@@ -1,11 +1,11 @@
-//! Pestaña Emoji: categorías, tono de piel, búsqueda y selección.
+//! Emoji tab: categories, skin tone, search and selection.
 use super::*;
 
-/// `emoji_group` especiales (los demás son ids de `emoji::GROUPS`).
+/// Special `emoji_group` values (the rest are ids from `emoji::GROUPS`).
 pub(super) const GROUP_RECENT: i32 = -1;
 pub(super) const GROUP_FAVORITES: i32 = -2;
 
-/// Botón de categoría (índice en `emoji_cats`) → grupo: 0 recientes, 1 favoritos, luego GROUPS.
+/// Category button (index in `emoji_cats`) → group: 0 recent, 1 favorites, then GROUPS.
 pub(super) fn cat_group(i: usize) -> i32 {
     match i {
         0 => GROUP_RECENT,
@@ -90,7 +90,7 @@ impl App {
         let favs = self.db.favorites("emoji");
         let text = match sel.and_then(|i| shown.get(i)) {
             Some(e) => trf!(
-                "{}  {}{}   ·   Enter: copiar y pegar · Ctrl+S: {}",
+                "{}  {}{}   ·   Enter: copy and paste · Ctrl+S: {}",
                 e.with_tone(self.cfg.borrow().skin_tone),
                 e.label(),
                 if favs.iter().any(|f| f == e.base) {
@@ -99,16 +99,16 @@ impl App {
                     ""
                 },
                 if favs.iter().any(|f| f == e.base) {
-                    tr("quitar de favoritos")
+                    tr("remove from favorites")
                 } else {
-                    tr("favorito")
+                    tr("favorite")
                 },
             ),
-            None if !self.search.text().is_empty() => tr("Sin resultados").into(),
+            None if !self.search.text().is_empty() => tr("No results").into(),
             None if self.emoji_group.get() == GROUP_FAVORITES => {
-                tr("Sin favoritos: Ctrl+S sobre un emoji para agregarlo").into()
+                tr("No favorites: Ctrl+S on an emoji to add it").into()
             }
-            None => tr("Aún no hay emoji recientes").into(),
+            None => tr("No recent emoji yet").into(),
         };
         self.emoji_info.set_text(&text);
     }
@@ -124,7 +124,7 @@ impl App {
         self.finish(true);
     }
 
-    /// Ctrl+S en la pestaña de emoji: marcar o desmarcar el seleccionado como favorito (6.7).
+    /// Ctrl+S in the emoji tab: mark or unmark the selected one as a favorite (6.7).
     pub(super) fn toggle_favorite_emoji(self: &Rc<Self>) {
         let sel = self
             .emoji_flow
@@ -136,7 +136,7 @@ impl App {
         };
         self.db.toggle_favorite("emoji", e.base);
         if self.emoji_group.get() == GROUP_FAVORITES && self.search.text().is_empty() {
-            self.refresh_emoji(); // en la vista de favoritos, el quitado desaparece
+            self.refresh_emoji(); // in the favorites view, the removed one disappears
         } else {
             self.update_emoji_info();
         }

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Genera data/emoji.tsv desde emojibase-data (es + en + shortcodes github).
-Uso: python3 tools/gen_emoji.py <ruta a package de emojibase-data> data/emoji.tsv
-Columnas: grupo, versión, emoji, tonos de piel (separados por espacio), etiqueta es, términos de búsqueda,
-etiqueta en (al final: los datos viejos, sin ella, siguen sirviendo)"""
+"""Generates data/emoji.tsv from emojibase-data (es + en + github shortcodes).
+Usage: python3 tools/gen_emoji.py <path to emojibase-data's package> data/emoji.tsv
+Columns: group, version, emoji, skin tones (space-separated), es label, search terms,
+en label (last: old data without it still works)"""
 import json, sys, os
 pkg, out = sys.argv[1], sys.argv[2]
 es = {e['hexcode']: e for e in json.load(open(os.path.join(pkg, 'es/data.json')))}
@@ -11,7 +11,7 @@ gh = json.load(open(os.path.join(pkg, 'en/shortcodes/github.json')))
 rows = []
 for e in en:
     g = e.get('group')
-    if g is None or g == 2:  # sin grupo o "componentes"
+    if g is None or g == 2:  # no group or "components"
         continue
     s = es.get(e['hexcode'], {})
     sc = gh.get(e['hexcode'], [])

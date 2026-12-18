@@ -1,5 +1,5 @@
-//! Ventana emergente. Este archivo tiene el struct `App`, la construcción de la ventana,
-//! las señales y mostrar/ocultar. Cada pestaña vive en su propio submódulo.
+//! Popup window. This file has the `App` struct, the construction of the window, the signals
+//! and show/hide. Each tab lives in its own submodule.
 use crate::chars;
 use crate::clip;
 use crate::config::Config;
@@ -39,28 +39,29 @@ impl Mode {
     }
 }
 
-/// (nombre, color para temas claros, color para temas oscuros). Ambas variantes tienen al menos
-/// 3:1 de contraste con el fondo de la lista de los temas de Mint (ver `theme::tests`).
+/// (name, color for light themes, color for dark themes). Both variants have at least 3:1
+/// contrast with the list background of the Mint themes (see `theme::tests`).
 pub const TAG_COLORS: [(&str, &str, &str); 9] = [
-    ("Rojo", "#c01c28", "#ff7b72"),
-    ("Naranja", "#c64600", "#ffa348"),
-    ("Amarillo", "#946800", "#f8e45c"),
-    ("Verde", "#1f8a4c", "#57e389"),
-    ("Azul", "#1c71d8", "#78aeed"),
-    ("Morado", "#813d9c", "#dc8add"),
-    ("Rosa", "#c2337a", "#f59cc5"),
-    ("Marrón", "#865e3c", "#cdab8f"),
-    ("Gris", "#6e6d72", "#c0bfbc"),
+    ("Red", "#c01c28", "#ff7b72"),
+    ("Orange", "#c64600", "#ffa348"),
+    ("Yellow", "#946800", "#f8e45c"),
+    ("Green", "#1f8a4c", "#57e389"),
+    ("Blue", "#1c71d8", "#78aeed"),
+    ("Purple", "#813d9c", "#dc8add"),
+    ("Pink", "#c2337a", "#f59cc5"),
+    ("Brown", "#865e3c", "#cdab8f"),
+    ("Gray", "#6e6d72", "#c0bfbc"),
 ];
 
-/// Pestañas de la ventana: (icono, nombre). Sin nombres (`show_tab_labels = false`) queda el icono.
+/// Window tabs: (icon, name). Without names (`show_tab_labels = false`) only the icon is left.
 pub(crate) const TABS: [(&str, &str); 3] = [
-    ("edit-paste-symbolic", "Portapapeles"),
+    ("edit-paste-symbolic", "Clipboard"),
     ("face-smile-symbolic", "Emoji"),
-    ("accessories-character-map-symbolic", "Caracteres"),
+    ("accessories-character-map-symbolic", "Characters"),
 ];
 
-pub(crate) const CLIP_HINT: &str = "Enter copiar · Ctrl+Enter acción · ⇧Enter texto · Ctrl+S fijar · Ctrl+` etiqueta · Supr borrar";
+pub(crate) const CLIP_HINT: &str =
+    "Enter copy · Ctrl+Enter action · ⇧Enter text · Ctrl+S pin · Ctrl+` tag · Del delete";
 
 pub struct App {
     pub gtk_app: gtk::Application,
@@ -71,9 +72,10 @@ pub struct App {
     pub window: gtk::Window,
     mode: Cell<Mode>,
     shown_at: Cell<Instant>,
-    /// Ventana que estaba activa al abrir: ahí se vuelve al cerrar y ahí se pega (ADR-029).
+    /// Window that was active when opening: closing goes back to it and pasting goes there
+    /// (ADR-029).
     origin: Cell<Option<u32>>,
-    /// Último sonido (6.6): copias seguidas no suenan en cascada.
+    /// Last sound (6.6): copies in quick succession don't cascade sounds.
     last_sound: Cell<Option<Instant>>,
     alt_alone: Cell<bool>,
     syncing: Cell<bool>,
@@ -82,7 +84,7 @@ pub struct App {
     search: gtk::SearchEntry,
     incog_btn: gtk::ToggleButton,
     menu_btn: gtk::MenuButton,
-    // Portapapeles
+    // Clipboard
     list: gtk::ListBox,
     list_scroll: gtk::ScrolledWindow,
     items: RefCell<Vec<Item>>,
@@ -90,29 +92,29 @@ pub struct App {
     filter_tag: Cell<Option<u8>>,
     pinned_only: Cell<bool>,
     clip_status: gtk::Label,
-    /// Pie del portapapeles: las teclas o, si hay algo que decir, `clip_status`.
+    /// Clipboard footer: the keys or, if there is something to say, `clip_status`.
     clip_foot: gtk::Stack,
-    /// Botones de filtro: uno por `KIND_CYCLE` y el de fijados.
+    /// Filter buttons: one per `KIND_CYCLE` entry and the pinned one.
     kind_chips: Vec<gtk::RadioButton>,
     chip_scroll: gtk::ScrolledWindow,
     pin_chip: gtk::ToggleButton,
-    /// Miniaturas por (id, escala del monitor): en HiDPI se cargan al doble de resolución.
+    /// Thumbnails by (id, monitor scale): on HiDPI they are loaded at twice the resolution.
     thumbs: RefCell<HashMap<(i64, i32), Pixbuf>>,
     preview: gtk::Frame,
     preview_stack: gtk::Stack,
     preview_image: gtk::Image,
     preview_text: gtk::TextView,
-    /// CSS de la ventana (se recarga si cambia el tema) y si el tema actual es oscuro.
+    /// CSS of the window (reloaded if the theme changes) and whether the current theme is dark.
     css: gtk::CssProvider,
     dark: Cell<bool>,
-    /// Vigilancia de config.toml (3.2); hay que guardarla o deja de avisar.
+    /// Watch on config.toml (3.2); it has to be kept or it stops notifying.
     config_monitor: RefCell<Option<gio::FileMonitor>>,
     reload_pending: Cell<bool>,
-    /// Ventana de preferencias, si está abierta (3.1).
+    /// Preferences window, if it is open (3.1).
     prefs: RefCell<Option<Prefs>>,
-    /// Atajo (índice en `shortcuts::SHORTCUTS`) que espera una combinación nueva (3.3).
+    /// Shortcut (index in `shortcuts::SHORTCUTS`) waiting for a new combination (3.3).
     capturing: Cell<Option<usize>>,
-    /// Icono del panel (4.1), si está activo.
+    /// Panel icon (4.1), if it is on.
     tray: RefCell<Option<ksni::blocking::Handle<tray::CanelaTray>>>,
     // Emoji
     emoji_flow: gtk::FlowBox,
@@ -122,22 +124,22 @@ pub struct App {
     tone_btn: gtk::Button,
     emoji_shown: RefCell<Vec<&'static Emoji>>,
     emoji_info: gtk::Label,
-    // Caracteres
+    // Characters
     char_flow: gtk::FlowBox,
     char_scroll: gtk::ScrolledWindow,
-    /// Lista de bloques: el botón, su texto y la lista que despliega.
+    /// Block list: the button, its text and the list it opens.
     char_btn: gtk::MenuButton,
     char_btn_label: gtk::Label,
     char_list: gtk::ListBox,
-    /// Fila elegida en `char_list`: 0 = recientes; n = `chars::BLOCKS[n - 1]`.
+    /// Row chosen in `char_list`: 0 = recent; n = `chars::BLOCKS[n - 1]`.
     char_block: Cell<usize>,
-    /// Fila fija con los últimos caracteres usados (`RECENT_CHARS`), sobre la grilla.
+    /// Fixed row with the last characters used (`RECENT_CHARS`), above the grid.
     char_recent: gtk::Box,
     char_shown: RefCell<Vec<char>>,
     char_info: gtk::Label,
 }
 
-/// Ventana de preferencias abierta: la ventana, sus páginas y el primer control de cada una.
+/// Open preferences window: the window, its pages and the first control of each one.
 #[derive(Clone)]
 pub(crate) struct Prefs {
     window: gtk::Window,
@@ -146,7 +148,7 @@ pub(crate) struct Prefs {
     actions: prefs::ActionsPage,
 }
 
-/// Clona una referencia débil a la App dentro de un closure de señal.
+/// Clones a weak reference to the App into a signal closure.
 macro_rules! weak {
     ($app:expr, $name:ident, |$($arg:pat_param),*| $body:expr) => {{
         let w = Rc::downgrade($app);
@@ -169,8 +171,9 @@ mod prefs;
 mod theme;
 mod tray;
 
-/// Estilo «nativo de Mint» (ADR-026): todos los colores salen del tema (`@theme_…`), así que sigue
-/// al claro, al oscuro y al color de acento. scripts/themes/contrast.py lee de aquí opacidades y mezclas.
+/// "Mint native" style (ADR-026): every color comes from the theme (`@theme_…`), so it follows
+/// light, dark and the accent color. scripts/themes/contrast.py reads opacities and mixes from
+/// here.
 const CSS: &str = r#"
 .canela-window { background: @theme_base_color; }
 .canela-window.rounded { background: transparent; }
@@ -203,7 +206,7 @@ const CSS: &str = r#"
 .preview { background: @theme_base_color; border-radius: 6px; box-shadow: 0 2px 10px alpha(black, 0.35); }
 .blocks label { padding: 7px 10px; }
 .incog:checked { background: #c01c28; color: white; }
-/* Preferencias: cada grupo es una tarjeta y cada opción, una fila con su línea divisoria. */
+/* Preferences: each group is a card and each option, a row with its divider line. */
 .card { background: @theme_base_color; color: @theme_text_color; border: 1px solid alpha(@theme_fg_color, 0.15); border-radius: 10px; }
 .set-row { padding: 9px 16px; min-height: 34px; }
 .set-row.sep { border-top: 1px solid alpha(@theme_fg_color, 0.12); }
@@ -211,11 +214,12 @@ const CSS: &str = r#"
 .prefs-nav { background: @theme_base_color; padding: 10px 8px; }
 .prefs-nav row { border-radius: 8px; padding: 9px 12px; margin-bottom: 2px; }
 "#;
-/* El color de las etiquetas (.tag-N) se agrega en theme::css según el tema sea claro u oscuro. */
+/* The tag colors (.tag-N) are added in theme::css, depending on a light or dark theme. */
 
-/// Dónde abrir la ventana (coordenadas lógicas de GDK). `area` es el área de trabajo
-/// (x, y, ancho, alto) del monitor del puntero. Junto al puntero (o centrada, un poco arriba),
-/// sin salirse del área; si la ventana no cabe, se alinea arriba a la izquierda del área.
+/// Where to open the window (GDK logical coordinates). `area` is the work area
+/// (x, y, width, height) of the pointer's monitor. Next to the pointer (or centered, slightly
+/// high), without leaving the area; if the window doesn't fit, it is aligned to the top left of
+/// the area.
 pub(crate) fn place(
     pointer: (i32, i32),
     area: (i32, i32, i32, i32),
@@ -234,7 +238,7 @@ pub(crate) fn place(
     )
 }
 
-/// Índice del rectángulo (x, y, ancho, alto) que contiene el punto, o el más cercano a él.
+/// Index of the rectangle (x, y, width, height) that contains the point, or the closest one to it.
 pub(crate) fn nearest_rect(p: (i32, i32), rects: &[(i32, i32, i32, i32)]) -> Option<usize> {
     let dist = |&(x, y, w, h): &(i32, i32, i32, i32)| {
         let dx = (x - p.0).max(p.0 - (x + w - 1)).max(0) as i64;
@@ -267,10 +271,10 @@ fn new_flow() -> gtk::FlowBox {
     f
 }
 
-/// Pestañas con icono y nombre, o solo el icono (el nombre queda como tooltip).
+/// Tabs with icon and name, or just the icon (the name becomes the tooltip).
 fn set_tab_labels(tabs: &[gtk::RadioButton], with_names: bool) {
     for (t, (_, name)) in tabs.iter().zip(TABS) {
-        // El contenido de cada pestaña es una caja [icono, nombre] (ver `App::new`).
+        // The content of each tab is a box [icon, name] (see `App::new`).
         let content = t.child().and_then(|c| c.downcast::<gtk::Box>().ok());
         if let Some(label) = content.and_then(|b| b.children().pop()) {
             label.set_visible(with_names);
@@ -279,7 +283,7 @@ fn set_tab_labels(tabs: &[gtk::RadioButton], with_names: bool) {
     }
 }
 
-/// Fila que se desplaza de lado si no cabe, sin barra: así no impone un ancho a la ventana.
+/// Row that scrolls sideways if it doesn't fit, without a bar: so it imposes no window width.
 fn hscroll<W: IsA<gtk::Widget>>(child: &W) -> gtk::ScrolledWindow {
     let s = gtk::ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
     s.set_policy(gtk::PolicyType::External, gtk::PolicyType::Never);
@@ -296,7 +300,7 @@ fn status_label() -> gtk::Label {
     l
 }
 
-/// Pie de una página: la barra con el color de fondo del tema.
+/// Footer of a page: the bar with the theme's background color.
 fn foot<W: IsA<gtk::Widget>>(child: &W) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     b.style_context().add_class("foot");
@@ -304,14 +308,14 @@ fn foot<W: IsA<gtk::Widget>>(child: &W) -> gtk::Box {
     b
 }
 
-/// Las teclas principales del portapapeles; el resto, en el tooltip.
+/// The main clipboard keys; the rest, in the tooltip.
 fn key_hints() -> gtk::ScrolledWindow {
     let hb = gtk::Box::new(gtk::Orientation::Horizontal, 14);
     for (key, what) in [
-        ("Enter", tr("pegar")),
-        ("Ctrl+Enter", tr("acción")),
-        (tr("Espacio"), tr("ver")),
-        ("Ctrl+S", tr("fijar")),
+        ("Enter", tr("paste")),
+        ("Ctrl+Enter", tr("action")),
+        (tr("Space"), tr("view")),
+        ("Ctrl+S", tr("pin")),
     ] {
         let k = gtk::Label::new(Some(key));
         k.style_context().add_class("key");
@@ -330,7 +334,7 @@ impl App {
     pub fn new(gtk_app: &gtk::Application) -> Rc<App> {
         icons::init();
         let cfg = Config::load();
-        let db = Db::open().expect("no se pudo abrir la base de datos");
+        let db = Db::open().expect("could not open the database");
 
         let provider = gtk::CssProvider::new();
         if let Some(screen) = gdk::Screen::default() {
@@ -341,7 +345,7 @@ impl App {
             );
         }
 
-        // ---------- Ventana ----------
+        // ---------- Window ----------
         let window = gtk::Window::new(gtk::WindowType::Toplevel);
         window.set_application(Some(gtk_app));
         window.set_title(crate::APP_NAME);
@@ -352,8 +356,8 @@ impl App {
         window.set_keep_above(true);
         window.set_default_size(cfg.width, cfg.height);
         window.style_context().add_class("canela-window");
-        // Esquinas redondeadas solo si hay composición (Cinnamon siempre la tiene): sin ella, lo
-        // transparente se vería negro.
+        // Rounded corners only with compositing (Cinnamon always has it): without it, the
+        // transparent part would look black.
         if let Some(screen) = gdk::Screen::default()
             && screen.is_composited()
             && let Some(visual) = screen.rgba_visual()
@@ -365,7 +369,7 @@ impl App {
         root.style_context().add_class("canela-root");
         window.add(&root);
 
-        // ---------- Cabecera: buscador, incógnito y menú; debajo, las pestañas ----------
+        // ---------- Header: search box, incognito and menu; below, the tabs ----------
         let header = gtk::Box::new(gtk::Orientation::Vertical, 2);
         header.style_context().add_class("head");
         let top = gtk::Box::new(gtk::Orientation::Horizontal, 4);
@@ -377,7 +381,7 @@ impl App {
             Some("open-menu-symbolic"),
             gtk::IconSize::Button,
         )));
-        menu_btn.set_tooltip_text(Some(tr("Menú")));
+        menu_btn.set_tooltip_text(Some(tr("Menu")));
         let incog_btn = gtk::ToggleButton::new();
         incog_btn.set_relief(gtk::ReliefStyle::None);
         incog_btn.set_image(Some(&gtk::Image::from_icon_name(
@@ -386,7 +390,7 @@ impl App {
         )));
         incog_btn.style_context().add_class("incog");
         incog_btn.set_tooltip_text(Some(tr(
-            "Modo incógnito: no guardar lo que se copie (Super+Ctrl+Shift+V)",
+            "Incognito mode: don't save what you copy (Super+Ctrl+Shift+V)",
         )));
         top.pack_start(&incog_btn, false, false, 0);
         top.pack_start(&menu_btn, false, false, 0);
@@ -409,7 +413,7 @@ impl App {
                 let img = gtk::Image::from_icon_name(Some(icon), gtk::IconSize::Menu);
                 content.pack_start(&img, false, false, 0);
                 let l = gtk::Label::new(Some(tr(name)));
-                l.set_no_show_all(true); // lo muestra u oculta `set_tab_labels`
+                l.set_no_show_all(true); // shown or hidden by `set_tab_labels`
                 content.pack_start(&l, false, false, 0);
                 t.add(&content);
                 tabs_box.pack_start(&t, true, true, 0);
@@ -424,9 +428,9 @@ impl App {
         stack.set_transition_type(gtk::StackTransitionType::None);
         root.pack_start(&stack, true, true, 0);
 
-        // ---------- Página: portapapeles ----------
+        // ---------- Page: clipboard ----------
         let clip_page = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        // Filtros a la vista: un tipo (como Ctrl+Tab) y, aparte, solo lo fijado (como Alt).
+        // Filters in view: one type (like Ctrl+Tab) and, separately, pinned only (like Alt).
         let chips = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         let first_chip = gtk::RadioButton::new();
         let kind_chips: Vec<gtk::RadioButton> = KIND_CYCLE
@@ -437,10 +441,10 @@ impl App {
                     0 => first_chip.clone(),
                     _ => gtk::RadioButton::from_widget(&first_chip),
                 };
-                c.set_label(k.map_or(tr("Todo"), Kind::label));
+                c.set_label(k.map_or(tr("All"), Kind::label));
                 c.set_mode(false);
-                c.set_can_focus(false); // el foco sigue en el buscador
-                c.set_tooltip_text(Some(tr("Filtrar por tipo (Ctrl+Tab)")));
+                c.set_can_focus(false); // the focus stays in the search box
+                c.set_tooltip_text(Some(tr("Filter by type (Ctrl+Tab)")));
                 c.style_context().add_class("chip");
                 chips.pack_start(&c, false, false, 0);
                 c
@@ -453,7 +457,7 @@ impl App {
             gtk::IconSize::Menu,
         )));
         pin_chip.set_can_focus(false);
-        pin_chip.set_tooltip_text(Some(tr("Solo fijados (Alt)")));
+        pin_chip.set_tooltip_text(Some(tr("Pinned only (Alt)")));
         pin_chip.style_context().add_class("chip");
         let filters = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         filters.set_margin_start(10);
@@ -467,7 +471,7 @@ impl App {
         list.set_selection_mode(gtk::SelectionMode::Single);
         list.set_activate_on_single_click(true);
         let empty = gtk::Label::new(Some(tr(
-            "Nada por aquí todavía.\nCopia algo y aparecerá en esta lista.",
+            "Nothing here yet.\nCopy something and it will show up in this list.",
         )));
         empty.set_justify(gtk::Justification::Center);
         empty.style_context().add_class("dim-label");
@@ -476,7 +480,7 @@ impl App {
         let list_scroll = scrolled(&list);
         list.set_adjustment(Some(&list_scroll.vadjustment()));
         let clip_status = status_label();
-        // Vista previa grande (6.4): una capa sobre la lista, visible mientras se mantiene Espacio.
+        // Large preview (6.4): a layer over the list, visible while Space is held.
         let preview_image = gtk::Image::new();
         let preview_text = gtk::TextView::new();
         preview_text.set_editable(false);
@@ -488,8 +492,8 @@ impl App {
         preview_text.set_bottom_margin(8);
         let preview_text_scroll = scrolled(&preview_text);
         let preview_stack = gtk::Stack::new();
-        preview_stack.add_named(&preview_image, "imagen");
-        preview_stack.add_named(&preview_text_scroll, "texto");
+        preview_stack.add_named(&preview_image, "image");
+        preview_stack.add_named(&preview_text_scroll, "text");
         let preview = gtk::Frame::new(None);
         preview.style_context().add_class("preview");
         preview.add(&preview_stack);
@@ -504,12 +508,12 @@ impl App {
         overlay.add_overlay(&preview);
         clip_page.pack_start(&overlay, true, true, 0);
         let clip_foot = gtk::Stack::new();
-        clip_foot.add_named(&key_hints(), "teclas");
-        clip_foot.add_named(&clip_status, "texto");
+        clip_foot.add_named(&key_hints(), "keys");
+        clip_foot.add_named(&clip_status, "text");
         clip_page.pack_start(&foot(&clip_foot), false, false, 0);
         stack.add_named(&clip_page, Mode::Clipboard.page());
 
-        // ---------- Página: emoji ----------
+        // ---------- Page: emoji ----------
         let emoji_page = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let cats_row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         cats_row.set_margin_start(8);
@@ -517,9 +521,9 @@ impl App {
         cats_row.set_margin_top(8);
         let cats_box = gtk::Box::new(gtk::Orientation::Horizontal, 2);
         let recent = gtk::RadioButton::with_label("🕘");
-        recent.set_tooltip_text(Some(tr("Recientes")));
+        recent.set_tooltip_text(Some(tr("Recent")));
         let favs = gtk::RadioButton::with_label_from_widget(&recent, "★");
-        favs.set_tooltip_text(Some(tr("Favoritos (Ctrl+S sobre un emoji)")));
+        favs.set_tooltip_text(Some(tr("Favorites (Ctrl+S on an emoji)")));
         let mut emoji_cats = vec![recent.clone(), favs];
         for (_, icon, name) in emoji::GROUPS {
             let b = gtk::RadioButton::with_label_from_widget(&recent, icon);
@@ -533,7 +537,7 @@ impl App {
         }
         cats_row.pack_start(&hscroll(&cats_box), true, true, 0);
         let tone_btn = gtk::Button::with_label(emoji::TONES[(cfg.skin_tone as usize).min(5)]);
-        tone_btn.set_tooltip_text(Some(tr("Tono de piel")));
+        tone_btn.set_tooltip_text(Some(tr("Skin tone")));
         tone_btn.style_context().add_class("cat-btn");
         cats_row.pack_end(&tone_btn, false, false, 0);
         emoji_page.pack_start(&cats_row, false, false, 0);
@@ -545,12 +549,12 @@ impl App {
         emoji_page.pack_start(&foot(&emoji_info), false, false, 0);
         stack.add_named(&emoji_page, Mode::Emoji.page());
 
-        // ---------- Página: caracteres ----------
+        // ---------- Page: characters ----------
         let char_page = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        // Bloques: un popover con la lista, dentro de la ventana. (Un GtkComboBox con una lista
-        // tan larga abre un menú de todo el alto de la pantalla, con un hueco arriba.)
+        // Blocks: a popover with the list, inside the window. (A GtkComboBox with such a long list
+        // opens a menu as tall as the screen, with a gap at the top.)
         let char_list = gtk::ListBox::new();
-        let block_names = std::iter::once(format!("🕘 {}", tr("Recientes"))).chain(
+        let block_names = std::iter::once(format!("🕘 {}", tr("Recent"))).chain(
             chars::BLOCKS
                 .iter()
                 .map(|(name, start, _)| format!("{}  ·  U+{start:04X}", tr(name))),
@@ -678,12 +682,12 @@ impl App {
             vb.pack_start(&b, false, false, 0);
             b
         };
-        let clear = add(tr("Limpiar historial (conserva fijados y etiquetados)"));
-        let clear_all = add(tr("Borrar TODO el historial…"));
-        let prefs = add(tr("Preferencias…"));
-        let config = add(tr("Abrir config.toml"));
-        let about = add(&trf!("Acerca de {}", crate::APP_NAME));
-        let quit = add(&trf!("Salir de {}", crate::APP_NAME));
+        let clear = add(tr("Clear history (keeps pinned and tagged items)"));
+        let clear_all = add(tr("Delete the WHOLE history…"));
+        let prefs = add(tr("Preferences…"));
+        let config = add(tr("Open config.toml"));
+        let about = add(&trf!("About {}", crate::APP_NAME));
+        let quit = add(&trf!("Quit {}", crate::APP_NAME));
         vb.show_all();
         pop.add(&vb);
         self.menu_btn.set_popover(Some(&pop));
@@ -696,12 +700,12 @@ impl App {
             }
         }));
         clear_all.connect_clicked(weak!(self, app, |b| {
-            // Dos pasos, sin diálogos (un diálogo haría perder el foco y cerrar la ventana).
-            let confirm = tr("¿Seguro? Haz clic otra vez para borrar todo");
+            // Two steps, no dialogs (a dialog would take the focus and close the window).
+            let confirm = tr("Sure? Click again to delete everything");
             if b.label().is_some_and(|l| l == confirm) {
                 app.db.clear(true);
                 app.refresh_clipboard();
-                b.set_label(tr("Borrar TODO el historial…"));
+                b.set_label(tr("Delete the WHOLE history…"));
                 if let Some(p) = app.menu_btn.popover() {
                     p.popdown()
                 }
@@ -719,7 +723,7 @@ impl App {
             if let Some(p) = app.menu_btn.popover() {
                 p.popdown()
             }
-            app.show_preferences(Some("acerca"));
+            app.show_preferences(Some("about"));
         }));
         config.connect_clicked(weak!(self, app, |_| {
             app.hide();
@@ -728,11 +732,11 @@ impl App {
         quit.connect_clicked(weak!(self, app, |_| app.gtk_app.quit()));
     }
 
-    /// Reinicia Canela (para aplicar el idioma): lanza una instancia nueva que espera a que esta
-    /// suelta su nombre en D-Bus (ver `main`) y luego se cierra. Con `prefs`, la nueva vuelve a
-    /// abrir las preferencias.
+    /// Restarts Canela (to apply the language): launches a new instance that waits for this one to
+    /// release its D-Bus name (see `main`) and then quits. With `prefs`, the new one opens the
+    /// preferences again.
     pub fn restart(&self, prefs: bool) {
-        // Si se reinstaló mientras corría, /proc/self/exe termina en « (deleted)».
+        // If it was reinstalled while running, /proc/self/exe ends in " (deleted)".
         let Some(exe) =
             crate::shortcuts::current_exe().map(|e| e.trim_end_matches(" (deleted)").to_string())
         else {
@@ -745,10 +749,10 @@ impl App {
         }
         match cmd.spawn() {
             Ok(_) => {
-                crate::debug!("reinicio: instancia nueva lanzada");
+                crate::debug!("restart: new instance launched");
                 self.gtk_app.quit();
             }
-            Err(e) => crate::debug!("reinicio: no se pudo lanzar ({e})"),
+            Err(e) => crate::debug!("restart: could not launch ({e})"),
         }
     }
 
@@ -773,7 +777,8 @@ impl App {
             {
                 return glib::Propagation::Proceed;
             }
-            // Se decide un instante después: al abrir un menú el foco va y vuelve (ADR-022).
+            // Decided a moment later: when a menu opens, the focus goes away and comes back
+            // (ADR-022).
             let w = Rc::downgrade(&app);
             glib::timeout_add_local_once(Duration::from_millis(120), move || {
                 let Some(app) = w.upgrade() else { return };
@@ -786,7 +791,7 @@ impl App {
             });
             glib::Propagation::Proceed
         });
-        // El macro no devuelve valores, así que las señales de teclado se conectan a mano.
+        // The macro doesn't return values, so the keyboard signals are connected by hand.
         let w = Rc::downgrade(self);
         self.window
             .connect_key_press_event(move |_, ev| match w.upgrade() {
@@ -817,7 +822,7 @@ impl App {
         self.search
             .connect_search_changed(weak!(self, app, |_| app.refresh()));
 
-        // Portapapeles
+        // Clipboard
         for (i, c) in self.kind_chips.iter().enumerate() {
             c.connect_toggled(weak!(self, app, |c| {
                 if c.is_active() && !app.syncing.get() {
@@ -835,8 +840,8 @@ impl App {
         self.list
             .connect_row_activated(weak!(self, app, |_, row| app
                 .activate_clip(row.index() as usize, false)));
-        // Clic derecho → menú del elemento. Va en la ListBox: las filas (ListBoxRow) no tienen
-        // ventana propia y no reciben eventos de botón (por eso el menú nunca se abría en la 0.1.0).
+        // Right click → item menu. It goes on the ListBox: the rows (ListBoxRow) have no window of
+        // their own and get no button events (that's why the menu never opened in 0.1.0).
         let w = Rc::downgrade(self);
         self.list.connect_button_press_event(move |list, ev| {
             if ev.button() != 3 {
@@ -855,7 +860,7 @@ impl App {
                 if b.is_active() && !app.syncing.get() {
                     app.emoji_group.set(emoji_page::cat_group(i));
                     if !app.search.text().is_empty() {
-                        app.search.set_text(""); // dispara refresh
+                        app.search.set_text(""); // triggers refresh
                     } else {
                         app.refresh_emoji();
                     }
@@ -875,7 +880,7 @@ impl App {
         self.emoji_flow
             .connect_selected_children_changed(weak!(self, app, |_| app.update_emoji_info()));
 
-        // Caracteres
+        // Characters
         self.char_list
             .connect_row_activated(weak!(self, app, |_, row| {
                 if let Some(p) = app.char_btn.popover() {
@@ -895,9 +900,9 @@ impl App {
             .connect_selected_children_changed(weak!(self, app, |_| app.update_char_info()));
     }
 
-    // ---------------- Mostrar / ocultar ----------------
+    // ---------------- Show / hide ----------------
 
-    /// Abre la ventana en el modo indicado, o la cierra si ya estaba abierta en ese modo.
+    /// Opens the window in the given mode, or closes it if it was already open in that mode.
     pub fn toggle(self: &Rc<Self>, mode: Mode) {
         if self.window.is_visible() && self.mode.get() == mode {
             self.leave();
@@ -917,9 +922,9 @@ impl App {
         self.present();
     }
 
-    /// Sonido de evento del tema de sonido del sistema (6.6), si el usuario lo activó.
-    /// `canberra.enable=1`: la opción es explícita de Canela, así que suena aunque los sonidos
-    /// de eventos del sistema estén apagados.
+    /// Event sound from the system sound theme (6.6), if the user turned it on.
+    /// `canberra.enable=1`: the option is explicit in Canela, so it plays even if the system's
+    /// event sounds are off.
     pub fn play_sound(&self, id: &str, description: &str) {
         if !self.cfg.borrow().sounds || glib::find_program_in_path("canberra-gtk-play").is_none() {
             return;
@@ -943,8 +948,8 @@ impl App {
         let argv: Vec<&std::ffi::OsStr> = args.iter().map(std::ffi::OsStr::new).collect();
         let r = gio::Subprocess::newv(&argv, gio::SubprocessFlags::STDERR_SILENCE);
         crate::debug!(
-            "sonido: {id} ({})",
-            if r.is_ok() { "ok" } else { "no se pudo lanzar" }
+            "sound: {id} ({})",
+            if r.is_ok() { "ok" } else { "could not launch" }
         );
     }
 
@@ -953,9 +958,10 @@ impl App {
         self.window.hide();
     }
 
-    /// Devuelve el foco a la ventana de origen y cierra. Ese orden importa (ADR-029): si Canela se
-    /// cierra teniendo el foco, Muffin se lo da a la ventana que está más arriba; con una «siempre
-    /// encima» (un video flotante), sería esa, y pedirle el cambio después no es fiable.
+    /// Gives the focus back to the origin window and closes. That order matters (ADR-029): if
+    /// Canela closes while it has the focus, Muffin gives it to the topmost window; with an "always
+    /// on top" one (a floating video), it would be that one, and asking it to switch afterwards
+    /// isn't reliable.
     fn leave(&self) {
         if let Some(win) = self.origin.get().filter(|w| x11::is_viewable(*w)) {
             let time = self
@@ -964,14 +970,14 @@ impl App {
                 .and_then(|w| w.downcast::<gdkx11::X11Window>().ok())
                 .map_or(0, |w| gdkx11::functions::x11_get_server_time(&w));
             x11::activate_window(win, time);
-            // Suele tardar 1-5 ms; con tope, para no dejar Canela abierta si no responde.
+            // It usually takes 1-5 ms; capped, so Canela doesn't stay open if there is no answer.
             let start = Instant::now();
             while x11::active_window() != Some(win) && start.elapsed() < Duration::from_millis(150)
             {
                 std::thread::sleep(Duration::from_millis(2));
             }
             crate::debug!(
-                "origen: {win:#x}, foco devuelto = {} ({} ms)",
+                "origin: {win:#x}, focus returned = {} ({} ms)",
                 x11::active_window() == Some(win),
                 start.elapsed().as_millis()
             );
@@ -984,8 +990,8 @@ impl App {
         let display = gdk::Display::default()?;
         let pointer = display.default_seat()?.pointer()?;
         let (_, px, py) = pointer.position();
-        // monitor_at_point, si el punto cae en un hueco entre monitores, no devuelve el más
-        // cercano: se elige a mano (ver `nearest_rect`).
+        // monitor_at_point, if the point falls in a gap between monitors, doesn't return the
+        // closest one: it is chosen by hand (see `nearest_rect`).
         let monitors: Vec<gdk::Monitor> = (0..display.n_monitors())
             .filter_map(|i| display.monitor(i))
             .collect();
@@ -1000,12 +1006,12 @@ impl App {
             let a = monitors.get(nearest_rect((x, y), &rects)?)?.workarea();
             Some((a.x(), a.y(), a.width(), a.height()))
         };
-        // 6.3: junto al cursor de texto de la app activa, si se puede saber (si no, el puntero).
+        // 6.3: next to the text cursor of the active app, if it can be known (if not, the pointer).
         if cfg.open_at == "caret"
             && let Some(c) = crate::caret::position()
         {
             let pos = crate::caret::place_below(c, area_at(c.0, c.1)?, (cfg.width, cfg.height));
-            crate::debug!("posición: cursor de texto {c:?}, ventana {pos:?}");
+            crate::debug!("position: text cursor {c:?}, window {pos:?}");
             return Some(pos);
         }
         let area = monitors.get(nearest_rect((px, py), &rects)?)?.workarea();
@@ -1016,7 +1022,7 @@ impl App {
             cfg.open_at == "center",
         );
         crate::debug!(
-            "posición: puntero ({px}, {py}), área ({}, {}) {}×{}, ventana {:?}",
+            "position: pointer ({px}, {py}), area ({}, {}) {}×{}, window {:?}",
             area.x(),
             area.y(),
             area.width(),
@@ -1064,15 +1070,15 @@ impl App {
         self.syncing.set(false);
         self.stack.set_visible_child_name(mode.page());
         self.search.set_placeholder_text(Some(match mode {
-            Mode::Clipboard => tr("Buscar en el historial…"),
-            Mode::Emoji => tr("Buscar emoji (español o inglés)…"),
-            Mode::Chars => tr("Buscar por nombre o código (U+00E9)…"),
+            Mode::Clipboard => tr("Search the history…"),
+            Mode::Emoji => tr("Search emoji (English or Spanish)…"),
+            Mode::Chars => tr("Search by name or code (U+00E9)…"),
         }));
         if mode == Mode::Emoji
             && self.emoji_group.get() == -1
             && self.db.recents("emoji").is_empty()
         {
-            // Sin recientes: favoritos si hay, si no la primera categoría.
+            // No recents: favorites if there are any, otherwise the first category.
             let favs = !self.db.favorites("emoji").is_empty();
             self.select_emoji_cat(if favs { 1 } else { 2 });
         }
@@ -1092,14 +1098,14 @@ impl App {
         self.incog_btn.set_active(on);
         self.syncing.set(false);
         let n = gio::Notification::new(if on {
-            tr("Modo incógnito activado")
+            tr("Incognito mode on")
         } else {
-            tr("Modo incógnito desactivado")
+            tr("Incognito mode off")
         });
         n.set_body(Some(if on {
-            tr("Lo que copies no se guardará en el historial.")
+            tr("What you copy won't be saved in the history.")
         } else {
-            tr("El historial vuelve a guardar lo que copies.")
+            tr("The history saves what you copy again.")
         }));
         self.gtk_app.send_notification(Some("incognito"), &n);
     }
@@ -1112,7 +1118,7 @@ impl App {
         }
     }
 
-    /// Copia, cierra y (si está activado) pega en la ventana anterior.
+    /// Copies, closes and (if enabled) pastes into the previous window.
     fn finish(&self, paste: bool) {
         self.leave();
         let cfg = self.cfg.borrow();
@@ -1123,7 +1129,7 @@ impl App {
             let delay = Duration::from_millis(cfg.paste_delay_ms);
             glib::MainContext::default().spawn_local(async move {
                 glib::timeout_future(delay).await;
-                // El cambio de foco es asíncrono: darle hasta medio segundo más.
+                // The focus change is asynchronous: give it up to half a second more.
                 for _ in 0..20 {
                     if origin.is_none() || x11::active_window() == origin {
                         break;
@@ -1131,13 +1137,16 @@ impl App {
                     glib::timeout_future(Duration::from_millis(25)).await;
                 }
                 if x11::active_window() != origin && origin.is_some_and(x11::is_viewable) {
-                    // Mejor no pegar que escribir en otra ventana; lo elegido ya está copiado.
-                    crate::debug!("pegar: el foco no volvió a la ventana de origen; no se pega");
+                    // Better not to paste than to type in another window; the chosen item is
+                    // already copied.
+                    crate::debug!(
+                        "paste: the focus did not return to the origin window; not pasting"
+                    );
                     return;
                 }
                 let terminal = x11::active_is_terminal(&classes);
-                // Muchas terminales (xterm, urxvt, kitty) pegan con Shift+Insert la selección
-                // primaria, no el portapapeles: se pone el mismo texto en las dos.
+                // With Shift+Insert many terminals (xterm, urxvt, kitty) paste the primary
+                // selection, not the clipboard: the same text is put in both.
                 if terminal
                     && key == "shift+insert"
                     && let Some(text) = Self::clipboard().wait_for_text()
@@ -1145,7 +1154,7 @@ impl App {
                     gtk::Clipboard::get(&gdk::SELECTION_PRIMARY).set_text(&text);
                 }
                 if let Err(e) = x11::send_paste(terminal, &key) {
-                    eprintln!("no se pudo pegar: {e}");
+                    eprintln!("could not paste: {e}");
                 }
             });
         }
@@ -1160,28 +1169,28 @@ impl App {
 mod tests {
     use super::place;
 
-    // Disposición real de Abel (xrandr): izquierda 1366×768+0+259, centro 1920×1080+1366+81,
-    // derecha 1920×1080+3286+0. Ventana por defecto 440×540.
-    const IZQ: (i32, i32, i32, i32) = (0, 259, 1366, 768);
-    const CENTRO: (i32, i32, i32, i32) = (1366, 81, 1920, 1080);
-    const DER: (i32, i32, i32, i32) = (3286, 0, 1920, 1080);
-    const VENTANA: (i32, i32) = (440, 540);
+    // Abel's real layout (xrandr): left 1366×768+0+259, center 1920×1080+1366+81,
+    // right 1920×1080+3286+0. Default window 440×540.
+    const LEFT: (i32, i32, i32, i32) = (0, 259, 1366, 768);
+    const CENTER: (i32, i32, i32, i32) = (1366, 81, 1920, 1080);
+    const RIGHT: (i32, i32, i32, i32) = (3286, 0, 1920, 1080);
+    const WINDOW: (i32, i32) = (440, 540);
 
-    fn dentro(pos: (i32, i32), a: (i32, i32, i32, i32)) -> bool {
+    fn inside(pos: (i32, i32), a: (i32, i32, i32, i32)) -> bool {
         pos.0 >= a.0
             && pos.1 >= a.1
-            && pos.0 + VENTANA.0 <= a.0 + a.2
-            && pos.1 + VENTANA.1 <= a.1 + a.3
+            && pos.0 + WINDOW.0 <= a.0 + a.2
+            && pos.1 + WINDOW.1 <= a.1 + a.3
     }
 
     #[test]
-    fn monitor_del_puntero_o_el_mas_cercano() {
+    fn pointer_monitor_or_the_closest() {
         use super::nearest_rect;
-        let m = [CENTRO, DER, IZQ];
+        let m = [CENTER, RIGHT, LEFT];
         assert_eq!(nearest_rect((2000, 500), &m), Some(0));
         assert_eq!(nearest_rect((3286, 0), &m), Some(1));
         assert_eq!(nearest_rect((0, 259), &m), Some(2));
-        // Huecos: abajo a la derecha → derecha; arriba a la izquierda → izquierda.
+        // Gaps: bottom right → right; top left → left.
         assert_eq!(nearest_rect((5205, 1160), &m), Some(1));
         assert_eq!(nearest_rect((100, 0), &m), Some(2));
         assert_eq!(nearest_rect((1365, 1160), &m), Some(0));
@@ -1189,19 +1198,19 @@ mod tests {
     }
 
     #[test]
-    fn junto_al_puntero() {
-        assert_eq!(place((2000, 400), CENTRO, VENTANA, false), (1976, 376));
+    fn next_to_the_pointer() {
+        assert_eq!(place((2000, 400), CENTER, WINDOW, false), (1976, 376));
     }
 
     #[test]
-    fn nunca_se_sale_del_monitor() {
-        for (a, puntos) in [
+    fn never_leaves_the_monitor() {
+        for (a, points) in [
             (
-                IZQ,
+                LEFT,
                 [(0, 259), (1365, 1026), (1365, 259), (0, 1026), (683, 640)],
             ),
             (
-                CENTRO,
+                CENTER,
                 [
                     (1366, 81),
                     (3285, 1160),
@@ -1211,7 +1220,7 @@ mod tests {
                 ],
             ),
             (
-                DER,
+                RIGHT,
                 [
                     (3286, 0),
                     (5205, 1079),
@@ -1221,34 +1230,37 @@ mod tests {
                 ],
             ),
         ] {
-            for p in puntos {
-                let pos = place(p, a, VENTANA, false);
-                assert!(dentro(pos, a), "puntero {p:?} → {pos:?} se sale de {a:?}");
+            for p in points {
+                let pos = place(p, a, WINDOW, false);
+                assert!(
+                    inside(pos, a),
+                    "pointer {p:?} → {pos:?} falls outside {a:?}"
+                );
             }
         }
     }
 
     #[test]
-    fn esquina_inferior_derecha_pega_al_borde() {
+    fn bottom_right_corner_sticks_to_the_edge() {
         assert_eq!(
-            place((5205, 1079), DER, VENTANA, false),
+            place((5205, 1079), RIGHT, WINDOW, false),
             (5206 - 440, 1080 - 540)
         );
     }
 
     #[test]
-    fn centrada() {
-        let (x, y) = place((4000, 900), DER, VENTANA, true);
+    fn centered() {
+        let (x, y) = place((4000, 900), RIGHT, WINDOW, true);
         assert_eq!(x, 3286 + (1920 - 440) / 2);
         assert_eq!(y, (1080 - 540) / 3);
-        assert!(dentro((x, y), DER));
+        assert!(inside((x, y), RIGHT));
     }
 
     #[test]
-    fn monitor_mas_chico_que_la_ventana() {
-        // Ventana más alta que el área: se alinea arriba (no queda con y negativa ni fuera).
+    fn monitor_smaller_than_the_window() {
+        // Window taller than the area: aligned to the top (not left with a negative y or outside).
         assert_eq!(
-            place((50, 300), (0, 259, 1366, 400), VENTANA, false),
+            place((50, 300), (0, 259, 1366, 400), WINDOW, false),
             (26, 259)
         );
     }

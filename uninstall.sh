@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Desinstala Canela. Con --purge borra también el historial y la configuración.
+# Uninstalls Canela. With --purge it also deletes the history and the configuration.
 set -euo pipefail
 cd "$(dirname "$0")"
 "$HOME/.local/bin/canela" --quit 2>/dev/null || pkill -x canela 2>/dev/null || true
@@ -11,6 +11,6 @@ rm -f "$HOME/.local/bin/canela" \
       "$HOME/.local/share/icons/hicolor/symbolic/apps/io.github.canela.Canela-symbolic.svg"
 if [ "${1:-}" = "--purge" ]; then
   rm -rf "$HOME/.local/share/canela" "$HOME/.config/canela"
-  echo "Historial y configuración borrados."
+  echo "History and configuration deleted."
 fi
-echo "Canela desinstalado."
+echo "Canela uninstalled."

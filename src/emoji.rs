@@ -1,4 +1,4 @@
-//! Datos de emoji (Unicode/CLDR vía emojibase), con nombres y búsqueda en español e inglés.
+//! Emoji data (Unicode/CLDR via emojibase), with names and search in Spanish and English.
 use std::sync::OnceLock;
 
 static DATA: &str = include_str!("../data/emoji.tsv");
@@ -8,29 +8,29 @@ pub struct Emoji {
     pub version: f32,
     pub base: &'static str,
     pub skins: Vec<&'static str>,
-    /// Nombre en español y en inglés (si los datos no traen el inglés, el español).
+    /// Name in Spanish and in English (the Spanish one if the data lacks the English one).
     pub label_es: &'static str,
     pub label_en: &'static str,
-    /// Términos de búsqueda ya normalizados (minúsculas, sin tildes).
+    /// Search terms, already normalized (lowercase, no accents).
     pub terms: String,
 }
 
-/// (id de grupo, icono, nombre)
+/// (group id, icon, name)
 pub const GROUPS: [(u8, &str, &str); 9] = [
-    (0, "😀", "Caritas y emociones"),
-    (1, "👋", "Personas y cuerpo"),
-    (3, "🐻", "Animales y naturaleza"),
-    (4, "🍔", "Comida y bebida"),
-    (5, "✈️", "Viajes y lugares"),
-    (6, "⚽", "Actividades"),
-    (7, "💡", "Objetos"),
-    (8, "🔣", "Símbolos"),
-    (9, "🏁", "Banderas"),
+    (0, "😀", "Smileys and emotion"),
+    (1, "👋", "People and body"),
+    (3, "🐻", "Animals and nature"),
+    (4, "🍔", "Food and drink"),
+    (5, "✈️", "Travel and places"),
+    (6, "⚽", "Activities"),
+    (7, "💡", "Objects"),
+    (8, "🔣", "Symbols"),
+    (9, "🏁", "Flags"),
 ];
 
 pub const TONES: [&str; 6] = ["✋", "✋🏻", "✋🏼", "✋🏽", "✋🏾", "✋🏿"];
 
-/// Minúsculas y sin diacríticos, para que "corazon" encuentre "corazón".
+/// Lowercase and without diacritics, so that "corazon" finds "corazón".
 pub fn fold(s: &str) -> String {
     s.chars()
         .flat_map(|c| c.to_lowercase())
@@ -79,7 +79,7 @@ pub fn find(base: &str) -> Option<&'static Emoji> {
 }
 
 impl Emoji {
-    /// Nombre en el idioma de la interfaz.
+    /// Name in the interface language.
     pub fn label(&self) -> &'static str {
         match crate::i18n::current() {
             crate::i18n::Lang::Es => self.label_es,
@@ -87,7 +87,7 @@ impl Emoji {
         }
     }
 
-    /// Variante con el tono de piel elegido (si el emoji lo admite).
+    /// Variant with the chosen skin tone (if the emoji supports it).
     pub fn with_tone(&self, tone: u8) -> &'static str {
         if tone > 0 && self.skins.len() == 5 {
             self.skins[tone as usize - 1]
@@ -104,8 +104,8 @@ pub fn by_group(group: u8, max_version: f32) -> Vec<&'static Emoji> {
         .collect()
 }
 
-/// Los emoji más usados, según la lista de frecuencia de Unicode (2021), en orden. Desempata
-/// la búsqueda: con "corazón" sale ❤️ antes que 💔, aunque los datos traigan 💔 primero.
+/// The most used emoji, from Unicode's frequency list (2021), in order. It breaks ties in the
+/// search: "corazón" gives ❤️ before 💔, even though 💔 comes first in the data.
 const POPULAR: &[&str] = &[
     "😂", "❤️", "🤣", "👍", "😭", "🙏", "😘", "🥰", "😍", "😊", "🎉", "😁", "💕", "🥺", "😅", "🔥",
     "☺️", "🤦", "♥️", "🤷", "🙄", "😆", "🤗", "😉", "🎂", "🤔", "👏", "🙂", "😳", "🥳", "😎", "👌",
@@ -114,8 +114,8 @@ const POPULAR: &[&str] = &[
     "💔", "😌", "💓", "🤩", "🙃", "😬", "😱", "😴", "🤭", "😐", "🌞", "😒", "😇", "🌸", "😈", "🎶",
 ];
 
-/// Clave de orden de un resultado: (grupo de coincidencia, posición en recientes, popularidad,
-/// largo del nombre). Menor = antes.
+/// Sort key of a result: (match bucket, position in recents, popularity, name length). Lower =
+/// earlier.
 type Rank = (u8, usize, usize, usize);
 
 fn popularity(base: &str) -> usize {
@@ -125,11 +125,10 @@ fn popularity(base: &str) -> usize {
         .unwrap_or(POPULAR.len())
 }
 
-/// Busca emoji. Orden (6.8): 1) nombre igual a la búsqueda; 2) cada palabra es una etiqueta
-/// completa ("corazon" es etiqueta de ❤️ y de 💔); 3) el nombre empieza por la búsqueda;
-/// 4) el nombre contiene la primera palabra; 5) el resto. Dentro de cada grupo: primero los
-/// usados hace poco (`recent`), luego los más usados en general (`POPULAR`), luego el nombre más
-/// corto y, al final, el orden de Unicode.
+/// Searches emoji. Order (6.8): 1) name equal to the query; 2) every word is a whole tag ("corazon"
+/// is a tag of both ❤️ and 💔); 3) the name starts with the query; 4) the name contains the first
+/// word; 5) the rest. Within each bucket: first the recently used ones (`recent`), then the most
+/// used overall (`POPULAR`), then the shortest name and, finally, the Unicode order.
 pub fn search(
     query: &str,
     max_version: f32,
@@ -170,7 +169,7 @@ pub fn search(
             )
         })
         .collect();
-    hits.sort_by_key(|(k, _)| *k); // estable: a igual clave se respeta el orden Unicode
+    hits.sort_by_key(|(k, _)| *k); // stable: equal keys keep the Unicode order
     hits.into_iter().take(limit).map(|(_, e)| e).collect()
 }
 
@@ -179,27 +178,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sin_tildes() {
+    fn without_accents() {
         assert_eq!(fold("Corazón Ñandú Pingüino"), "corazon nandu pinguino");
     }
 
     #[test]
-    fn datos_cargados_y_grupos_no_vacios() {
+    fn data_loaded_and_groups_not_empty() {
         assert!(all().len() > 1500);
         for (g, _, name) in GROUPS {
-            assert!(!by_group(g, 15.1).is_empty(), "grupo vacío: {name}");
+            assert!(!by_group(g, 15.1).is_empty(), "empty group: {name}");
         }
     }
 
     #[test]
-    fn nombres_en_ingles() {
+    fn english_names() {
         assert!(all().iter().all(|e| !e.label_en.is_empty()));
         assert_eq!(find("❤️").map(|e| e.label_en), Some("red heart"));
         assert_eq!(find("❤️").map(|e| e.label_es), Some("corazón rojo"));
     }
 
     #[test]
-    fn busca_en_espanol_e_ingles() {
+    fn searches_in_spanish_and_english() {
         assert_eq!(search("taco", 15.1, 10, &[])[0].base, "🌮");
         assert_eq!(search("Taco", 15.1, 10, &[])[0].base, "🌮");
         assert!(
@@ -216,7 +215,7 @@ mod tests {
     }
 
     #[test]
-    fn respeta_la_version_maxima() {
+    fn respects_the_maximum_version() {
         assert!(
             search("cara", 1.0, 500, &[])
                 .iter()
@@ -225,8 +224,8 @@ mod tests {
     }
 
     #[test]
-    fn ranking_corazon_y_populares() {
-        // 6.8: "corazon" es etiqueta exacta de ❤️ y de 💔; gana el más usado.
+    fn ranking_heart_and_popular() {
+        // 6.8: "corazon" is an exact tag of both ❤️ and 💔; the most used one wins.
         assert_eq!(search("corazon", 15.1, 10, &[])[0].base, "❤️");
         assert_eq!(search("corazón", 15.1, 10, &[])[0].base, "❤️");
         assert_eq!(search("heart", 15.1, 10, &[])[0].base, "❤️");
@@ -235,21 +234,21 @@ mod tests {
     }
 
     #[test]
-    fn etiqueta_exacta_antes_que_prefijo() {
-        // "rojo" es etiqueta completa de ❤️; "corazón rojo" no empieza por "rojo" pero gana a
-        // los que solo lo contienen como parte de otra palabra.
+    fn exact_tag_before_prefix() {
+        // "rojo" is a whole tag of ❤️; "corazón rojo" doesn't start with "rojo" but beats those
+        // that only contain it as part of another word.
         let r = search("rojo", 15.1, 30, &[]);
         assert!(r.iter().position(|e| e.base == "❤️").unwrap() < 10);
     }
 
     #[test]
-    fn los_recientes_suben() {
+    fn recent_ones_move_up() {
         let recent = vec!["💔".to_string()];
         assert_eq!(search("corazon", 15.1, 10, &recent)[0].base, "💔");
     }
 
     #[test]
-    fn tonos_de_piel() {
+    fn skin_tones() {
         let up = find("👍").unwrap();
         assert_eq!(up.with_tone(0), "👍");
         assert_eq!(up.with_tone(3), "👍🏽");

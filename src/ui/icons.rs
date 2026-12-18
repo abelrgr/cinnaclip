@@ -1,19 +1,19 @@
-//! Icono propio (7.3): `packaging/icons/hicolor`, instalado por `install.sh` y el `.deb`. Si no
-//! está instalado (binario suelto), se usan los genéricos del tema para no mostrar un hueco.
+//! Own icon (7.3): `packaging/icons/hicolor`, installed by `install.sh` and the `.deb`. If it
+//! isn't installed (standalone binary), the theme's generic ones are used to avoid an empty gap.
 use gtk::prelude::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Mismo nombre en dev y en la instalada: no depende de `APP_ID`.
+/// Same name in dev and in the installed one: it doesn't depend on `APP_ID`.
 const NAME: &str = "io.github.canela.Canela";
 const SYMBOLIC: &str = "io.github.canela.Canela-symbolic";
 
-/// En dev, los iconos se toman del repositorio, sin instalar nada.
+/// In dev, the icons are taken from the repository, without installing anything.
 const DEV_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/packaging/icons");
 
 static OWN: AtomicBool = AtomicBool::new(false);
 
-/// Busca el icono en el tema. Se llama una vez al arrancar, en el hilo de GTK; después, el hilo
-/// del panel solo lee el resultado.
+/// Looks for the icon in the theme. Called once at startup, on the GTK thread; afterwards, the
+/// panel thread only reads the result.
 pub(super) fn init() {
     let Some(theme) = gtk::IconTheme::default() else {
         return;
@@ -23,10 +23,10 @@ pub(super) fn init() {
     }
     let own = theme.has_icon(NAME) && theme.has_icon(SYMBOLIC);
     OWN.store(own, Ordering::Relaxed);
-    crate::debug!("icono: {}", if own { "propio" } else { "genérico" });
+    crate::debug!("icon: {}", if own { "own" } else { "generic" });
 }
 
-/// Icono a color, para las ventanas.
+/// Color icon, for the windows.
 pub(super) fn app() -> &'static str {
     if OWN.load(Ordering::Relaxed) {
         NAME
@@ -35,7 +35,7 @@ pub(super) fn app() -> &'static str {
     }
 }
 
-/// Icono simbólico, para el panel (toma su color).
+/// Symbolic icon, for the panel (takes its color).
 pub(super) fn symbolic() -> &'static str {
     if OWN.load(Ordering::Relaxed) {
         SYMBOLIC
@@ -44,7 +44,7 @@ pub(super) fn symbolic() -> &'static str {
     }
 }
 
-/// Carpeta extra donde el panel debe buscar el icono (solo en dev).
+/// Extra folder where the panel must look for the icon (dev only).
 pub(super) fn panel_path() -> &'static str {
     if cfg!(debug_assertions) { DEV_DIR } else { "" }
 }

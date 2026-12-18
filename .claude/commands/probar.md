@@ -1,5 +1,5 @@
 ---
-description: Compila y deja la instancia dev corriendo para probar a mano
+description: Builds and leaves the dev instance running for manual testing
 ---
-Compila con `cargo build` y deja corriendo la instancia dev (`target/debug/canela`) en segundo plano, con su log en `target/dev.log`.
-Explica cómo abrirla (`make open-clip`, `make open-emoji`, `make open-chars`) y recuerda que los atajos globales apuntan a la versión instalada, no a la dev.
+Build with `cargo build` and leave the dev instance (`target/debug/canela`) running in the background, with its log in `target/dev.log`.
+Explain how to open it (`make open-clip`, `make open-emoji`, `make open-chars`) and point out that the global shortcuts run the installed version, not the dev one.

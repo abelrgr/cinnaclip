@@ -1,18 +1,17 @@
-//! Búsqueda en el historial con `nucleo-matcher` (el motor de Helix). Dos modos
-//! (`search_mode`): por letras (6.5, "glphus" encuentra "glyphous") o por palabras (cada palabra
-//! tiene que estar tal cual). En los dos, "cafe" encuentra "café". Puro, sin GTK.
-//! El modo por palabras no usa nucleo: su búsqueda por subcadena (0.3.1) falla en textos con
-//! tildes ("leche" no aparece en "Un Café con Leche").
+//! History search with `nucleo-matcher` (Helix's engine). Two modes (`search_mode`): by letters
+//! (6.5, "glphus" finds "glyphous") or by words (each word has to appear as is). In both, "cafe"
+//! finds "café". Pure, no GTK. The word mode doesn't use nucleo: its substring search (0.3.1) fails
+//! on texts with accents ("leche" is not found in "Un Café con Leche").
 use nucleo_matcher::pattern::{CaseMatching, Normalization, Pattern};
 use nucleo_matcher::{Config, Matcher, Utf32Str};
 
-/// Cuánto de cada texto se mira: los textos enormes no hacen lenta la búsqueda.
+/// How much of each text is looked at: huge texts don't slow the search down.
 const MAX_CHARS: usize = 4000;
 
-/// Índices de los textos que coinciden con `query`, del mejor al peor. A igual puntaje se respeta
-/// el orden de entrada (el historial viene del más reciente al más antiguo). Con `by_words`, cada
-/// palabra de la búsqueda tiene que aparecer seguida (en cualquier orden); si no, basta con sus
-/// letras en orden (y vale la sintaxis de nucleo: `'palabra`, `^inicio`, `fin$`, `!excluir`).
+/// Indices of the texts that match `query`, best to worst. Equal scores keep the input order (the
+/// history comes newest to oldest). With `by_words`, each word of the query has to appear in one
+/// piece (in any order); otherwise its letters in order are enough (and nucleo's syntax works:
+/// `'word`, `^start`, `end$`, `!exclude`).
 pub fn rank<S: AsRef<str>>(query: &str, texts: &[S], by_words: bool) -> Vec<usize> {
     let q = query.trim();
     if q.is_empty() {
@@ -42,8 +41,8 @@ pub fn rank<S: AsRef<str>>(query: &str, texts: &[S], by_words: bool) -> Vec<usiz
     hits.into_iter().map(|(_, i)| i).collect()
 }
 
-/// Por palabras: cada palabra, sin mayúsculas ni tildes, tiene que estar en el texto (también
-/// dentro de otra: "glyph" en "glyphous"). Se conserva el orden del historial (lo más reciente).
+/// By words: each word, ignoring case and accents, has to be in the text (also inside another one:
+/// "glyph" in "glyphous"). The history order is kept (newest first).
 fn by_words_rank<S: AsRef<str>>(query: &str, texts: &[S]) -> Vec<usize> {
     let words: Vec<String> = crate::emoji::fold(query)
         .split_whitespace()
@@ -70,67 +69,64 @@ mod tests {
     use super::*;
 
     #[test]
-    fn letras_en_orden_aunque_falten_otras() {
-        let t = ["https://github.com/supSugam/glyphous", "otra cosa", "glosa"];
+    fn letters_in_order_even_if_others_are_missing() {
+        let t = [
+            "https://github.com/supSugam/glyphous",
+            "something else",
+            "gloss",
+        ];
         assert_eq!(rank("glphus", &t, false), vec![0]);
     }
 
     #[test]
-    fn sin_tildes_ni_mayusculas() {
-        let t = ["Un Café con Leche", "nada"];
+    fn ignores_accents_and_case() {
+        let t = ["Un Café con Leche", "nothing"];
         assert_eq!(rank("cafe con", &t, false), vec![0]);
         assert_eq!(rank("CAFÉ", &t, false), vec![0]);
     }
 
     #[test]
-    fn lo_exacto_antes_que_lo_disperso() {
-        let t = ["c_a_s_a_ en desorden", "mi casa"];
-        assert_eq!(rank("casa", &t, false)[0], 1);
+    fn exact_before_scattered() {
+        let t = ["h_o_m_e_ scattered", "my home"];
+        assert_eq!(rank("home", &t, false)[0], 1);
     }
 
     #[test]
-    fn empate_respeta_lo_mas_reciente() {
-        let t = ["hola 1", "hola 2"];
-        assert_eq!(rank("hola", &t, false), vec![0, 1]);
+    fn ties_keep_the_newest_first() {
+        let t = ["hello 1", "hello 2"];
+        assert_eq!(rank("hello", &t, false), vec![0, 1]);
     }
 
     #[test]
-    fn vacio_devuelve_todo_y_textos_largos_no_rompen() {
+    fn empty_returns_all_and_long_texts_do_not_break() {
         assert_eq!(rank("  ", &["a", "b"], false), vec![0, 1]);
-        let largo = "ñ".repeat(10_000) + "aguja";
+        let long = "ñ".repeat(10_000) + "needle";
         assert!(
-            rank("aguja", &[largo], false).is_empty(),
-            "solo se miran los primeros 4000 caracteres"
+            rank("needle", &[long], false).is_empty(),
+            "only the first 4000 characters are looked at"
         );
     }
 
     #[test]
-    fn varias_palabras_en_cualquier_orden() {
+    fn several_words_in_any_order() {
         let t = ["fn main() { println!() }", "main"];
         assert_eq!(rank("println main", &t, false), vec![0]);
     }
 
     #[test]
-    fn por_palabras_no_acepta_letras_sueltas() {
+    fn by_words_rejects_scattered_letters() {
         let t = [
             "https://github.com/supSugam/glyphous",
-            "glphus exacto",
+            "exact glphus",
             "Un Café con Leche",
         ];
         assert_eq!(rank("glphus", &t, true), vec![1]);
         assert_eq!(
             rank("leche cafe", &t, true),
             vec![2],
-            "en cualquier orden y sin tildes"
+            "in any order and without accents"
         );
-        assert_eq!(
-            rank("glyph", &t, true),
-            vec![0],
-            "parte de una palabra también vale"
-        );
-        assert!(
-            rank("'glphus", &t, true).is_empty(),
-            "sin sintaxis especial"
-        );
+        assert_eq!(rank("glyph", &t, true), vec![0], "part of a word works too");
+        assert!(rank("'glphus", &t, true).is_empty(), "no special syntax");
     }
 }

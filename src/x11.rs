@@ -1,5 +1,5 @@
-//! Funciones X11 de bajo nivel: pegar simulando el teclado (XTest),
-//! detectar la ventana activa y forzar el foco de nuestra ventana.
+//! Low-level X11 functions: pasting by simulating the keyboard (XTest), detecting the active window
+//! and forcing the focus onto our window.
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{
     AtomEnum, ClientMessageEvent, ConnectionExt as _, EventMask, KEY_PRESS_EVENT,
@@ -14,15 +14,15 @@ const XK_SHIFT_L: u32 = 0xffe1;
 const XK_V: u32 = 0x0076;
 const XK_INSERT: u32 = 0xff63;
 
-/// Combinaciones para pegar en terminales (`terminal_paste` en config.toml): (valor, nombre).
+/// Key combinations for pasting in terminals (`terminal_paste` in config.toml): (value, name).
 pub const TERMINAL_PASTE_KEYS: [(&str, &str); 3] = [
     ("ctrl+shift+v", "Ctrl+Shift+V"),
     ("shift+insert", "Shift+Insert"),
     ("ctrl+v", "Ctrl+V"),
 ];
 
-/// Teclas a pulsar en orden (y a soltar al revés): Ctrl+V en las apps normales; en las
-/// terminales, la combinación elegida.
+/// Keys to press in order (and release in reverse): Ctrl+V in normal apps; in terminals, the chosen
+/// combination.
 pub fn paste_keysyms(terminal: bool, terminal_key: &str) -> Vec<u32> {
     match (terminal, terminal_key) {
         (true, "shift+insert") => vec![XK_SHIFT_L, XK_INSERT],
@@ -72,20 +72,20 @@ fn active(conn: &RustConnection, root: u32) -> Option<u32> {
         .filter(|w| *w != 0)
 }
 
-/// La ventana que tiene el foco, según el gestor de ventanas.
+/// The window that has the focus, according to the window manager.
 pub fn active_window() -> Option<u32> {
     let (conn, root) = connect()?;
     active(&conn, root)
 }
 
-/// ¿La ventana sigue existiendo y a la vista?
+/// Does the window still exist, and is it viewable?
 pub fn is_viewable(win: u32) -> bool {
     connect()
         .and_then(|(conn, _)| conn.get_window_attributes(win).ok()?.reply().ok())
         .is_some_and(|a| a.map_state == MapState::VIEWABLE)
 }
 
-/// WM_CLASS de la ventana que tiene el foco (en minúsculas).
+/// WM_CLASS of the window that has the focus (in lowercase).
 pub fn active_window_class() -> Option<String> {
     let (conn, root) = connect()?;
     let win = active(&conn, root)?;
@@ -101,7 +101,7 @@ pub fn active_window_class() -> Option<String> {
     )
 }
 
-/// PID del proceso de la ventana que tiene el foco (`_NET_WM_PID`), si lo publica.
+/// PID of the process of the window that has the focus (`_NET_WM_PID`), if it publishes it.
 pub fn active_window_pid() -> Option<u32> {
     let (conn, root) = connect()?;
     let win = active(&conn, root)?;
@@ -114,10 +114,10 @@ pub fn active_window_pid() -> Option<u32> {
         .next()
 }
 
-/// ¿La ventana activa es una de las terminales de la configuración?
+/// Is the active window one of the terminals in the configuration?
 pub fn active_is_terminal(terminal_classes: &[String]) -> bool {
     let class = active_window_class();
-    crate::debug!("pegar: ventana activa = {class:?}");
+    crate::debug!("paste: active window = {class:?}");
     class
         .map(|c| {
             terminal_classes
@@ -127,17 +127,17 @@ pub fn active_is_terminal(terminal_classes: &[String]) -> bool {
         .unwrap_or(false)
 }
 
-/// Simula la combinación de pegar (ver `paste_keysyms`) en la ventana activa.
+/// Simulates the paste combination (see `paste_keysyms`) in the active window.
 pub fn send_paste(terminal: bool, terminal_key: &str) -> Result<(), String> {
-    let (conn, root) = connect().ok_or("no hay conexión con X11")?;
+    let (conn, root) = connect().ok_or("no connection to X11")?;
     let codes = paste_keysyms(terminal, terminal_key)
         .into_iter()
-        .map(|k| keycode(&conn, k).ok_or(format!("sin keycode para {k:#x}")))
+        .map(|k| keycode(&conn, k).ok_or(format!("no keycode for {k:#x}")))
         .collect::<Result<Vec<u8>, String>>()?;
-    crate::debug!("pegar: keycodes {codes:?} terminal={terminal} ({terminal_key})");
+    crate::debug!("paste: keycodes {codes:?} terminal={terminal} ({terminal_key})");
     let mut seq: Vec<(u8, u8)> = codes.iter().map(|&c| (KEY_PRESS_EVENT, c)).collect();
     seq.extend(codes.iter().rev().map(|&c| (KEY_RELEASE_EVENT, c)));
-    // Pequeñas pausas entre eventos: algunas apps (GTK/XI2) ignoran ráfagas instantáneas.
+    // Short pauses between events: some apps (GTK/XI2) ignore instant bursts.
     for (kind, code) in seq {
         conn.xtest_fake_input(kind, code, 0, root, 0, 0, 0)
             .map_err(|e| e.to_string())?;
@@ -148,8 +148,8 @@ pub fn send_paste(terminal: bool, terminal_key: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Pide al gestor de ventanas (Muffin) que active la ventana indicando que la
-/// petición viene de un "pager" (fuente = 2): así evita la prevención de robo de foco.
+/// Asks the window manager (Muffin) to activate the window, stating that the request comes from a
+/// "pager" (source = 2): this avoids focus-stealing prevention.
 pub fn activate_window(xid: u32, time: u32) {
     let Some((conn, root)) = connect() else {
         return;
@@ -166,9 +166,9 @@ pub fn activate_window(xid: u32, time: u32) {
             ev,
         )
         .map_err(|e| e.to_string())
-        .and_then(|c| c.check().map_err(|e| e.to_string())); // espera al servidor
+        .and_then(|c| c.check().map_err(|e| e.to_string())); // wait for the server
     if let Err(e) = sent {
-        crate::debug!("activar ventana {xid:#x}: {e}");
+        crate::debug!("activate window {xid:#x}: {e}");
     }
 }
 
@@ -177,7 +177,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn teclas_para_pegar() {
+    fn paste_keys() {
         assert_eq!(paste_keysyms(false, "shift+insert"), [XK_CONTROL_L, XK_V]);
         assert_eq!(
             paste_keysyms(true, "ctrl+shift+v"),
@@ -186,7 +186,7 @@ mod tests {
         assert_eq!(paste_keysyms(true, "shift+insert"), [XK_SHIFT_L, XK_INSERT]);
         assert_eq!(paste_keysyms(true, "ctrl+v"), [XK_CONTROL_L, XK_V]);
         assert_eq!(
-            paste_keysyms(true, "otra"),
+            paste_keysyms(true, "other"),
             [XK_CONTROL_L, XK_SHIFT_L, XK_V]
         );
         for (v, _) in TERMINAL_PASTE_KEYS {

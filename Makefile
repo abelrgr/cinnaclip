@@ -1,4 +1,4 @@
-# Canela — tareas de desarrollo. `make help` lista los objetivos.
+# Canela — development tasks. `make help` lists the targets.
 BIN_DEBUG   := target/debug/canela
 BIN_RELEASE := target/release/canela
 DEB_DIR     := target/deb
@@ -6,21 +6,21 @@ DEB_DIR     := target/deb
 .PHONY: help setup build release dist check fmt test e2e focus paste capture screens themes soak memlog dev open-clip open-emoji open-chars install deb emoji-data clean
 
 help:
-	@echo "make setup        dependencias apt + clippy/rustfmt (una vez; pide sudo)"
-	@echo "make check        fmt --check + clippy -D warnings + cargo test   <- obligatorio"
-	@echo "make e2e          prueba real en Xvfb (no toca tu sesión ni tu historial), también con escala 2×"
-	@echo "make focus        tarea 1.1: 20 aperturas por app abierta en tu sesión real (instancia dev, sin teclear)"
-	@echo "make paste        tarea 1.2: pegado en apps reales instaladas (Xvfb aislado, perfiles temporales, sin red)"
-	@echo "make capture      tarea 1.3: captura desde apps reales (capturas de pantalla, Firefox, Nemo, OnlyOffice) en Xvfb"
-	@echo "make screens      tarea 1.4: en tu sesión real, abre Canela en cada monitor y esquina (instancia dev, sin clics)"
-	@echo "make themes       tarea 1.5: contraste WCAG y capturas con los temas de Mint instalados (Xvfb)"
-	@echo "make soak         tarea 1.6: uso intensivo acelerado en Xvfb (RAM propia estable, sin PNG huérfanos)"
-	@echo "make memlog       tarea 1.6: registra cada 5 min la RAM de tu Canela instalada (resumen: scripts/mem-log.sh --report)"
-	@echo "make dev          instancia DEV en primer plano con logs (io.github.canela.Canela.Devel)"
-	@echo "make open-clip    (otra terminal) abre la ventana de la instancia dev; también open-emoji / open-chars"
-	@echo "make install      instala la versión release para tu usuario (toca atajos y autostart)"
-	@echo "make deb          paquete .deb (necesita cargo-deb)"
-	@echo "make emoji-data   regenera data/emoji.tsv desde emojibase (necesita npm)"
+	@echo "make setup        apt dependencies + clippy/rustfmt (once; asks for sudo)"
+	@echo "make check        fmt --check + clippy -D warnings + cargo test   <- mandatory"
+	@echo "make e2e          real test in Xvfb (your session and history are not touched), also at 2× scale"
+	@echo "make focus        task 1.1: 20 openings per open app in your real session (dev instance, no typing)"
+	@echo "make paste        task 1.2: pasting into the real apps installed (isolated Xvfb, temporary profiles, no network)"
+	@echo "make capture      task 1.3: capture from real apps (screenshots, Firefox, Nemo, OnlyOffice) in Xvfb"
+	@echo "make screens      task 1.4: in your real session, opens Canela on each monitor and corner (dev instance, no clicks)"
+	@echo "make themes       task 1.5: WCAG contrast and screenshots with the installed Mint themes (Xvfb)"
+	@echo "make soak         task 1.6: accelerated heavy use in Xvfb (stable own RAM, no orphan PNGs)"
+	@echo "make memlog       task 1.6: records the RAM of your installed Canela every 5 min (summary: scripts/mem-log.sh --report)"
+	@echo "make dev          DEV instance in the foreground with logs (io.github.canela.Canela.Devel)"
+	@echo "make open-clip    (another terminal) opens the dev instance's window; also open-emoji / open-chars"
+	@echo "make install      installs the release version for your user (changes shortcuts and autostart)"
+	@echo "make deb          .deb package (needs cargo-deb)"
+	@echo "make emoji-data   regenerates data/emoji.tsv from emojibase (needs npm)"
 
 setup:
 	scripts/dev-setup.sh
@@ -80,12 +80,12 @@ open-chars:
 install:
 	./install.sh
 
-# Las plantillas de packaging/ llevan @BIN@; aquí se rellenan con la ruta del paquete.
+# The templates in packaging/ contain @BIN@; here it is replaced with the package's path.
 dist:
 	cargo build --profile dist
 
 deb: dist
-	@command -v cargo-deb >/dev/null || { echo "Falta cargo-deb: cargo install cargo-deb"; exit 2; }
+	@command -v cargo-deb >/dev/null || { echo "Missing cargo-deb: cargo install cargo-deb"; exit 2; }
 	mkdir -p $(DEB_DIR)
 	sed 's|@BIN@|/usr/bin/canela|g' packaging/io.github.canela.Canela.desktop.in > $(DEB_DIR)/io.github.canela.Canela.desktop
 	sed 's|@BIN@|/usr/bin/canela|g' packaging/canela-autostart.desktop.in > $(DEB_DIR)/canela-autostart.desktop

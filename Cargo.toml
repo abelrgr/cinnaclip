@@ -1,7 +1,7 @@
 [package]
 name = "canela"
 version = "0.1.0"
-description = "Portapapeles, emoji y mapa de caracteres para Linux Mint / Cinnamon"
+description = "Clipboard, emoji and character map for Linux Mint / Cinnamon"
 license = "GPL-3.0-or-later"
 edition = "2024"
 
@@ -22,7 +22,7 @@ x11rb = { version = "0.13", features = ["xtest"] }
 maintainer = "Abel"
 section = "utils"
 depends = "$auto, fonts-noto-color-emoji"
-extended-description = "Historial del portapapeles, selector de emoji y mapa de caracteres para Linux Mint / Cinnamon (X11)."
+extended-description = "Clipboard history, emoji picker and character map for Linux Mint / Cinnamon (X11)."
 assets = [
     ["target/dist/canela", "usr/bin/", "755"],
     ["target/deb/io.github.canela.Canela.desktop", "usr/share/applications/", "644"],
@@ -33,11 +33,11 @@ assets = [
 ]
 
 [profile.release]
-# Sin símbolos de depuración y con LTO "thin": rápido de recompilar (make e2e usa este perfil).
+# No debug symbols and "thin" LTO: quick to recompile (make e2e uses this profile).
 strip = true
 lto = "thin"
 
-# Para instalar y empaquetar (install.sh, make deb): LTO completo; tarda más en compilar.
+# For installing and packaging (install.sh, make deb): full LTO; takes longer to compile.
 [profile.dist]
 inherits = "release"
 lto = true

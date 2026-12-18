@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Contraste (WCAG 2.1) de los textos y marcas de Canela con un tema GTK3.
+"""Contrast (WCAG 2.1) of Canela's texts and marks with a GTK3 theme.
 
-Uso: contrast.py TEMA [src/ui/mod.rs]
-Lee los colores con nombre del tema (theme_fg_color, theme_base_color, …) y les aplica las
-opacidades del CSS de Canela y su paleta de etiquetas (clara u oscura, como hace theme.rs),
-leídas de src/ui/mod.rs. Imprime una tabla y sale con código 1 si algo no llega al mínimo:
-texto 4,5:1 (AA); números de fila y marcas de etiqueta 3:1 (AA para elementos no textuales).
+Usage: contrast.py THEME [src/ui/mod.rs]
+Reads the theme's named colors (theme_fg_color, theme_base_color, …) and applies to them the
+opacities from Canela's CSS and its tag palette (light or dark, as theme.rs does), both read
+from src/ui/mod.rs. Prints a table and exits with code 1 if anything misses the minimum:
+text 4.5:1 (AA); row numbers and tag marks 3:1 (AA for non-text elements).
 """
 import re
 import sys
@@ -30,7 +30,7 @@ def tag_colors(dark):
     return [(name, d if dark else l) for name, l, d in tags]
 
 
-# Un widget cualquiera dentro de una ventana para que el contexto de estilo tenga el tema.
+# Any widget inside a window, so that the style context has the theme.
 win = Gtk.Window()
 lbl = Gtk.Label()
 win.add(lbl)
@@ -74,35 +74,35 @@ sel_bg = named("theme_selected_bg_color")
 sel_fg = named("theme_selected_fg_color")
 win_fg = named("theme_fg_color")
 if None in (fg, base, bg, sel_bg, sel_fg, win_fg):
-    sys.exit(f"{theme}: el tema no define los colores con nombre esperados")
+    sys.exit(f"{theme}: the theme doesn't define the expected named colors")
 
 st, ix = opacity("status", 1.0), opacity("idx", 1.0)
-# La fila seleccionada es una mezcla del fondo con el color de acento, con el texto normal.
+# The selected row is a mix of the background and the accent color, with the normal text.
 m = re.search(r"clip-row:selected \{ background: mix\([^)]*, ([0-9.]+)\)", css)
-k = float(m.group(1)) if m else sys.exit("no encuentro la mezcla de .clip-row:selected")
+k = float(m.group(1)) if m else sys.exit("can't find the mix of .clip-row:selected")
 sel = tuple(base[i] * (1 - k) + sel_bg[i] * k for i in range(3)) + (1.0,)
-dark = lum(base) < 0.18  # mismo umbral que theme::is_dark
+dark = lum(base) < 0.18  # same threshold as theme::is_dark
 rows = [
-    # (qué, contraste, mínimo)
-    ("texto de fila", ratio(fg, base), 4.5),
-    (f"subtítulo de fila (.status {st})", ratio(over(fg, base, st), base), 4.5),
-    (f"barra de estado (.status {st})", ratio(over(win_fg, bg, st), bg), 4.5),
-    (f"número de fila (.idx {ix})", ratio(over(fg, base, ix), base), 3.0),
-    ("fila seleccionada: texto", ratio(fg, sel), 4.5),
-    (f"fila seleccionada: subtítulo ({st})", ratio(over(fg, sel, st), sel), 4.5),
-    (f"fila seleccionada: número ({ix})", ratio(over(fg, sel, ix), sel), 3.0),
-    # Texto sobre el color de acento: lo define el tema y lo comparten todas las apps.
-    ("filtro activo: texto (del tema)", ratio(sel_fg, sel_bg), 0),
+    # (what, contrast, minimum)
+    ("row text", ratio(fg, base), 4.5),
+    (f"row subtitle (.status {st})", ratio(over(fg, base, st), base), 4.5),
+    (f"status bar (.status {st})", ratio(over(win_fg, bg, st), bg), 4.5),
+    (f"row number (.idx {ix})", ratio(over(fg, base, ix), base), 3.0),
+    ("selected row: text", ratio(fg, sel), 4.5),
+    (f"selected row: subtitle ({st})", ratio(over(fg, sel, st), sel), 4.5),
+    (f"selected row: number ({ix})", ratio(over(fg, sel, ix), sel), 3.0),
+    # Text on the accent color: the theme defines it and every app shares it.
+    ("active filter: text (from the theme)", ratio(sel_fg, sel_bg), 0),
 ]
 for n, h in tag_colors(dark):
-    rows.append((f"etiqueta {n} ({h}) sobre la lista", ratio(hexrgb(h), base), 3.0))
-    # El nombre del color va escrito al lado: el punto no es la única señal.
-    rows.append((f"etiqueta {n} en la fila seleccionada", ratio(hexrgb(h), sel), 2.0))
+    rows.append((f"tag {n} ({h}) on the list", ratio(hexrgb(h), base), 3.0))
+    # The color's name is written next to it: the dot is not the only cue.
+    rows.append((f"tag {n} on the selected row", ratio(hexrgb(h), sel), 2.0))
 
 fails = 0
-print(f"{theme} ({'oscuro' if dark else 'claro'}): base {base[:3]}")
+print(f"{theme} ({'dark' if dark else 'light'}): base {base[:3]}")
 for what, r, minimum in rows:
     ok = r >= minimum
     fails += not ok
-    print(f"  {'✓' if ok else '✗'} {what:<42} {r:5.2f}:1  (mín. {minimum:.2f})")
+    print(f"  {'✓' if ok else '✗'} {what:<42} {r:5.2f}:1  (min. {minimum:.2f})")
 sys.exit(1 if fails else 0)

@@ -1,7 +1,7 @@
-//! Canela — portapapeles, emoji y mapa de caracteres para Linux Mint / Cinnamon.
+//! Canela — clipboard, emoji and character map for Linux Mint / Cinnamon.
 //!
-//! Un solo binario: la primera ejecución queda residente (vigila el portapapeles);
-//! las siguientes (`canela --clipboard`, `--emoji`, …) se reenvían a esa instancia por D-Bus.
+//! A single binary: the first run stays resident (it watches the clipboard); later ones (`canela
+//! --clipboard`, `--emoji`, …) are forwarded to that instance over D-Bus.
 mod actions;
 mod caret;
 mod chars;
@@ -22,29 +22,31 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use ui::{App, Mode};
 
-/// Las compilaciones debug usan otro ID y otras carpetas para no chocar con la Canela
-/// instalada: si compartieran ID, `cargo run` reenviaría la orden a la instalada (ADR-010).
+/// Debug builds use a different ID and different folders so they don't clash with the installed
+/// Canela: if they shared the ID, `cargo run` would forward the command to the installed one
+/// (ADR-010).
 #[cfg(not(debug_assertions))]
 pub const APP_ID: &str = "io.github.canela.Canela";
 #[cfg(debug_assertions)]
 pub const APP_ID: &str = "io.github.canela.Canela.Devel";
 pub const APP_NAME: &str = "Canela";
 pub const BIN: &str = "canela";
-/// Primer argumento de la instancia que lanza `App::restart`: espera a que la anterior se cierre.
+/// First argument of the instance launched by `App::restart`: wait for the previous one to close.
 pub const AFTER_RESTART: &str = "--after-restart";
-/// Nombre de las carpetas de datos y configuración (`~/.local/share/<DIR_NAME>`, `~/.config/<DIR_NAME>`).
+/// Name of the data and configuration folders (`~/.local/share/<DIR_NAME>`,
+/// `~/.config/<DIR_NAME>`).
 #[cfg(not(debug_assertions))]
 pub const DIR_NAME: &str = "canela";
 #[cfg(debug_assertions)]
 pub const DIR_NAME: &str = "canela-dev";
 
-/// Los mensajes de `debug!` salen siempre en dev y en release solo con `CANELA_DEBUG=1`.
+/// `debug!` messages are always printed in dev, and in release only with `CANELA_DEBUG=1`.
 pub fn debug_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| cfg!(debug_assertions) || std::env::var_os("CANELA_DEBUG").is_some())
 }
 
-/// `crate::debug!("x = {x}")`: log de depuración a stderr (ver `debug_enabled`).
+/// `crate::debug!("x = {x}")`: debug log to stderr (see `debug_enabled`).
 #[macro_export]
 macro_rules! debug {
     ($($arg:tt)*) => {
@@ -66,9 +68,8 @@ Uso: canela [OPCIÓN]
       --clear        Limpiar historial (conserva fijados y etiquetados)
       --clear-all    Borrar todo el historial
   -p, --preferences [PÁGINA]
-                     Abrir las preferencias (general, portapapeles, emoji, pegado,
-                     atajos, acciones, avanzado,
-                     acerca)
+                     Abrir las preferencias (general, clipboard, emoji, pasting,
+                     shortcuts, actions, advanced, about)
       --config       Abrir el archivo de configuración (config.toml)
       --restart      Reiniciar Canela (p. ej. para aplicar el idioma)
   -q, --quit         Cerrar Canela
@@ -96,9 +97,8 @@ Usage: canela [OPTION]
       --clear        Clear the history (keeps pinned and tagged items)
       --clear-all    Delete the whole history
   -p, --preferences [PAGE]
-                     Open the preferences (page names are in Spanish: general,
-                     portapapeles, emoji, pegado, atajos, acciones, avanzado,
-                     acerca)
+                     Open the preferences (general, clipboard, emoji, pasting,
+                     shortcuts, actions, advanced, about)
       --config       Open the configuration file (config.toml)
       --restart      Restart Canela (e.g. to apply the language)
   -q, --quit         Quit Canela
@@ -117,7 +117,7 @@ D-Bus (GApplication actions on io.github.canela.Canela; in dev, ...Canela.Devel)
 fn handle(app: &Rc<App>, args: &[String], remote: bool) {
     match args.first().map(String::as_str) {
         None if remote => app.toggle(Mode::Clipboard),
-        None => {} // arranque en segundo plano
+        None => {} // background start
         Some("-c" | "--clipboard") => app.toggle(Mode::Clipboard),
         Some("-e" | "--emoji") => app.toggle(Mode::Emoji),
         Some("-u" | "--chars") => app.toggle(Mode::Chars),
@@ -134,7 +134,7 @@ fn handle(app: &Rc<App>, args: &[String], remote: bool) {
         Some("-p" | "--preferences") => app.show_preferences(args.get(1).map(String::as_str)),
         Some("-q" | "--quit") => app.gtk_app.quit(),
         Some("--restart") => app.restart(false),
-        Some(other) => eprintln!("{}", trf!("Opción desconocida: {} (usa --help)", other)),
+        Some(other) => eprintln!("{}", trf!("Unknown option: {} (see --help)", other)),
     }
 }
 
@@ -197,22 +197,22 @@ fn add_actions(app: &Rc<App>) {
     gapp.add_action(&quit);
 }
 
-/// Primer arranque: registrar los atajos (si es Cinnamon) y dar la bienvenida con el atajo
-/// principal. Así el .deb funciona sin pasos manuales. Nunca en dev: los atajos apuntarían a
-/// target/debug y reemplazarían a los de la Canela instalada.
+/// First run: register the shortcuts (if this is Cinnamon) and show a welcome with the main
+/// shortcut. This way the .deb works with no manual steps. Never in dev: the shortcuts would point
+/// to target/debug and replace those of the installed Canela.
 fn welcome(app: &Rc<App>) {
     if cfg!(debug_assertions) {
-        debug!("primer arranque (dev): no se registran atajos");
+        debug!("first run (dev): shortcuts are not registered");
         return;
     }
     let overrides = app.cfg.borrow().shortcuts.clone();
     let body = match shortcuts::current_exe()
-        .ok_or_else(|| "sin ruta".to_string())
+        .ok_or_else(|| "no path".to_string())
         .and_then(|e| shortcuts::install(&e, &overrides))
     {
         Ok(p) if p.conflicts.is_empty() => tr(
-            "Super+V abre el historial del portapapeles, Super+Ctrl+V los emoji y Super+Ctrl+C \
-                los caracteres.",
+            "Super+V opens the clipboard history, Super+Ctrl+V the emoji and Super+Ctrl+C the \
+                 characters.",
         )
         .to_string(),
         Ok(p) => {
@@ -222,36 +222,37 @@ fn welcome(app: &Rc<App>) {
                 .map(|(t, b, _)| format!("{t} ({b})"))
                 .collect();
             trf!(
-                "Algunos atajos ya estaban ocupados y no se tocaron: {}. Asígnalos en \
-                 Configuración del sistema → Teclado → Atajos → Personalizados.",
+                "Some shortcuts were already taken and were left alone: {}. Assign them in System \
+                 Settings → Keyboard → Shortcuts → Custom Shortcuts.",
                 names.join(", ")
             )
         }
         Err(e) => {
-            debug!("primer arranque: atajos no registrados ({e})");
-            tr("Crea un atajo de teclado que ejecute «canela --clipboard» para abrir el historial.")
+            debug!("first run: shortcuts not registered ({e})");
+            tr("Create a keyboard shortcut that runs “canela --clipboard” to open the history.")
                 .to_string()
         }
     };
-    debug!("primer arranque: {body}");
-    let n = gio::Notification::new(tr("Canela está lista"));
+    debug!("first run: {body}");
+    let n = gio::Notification::new(tr("Canela is ready"));
     n.set_body(Some(&body));
-    app.gtk_app.send_notification(Some("bienvenida"), &n);
+    app.gtk_app.send_notification(Some("welcome"), &n);
 }
 
-/// Imprime el resultado de registrar o quitar los atajos (mismo formato que el viejo shortcuts.py).
+/// Prints the result of registering or removing the shortcuts (same format as the old
+/// shortcuts.py).
 fn report(r: Result<shortcuts::Plan, String>) -> glib::ExitCode {
     match r {
         Err(e) => {
             eprintln!(
                 "{e}. {}",
-                tr("Crea los atajos a mano con los comandos del README.")
+                tr("Create the shortcuts by hand with the commands in the README.")
             );
             glib::ExitCode::FAILURE
         }
         Ok(p) => {
             if p.add.is_empty() && p.conflicts.is_empty() {
-                println!("  {}", trf!("Atajos de Canela quitados: {}", p.reset.len()));
+                println!("  {}", trf!("Canela shortcuts removed: {}", p.reset.len()));
             }
             for (_, title, _, binding) in &p.add {
                 println!("  {binding:<28} {title}");
@@ -259,13 +260,13 @@ fn report(r: Result<shortcuts::Plan, String>) -> glib::ExitCode {
             for (title, binding, who) in &p.conflicts {
                 println!(
                     "  {binding:<28} {}",
-                    trf!("{}: NO registrado, ya lo usa {}", title, who)
+                    trf!("{}: NOT registered, already used by {}", title, who)
                 );
             }
             if !p.conflicts.is_empty() {
                 println!(
                     "  {}",
-                    tr("Cambia esos atajos en Configuración del sistema → Teclado → Atajos.")
+                    tr("Change those shortcuts in System Settings → Keyboard → Shortcuts.")
                 );
             }
             glib::ExitCode::SUCCESS
@@ -273,8 +274,9 @@ fn report(r: Result<shortcuts::Plan, String>) -> glib::ExitCode {
     }
 }
 
-/// Tras `App::restart`: esperar (hasta 10 s) a que la instancia anterior suelte el nombre en
-/// D-Bus. Si no, esta se creería secundaria y le reenviaría la orden a una que se está cerrando.
+/// After `App::restart`: wait (up to 10 s) for the previous instance to release its D-Bus name.
+/// Otherwise this one would consider itself secondary and forward the command to one that is
+/// closing.
 fn wait_for_old_instance() {
     let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) else {
         return;
@@ -287,7 +289,7 @@ fn wait_for_old_instance() {
                 "org.freedesktop.DBus",
                 "NameHasOwner",
                 Some(&(APP_ID,).to_variant()),
-                Some(glib::VariantTy::new("(b)").expect("tipo válido")),
+                Some(glib::VariantTy::new("(b)").expect("valid type")),
                 gio::DBusCallFlags::NONE,
                 1000,
                 gio::Cancellable::NONE,
@@ -300,7 +302,7 @@ fn wait_for_old_instance() {
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
-    debug!("reinicio: la instancia anterior no se cerró en 10 s");
+    debug!("restart: the previous instance did not close within 10 s");
 }
 
 fn main() -> glib::ExitCode {
@@ -310,7 +312,7 @@ fn main() -> glib::ExitCode {
         wait_for_old_instance();
     }
     let args: Vec<String> = argv.iter().skip(1).cloned().collect();
-    // El idioma, antes que cualquier texto (también el de la ayuda y los avisos de la terminal).
+    // The language comes before any text (including the help and the terminal messages).
     let language = config::Config::try_load()
         .map(|c| c.language)
         .unwrap_or_default();
@@ -331,18 +333,18 @@ fn main() -> glib::ExitCode {
             println!("{APP_NAME} {}", env!("CARGO_PKG_VERSION"));
             return glib::ExitCode::SUCCESS;
         }
-        // Atajos: no necesitan la instancia ni la pantalla, solo GSettings.
+        // Shortcuts: they need neither the instance nor the display, only GSettings.
         Some("--setup-shortcuts") => {
             let exe = args.get(1).cloned().or_else(shortcuts::current_exe);
             let Some(exe) = exe else {
                 eprintln!(
                     "{}",
-                    tr("No se pudo saber la ruta de canela; pásala: --setup-shortcuts RUTA")
+                    tr("Could not find canela's path; pass it: --setup-shortcuts PATH")
                 );
                 return glib::ExitCode::FAILURE;
             };
-            // Los atajos elegidos en preferencias (si hay config.toml; sin crearlo, para no
-            // saltarse el primer arranque).
+            // The shortcuts chosen in the preferences (if config.toml exists; without creating it,
+            // so the first run is not skipped).
             let overrides = config::Config::try_load()
                 .map(|c| c.shortcuts)
                 .unwrap_or_default();
@@ -351,7 +353,7 @@ fn main() -> glib::ExitCode {
         Some("--remove-shortcuts") => return report(shortcuts::remove()),
         _ => {}
     }
-    // Cinnamon usa X11; en sesiones Wayland experimentales se usa XWayland.
+    // Cinnamon uses X11; experimental Wayland sessions go through XWayland.
     gdk::set_allowed_backends("x11");
 
     let gapp = gtk::Application::new(Some(APP_ID), gio::ApplicationFlags::HANDLES_COMMAND_LINE);
@@ -359,8 +361,8 @@ fn main() -> glib::ExitCode {
 
     let s = state.clone();
     gapp.connect_startup(move |gapp| {
-        debug!("arranque: {APP_ID}, datos en {}", db::data_dir().display());
-        // Primer arranque = todavía no hay config.toml (Config::load lo crea dentro de App::new).
+        debug!("startup: {APP_ID}, data in {}", db::data_dir().display());
+        // First run = there is no config.toml yet (Config::load creates it inside App::new).
         let first_run = !config::path().exists();
         let app = App::new(gapp);
         if first_run {
@@ -369,7 +371,7 @@ fn main() -> glib::ExitCode {
         clip::start(&app);
         add_actions(&app);
         chars::warm_up();
-        std::mem::forget(gapp.hold()); // seguir vivo sin ventanas visibles
+        std::mem::forget(gapp.hold()); // stay alive with no visible windows
         *s.borrow_mut() = Some(app);
     });
     let s = state.clone();
@@ -381,7 +383,7 @@ fn main() -> glib::ExitCode {
             .map(|a| a.to_string_lossy().into_owned())
             .collect();
         if let Some(app) = s.borrow().as_ref() {
-            debug!("orden {:?} (remota: {})", args, cl.is_remote());
+            debug!("command {:?} (remote: {})", args, cl.is_remote());
             handle(app, &args, cl.is_remote());
         }
         0

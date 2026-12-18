@@ -1,26 +1,26 @@
-//! Atajos globales de Cinnamon ("atajos personalizados") registrados con `gio::Settings`, sin Python.
+//! Cinnamon global shortcuts ("custom shortcuts") registered with `gio::Settings`, without Python.
 //!
-//! Cinnamon guarda los atajos personalizados en `org.cinnamon.desktop.keybindings custom-list`
-//! (nombres `customN`) y cada uno en el esquema reubicable `…custom-keybinding` bajo
+//! Cinnamon stores the custom shortcuts in `org.cinnamon.desktop.keybindings custom-list` (names
+//! `customN`) and each one in the relocatable schema `…custom-keybinding` under
 //! `/org/cinnamon/desktop/keybindings/custom-keybindings/customN/` (`name`, `command`, `binding`).
-//! La planificación (qué borrar, qué nombres usar, qué choca) es pura y tiene tests; `install` y
-//! `remove` solo leen y escriben GSettings.
+//! The planning (what to delete, which names to use, what conflicts) is pure and has tests;
+//! `install` and `remove` only read and write GSettings.
 use crate::i18n::tr;
 use crate::trf;
 use gtk::gio;
 use gtk::gio::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Atajos elegidos por el usuario (`Config::shortcuts`): opción → atajo.
+/// Shortcuts chosen by the user (`Config::shortcuts`): option → shortcut.
 pub type Overrides = BTreeMap<String, String>;
 
-/// (título, opción de la línea de comandos, atajo)
+/// (title, command-line option, shortcut)
 pub const SHORTCUTS: [(&str, &str, &str); 4] = [
-    ("Canela: portapapeles", "--clipboard", "<Super>v"),
+    ("Canela: clipboard", "--clipboard", "<Super>v"),
     ("Canela: emoji", "--emoji", "<Primary><Super>v"),
-    ("Canela: mapa de caracteres", "--chars", "<Primary><Super>c"),
+    ("Canela: character map", "--chars", "<Primary><Super>c"),
     (
-        "Canela: modo incógnito",
+        "Canela: incognito mode",
         "--incognito",
         "<Primary><Super><Shift>v",
     ),
@@ -29,7 +29,7 @@ pub const SHORTCUTS: [(&str, &str, &str); 4] = [
 const SCHEMA: &str = "org.cinnamon.desktop.keybindings";
 const CUSTOM_SCHEMA: &str = "org.cinnamon.desktop.keybindings.custom-keybinding";
 const BASE: &str = "/org/cinnamon/desktop/keybindings/custom-keybindings/";
-/// Esquemas donde Cinnamon y Muffin guardan sus propios atajos (para detectar conflictos).
+/// Schemas where Cinnamon and Muffin store their own shortcuts (to detect conflicts).
 const SYSTEM_SCHEMAS: [&str; 4] = [
     "org.cinnamon.desktop.keybindings",
     "org.cinnamon.desktop.keybindings.wm",
@@ -37,7 +37,7 @@ const SYSTEM_SCHEMAS: [&str; 4] = [
     "org.cinnamon.muffin.keybindings",
 ];
 
-/// Un atajo personalizado existente.
+/// An existing custom shortcut.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Custom {
     pub id: String,
@@ -46,13 +46,13 @@ pub struct Custom {
     pub binding: Vec<String>,
 }
 
-/// ¿Este atajo personalizado es de Canela? (lo creó este código o el viejo shortcuts.py)
+/// Is this custom shortcut Canela's? (created by this code or by the old shortcuts.py)
 pub fn is_ours(command: &str) -> bool {
     command.contains("canela") && SHORTCUTS.iter().any(|(_, flag, _)| command.contains(flag))
 }
 
-/// Forma canónica de un atajo para comparar: modificadores ordenados + tecla en minúsculas.
-/// `<Primary><Super>V` y `<Super><Control>v` dan lo mismo. `None` si está vacío o desactivado.
+/// Canonical form of a shortcut for comparing: sorted modifiers + lowercase key.
+/// `<Primary><Super>V` and `<Super><Control>v` give the same. `None` if it is empty or disabled.
 pub fn normalize(accel: &str) -> Option<String> {
     let mut rest = accel.trim();
     let mut mods = BTreeSet::new();
@@ -79,20 +79,21 @@ pub fn normalize(accel: &str) -> Option<String> {
     )
 }
 
-/// Qué hacer para instalar (o quitar) los atajos de Canela.
+/// What to do to install (or remove) Canela's shortcuts.
 #[derive(Debug, Default, PartialEq)]
 pub struct Plan {
-    /// Entradas viejas de Canela a borrar.
+    /// Old Canela entries to delete.
     pub reset: Vec<String>,
-    /// (id customN, título, comando, atajo) a escribir.
+    /// (customN id, title, command, shortcut) to write.
     pub add: Vec<(String, String, String, String)>,
-    /// (título, atajo, con qué choca): no se registran para no pisar otro atajo.
+    /// (title, shortcut, what it conflicts with): not registered, so as not to overwrite another
+    /// one.
     pub conflicts: Vec<(String, String, String)>,
-    /// `custom-list` final.
+    /// Final `custom-list`.
     pub list: Vec<String>,
 }
 
-/// Atajo efectivo de una opción: el elegido por el usuario o el de `SHORTCUTS`.
+/// Effective shortcut of an option: the one chosen by the user or the one in `SHORTCUTS`.
 pub fn binding_for(flag: &str, overrides: &Overrides) -> String {
     overrides
         .get(flag)
@@ -106,8 +107,8 @@ pub fn binding_for(flag: &str, overrides: &Overrides) -> String {
         .unwrap_or_default()
 }
 
-/// Planifica la instalación. `others` son los atajos que no son de Canela: (quién, atajos).
-/// Con `exe = None` planifica la desinstalación (solo borra lo de Canela).
+/// Plans the installation. `others` are the shortcuts that aren't Canela's: (who, shortcuts). With
+/// `exe = None` it plans the removal (only deletes what is Canela's).
 pub fn plan(
     list: &[String],
     customs: &[Custom],
@@ -157,8 +158,8 @@ pub fn plan(
     p
 }
 
-/// Atajo en formato de Cinnamon a partir de una tecla pulsada. `None` si no lleva Ctrl, Alt ni
-/// Super (un atajo global sin ellos taparía la tecla en todas las apps) o si es solo un modificador.
+/// Shortcut in Cinnamon's format from a pressed key. `None` if it has no Ctrl, Alt or Super (a
+/// global shortcut without them would block the key in every app) or if it is only a modifier.
 pub fn accel_from(ctrl: bool, alt: bool, shift: bool, sup: bool, key: &str) -> Option<String> {
     let key = key.trim();
     let modifier_only = key.is_empty()
@@ -198,7 +199,7 @@ pub fn accel_from(ctrl: bool, alt: bool, shift: bool, sup: bool, key: &str) -> O
     Some(s)
 }
 
-/// Para mostrar: `<Primary><Super>v` → `Ctrl+Super+V`.
+/// For display: `<Primary><Super>v` → `Ctrl+Super+V`.
 pub fn pretty(accel: &str) -> String {
     let mut rest = accel.trim();
     let mut parts: Vec<String> = Vec::new();
@@ -214,7 +215,7 @@ pub fn pretty(accel: &str) -> String {
         rest = &r[end + 1..];
     }
     if rest.is_empty() {
-        return tr("Sin atajo").into();
+        return tr("No shortcut").into();
     }
     parts.push(if rest.chars().count() == 1 {
         rest.to_uppercase()
@@ -224,18 +225,18 @@ pub fn pretty(accel: &str) -> String {
     parts.join("+")
 }
 
-/// ¿Se puede usar `accel` para la opción `flag`? `Err(quién)` si ya lo usa otro atajo: uno ajeno
-/// (`others`) u otro de Canela.
+/// Can `accel` be used for the option `flag`? `Err(who)` if another shortcut already uses it: a
+/// foreign one (`others`) or another of Canela's.
 pub fn check_binding(
     flag: &str,
     accel: &str,
     others: &[(String, Vec<String>)],
     overrides: &Overrides,
 ) -> Result<(), String> {
-    let key = normalize(accel).ok_or(tr("atajo vacío"))?;
+    let key = normalize(accel).ok_or(tr("empty shortcut"))?;
     for (title, f, _) in SHORTCUTS {
         if f != flag && normalize(&binding_for(f, overrides)).as_deref() == Some(key.as_str()) {
-            return Err(format!("«{}»", tr(title)));
+            return Err(trf!("“{}”", tr(title)));
         }
     }
     match others.iter().find(|(_, bs)| {
@@ -247,19 +248,19 @@ pub fn check_binding(
     }
 }
 
-/// Comprueba `accel` contra los atajos actuales del escritorio.
+/// Checks `accel` against the desktop's current shortcuts.
 pub fn check(flag: &str, accel: &str, overrides: &Overrides) -> Result<(), String> {
     let others = if available() { read().2 } else { vec![] };
     check_binding(flag, accel, &others, overrides)
 }
 
-/// ¿Se pueden cambiar los atajos desde esta compilación? En dev no (apuntarían a target/debug y
-/// reemplazarían a los de la Canela instalada), salvo contra el GSettings de prueba de los tests.
+/// Can the shortcuts be changed from this build? Not in dev (they would point to target/debug and
+/// replace those of the installed Canela), except against the tests' own GSettings.
 pub fn editable() -> bool {
     !cfg!(debug_assertions) || std::env::var("GSETTINGS_BACKEND").as_deref() == Ok("keyfile")
 }
 
-/// Ruta de este binario, para el comando de los atajos.
+/// Path of this binary, for the shortcuts' command.
 pub fn current_exe() -> Option<String> {
     std::env::current_exe()
         .ok()
@@ -267,17 +268,17 @@ pub fn current_exe() -> Option<String> {
 }
 
 fn schema(id: &str) -> Option<gio::SettingsSchema> {
-    // Settings::new aborta el proceso si el esquema no existe: siempre comprobar antes.
+    // Settings::new aborts the process if the schema doesn't exist: always check first.
     gio::SettingsSchemaSource::default()?.lookup(id, true)
 }
 
-/// ¿Hay Cinnamon (sus esquemas de atajos) en este sistema?
+/// Is Cinnamon (its shortcut schemas) present on this system?
 pub fn available() -> bool {
     schema(SCHEMA).is_some() && schema(CUSTOM_SCHEMA).is_some()
 }
 
-/// ¿Se puede usar como parte de la ruta de GSettings? Con un id vacío o con '/' la ruta sería
-/// inválida y GLib abortaría el proceso; esos se dejan en la lista sin abrirlos.
+/// Can it be used as part of the GSettings path? With an empty id or one with '/' the path would be
+/// invalid and GLib would abort the process; those are left in the list without opening them.
 pub fn valid_id(id: &str) -> bool {
     !id.is_empty()
         && id
@@ -289,10 +290,10 @@ fn custom_settings(id: &str) -> gio::Settings {
     gio::Settings::with_path(CUSTOM_SCHEMA, &format!("{BASE}{id}/"))
 }
 
-/// Atajos que no son de Canela: (quién, sus combinaciones).
+/// Shortcuts that aren't Canela's: (who, their key combinations).
 type Others = Vec<(String, Vec<String>)>;
 
-/// Lee los atajos personalizados y los del sistema que no son de Canela.
+/// Reads the custom shortcuts and the system ones that aren't Canela's.
 fn read() -> (Vec<String>, Vec<Custom>, Others) {
     let root = gio::Settings::new(SCHEMA);
     let list: Vec<String> = root
@@ -316,12 +317,7 @@ fn read() -> (Vec<String>, Vec<Custom>, Others) {
     let mut others: Others = customs
         .iter()
         .filter(|c| !is_ours(&c.command))
-        .map(|c| {
-            (
-                trf!("el atajo personalizado «{}»", c.name),
-                c.binding.clone(),
-            )
-        })
+        .map(|c| (trf!("the custom shortcut “{}”", c.name), c.binding.clone()))
         .collect();
     for id in SYSTEM_SCHEMAS {
         let Some(sch) = schema(id) else { continue };
@@ -331,7 +327,7 @@ fn read() -> (Vec<String>, Vec<Custom>, Others) {
                 continue;
             }
             let v: Vec<String> = s.strv(&key).iter().map(|b| b.to_string()).collect();
-            others.push((trf!("«{}» de Cinnamon ({})", key, id), v));
+            others.push((trf!("Cinnamon's “{}” ({})", key, id), v));
         }
     }
     (list, customs, others)
@@ -350,18 +346,16 @@ fn apply(p: &Plan) {
         let _ = s.set_string("command", command);
         let _ = s.set_strv("binding", [binding.as_str()]);
     }
-    // Volver a escribir la lista hace que Cinnamon recargue los atajos.
+    // Writing the list again makes Cinnamon reload the shortcuts.
     let refs: Vec<&str> = p.list.iter().map(String::as_str).collect();
     let _ = gio::Settings::new(SCHEMA).set_strv("custom-list", refs.as_slice());
     gio::Settings::sync();
 }
 
-/// Registra (o vuelve a registrar) los atajos de Canela apuntando a `exe`. Idempotente.
+/// Registers (or re-registers) Canela's shortcuts pointing to `exe`. Idempotent.
 pub fn install(exe: &str, overrides: &Overrides) -> Result<Plan, String> {
     if !available() {
-        return Err(
-            tr("no se encontró Cinnamon (esquema org.cinnamon.desktop.keybindings)").into(),
-        );
+        return Err(tr("Cinnamon was not found (schema org.cinnamon.desktop.keybindings)").into());
     }
     let (list, customs, others) = read();
     let p = plan(&list, &customs, &others, Some(exe), overrides);
@@ -369,12 +363,10 @@ pub fn install(exe: &str, overrides: &Overrides) -> Result<Plan, String> {
     Ok(p)
 }
 
-/// Quita los atajos de Canela, sin tocar los demás.
+/// Removes Canela's shortcuts, leaving the others alone.
 pub fn remove() -> Result<Plan, String> {
     if !available() {
-        return Err(
-            tr("no se encontró Cinnamon (esquema org.cinnamon.desktop.keybindings)").into(),
-        );
+        return Err(tr("Cinnamon was not found (schema org.cinnamon.desktop.keybindings)").into());
     }
     let (list, customs, others) = read();
     let p = plan(&list, &customs, &others, None, &Overrides::new());
@@ -399,7 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn normaliza_atajos() {
+    fn normalizes_shortcuts() {
         assert_eq!(
             normalize("<Primary><Super>V").as_deref(),
             Some("control+super+v")
@@ -416,15 +408,15 @@ mod tests {
     }
 
     #[test]
-    fn reconoce_los_de_canela() {
+    fn recognizes_canelas_own() {
         assert!(is_ours("/home/a/.local/bin/canela --clipboard"));
-        assert!(is_ours("'/opt/mi carpeta/canela' --emoji"));
+        assert!(is_ours("'/opt/my folder/canela' --emoji"));
         assert!(!is_ours("flameshot gui"));
-        assert!(!is_ours("canela-de-otro --algo"));
+        assert!(!is_ours("someone-elses-canela --something"));
     }
 
     #[test]
-    fn instalacion_nueva() {
+    fn fresh_install() {
         let p = plan(&[], &[], &[], Some("/usr/bin/canela"), &Overrides::new());
         assert_eq!(p.list, ids(&["custom0", "custom1", "custom2", "custom3"]));
         assert_eq!(p.add[0].2, "/usr/bin/canela --clipboard");
@@ -433,16 +425,16 @@ mod tests {
     }
 
     #[test]
-    fn idempotente_y_respeta_los_ajenos() {
+    fn idempotent_and_respects_foreign_ones() {
         let list = ids(&["custom0", "custom1", "custom2"]);
         let customs = [
             c(
                 "custom0",
-                "Canela: portapapeles",
+                "Canela: clipboard",
                 "/x/canela --clipboard",
                 "<Super><Shift>v",
             ),
-            c("custom1", "Captura", "flameshot gui", "Print"),
+            c("custom1", "Screenshot", "flameshot gui", "Print"),
             c(
                 "custom2",
                 "Canela: emoji",
@@ -450,7 +442,7 @@ mod tests {
                 "<Primary><Super>v",
             ),
         ];
-        let others = [("Captura".to_string(), vec!["Print".to_string()])];
+        let others = [("Screenshot".to_string(), vec!["Print".to_string()])];
         let p = plan(
             &list,
             &customs,
@@ -461,27 +453,27 @@ mod tests {
         assert_eq!(
             p.reset,
             ids(&["custom0", "custom2"]),
-            "se borran las viejas de Canela"
+            "Canela's old ones are deleted"
         );
         assert!(
             p.list.contains(&"custom1".to_string()),
-            "el ajeno se conserva"
+            "the foreign one is kept"
         );
         assert_eq!(p.add.len(), 4);
         assert!(
             p.add.iter().all(|(id, ..)| id != "custom1"),
-            "no reutiliza el id ajeno"
+            "doesn't reuse the foreign id"
         );
-        assert_eq!(p.list.len(), 5, "1 ajeno + 4 de Canela, sin duplicados");
+        assert_eq!(p.list.len(), 5, "1 foreign + 4 of Canela's, no duplicates");
     }
 
     #[test]
-    fn desinstalar_solo_quita_lo_de_canela() {
+    fn uninstall_only_removes_canelas_own() {
         let list = ids(&["custom0", "custom1"]);
         let customs = [
             c(
                 "custom0",
-                "Canela: portapapeles",
+                "Canela: clipboard",
                 "canela --clipboard",
                 "<Super>v",
             ),
@@ -494,14 +486,14 @@ mod tests {
     }
 
     #[test]
-    fn no_pisa_atajos_en_conflicto() {
+    fn does_not_overwrite_conflicting_shortcuts() {
         let others = [
             (
-                "«show-desktop» de Cinnamon".to_string(),
+                "Cinnamon's “show-desktop”".to_string(),
                 vec!["<Super>d".to_string()],
             ),
             (
-                "el atajo personalizado «Notas»".to_string(),
+                "the custom shortcut “Notes”".to_string(),
                 vec!["<Super><Control>V".to_string()],
             ),
         ];
@@ -514,22 +506,25 @@ mod tests {
         );
         assert_eq!(p.conflicts.len(), 1);
         assert_eq!(p.conflicts[0].0, "Canela: emoji");
-        assert!(p.conflicts[0].2.contains("Notas"));
-        assert_eq!(p.add.len(), 3, "los demás sí se registran");
+        assert!(p.conflicts[0].2.contains("Notes"));
+        assert_eq!(p.add.len(), 3, "the others are registered");
     }
 
     #[test]
-    fn atajos_elegidos_por_el_usuario() {
+    fn shortcuts_chosen_by_the_user() {
         let mut o = Overrides::new();
         o.insert("--clipboard".into(), "<Super><Alt>v".into());
         let p = plan(&[], &[], &[], Some("/x/canela"), &o);
         assert_eq!(p.add[0].3, "<Super><Alt>v");
-        assert_eq!(p.add[1].3, "<Primary><Super>v", "los demás, por defecto");
+        assert_eq!(
+            p.add[1].3, "<Primary><Super>v",
+            "the others use the default"
+        );
         assert_eq!(binding_for("--emoji", &o), "<Primary><Super>v");
     }
 
     #[test]
-    fn tecla_pulsada_a_atajo() {
+    fn pressed_key_to_shortcut() {
         assert_eq!(
             accel_from(true, false, false, true, "v").as_deref(),
             Some("<Primary><Super>v")
@@ -545,30 +540,30 @@ mod tests {
         assert_eq!(
             accel_from(false, false, true, false, "v"),
             None,
-            "solo Shift no basta"
+            "Shift alone is not enough"
         );
         assert_eq!(accel_from(false, false, false, false, "v"), None);
         assert_eq!(
             accel_from(true, false, false, false, "Control_L"),
             None,
-            "solo el modificador"
+            "only the modifier"
         );
         assert_eq!(accel_from(false, false, false, true, "Super_L"), None);
     }
 
     #[test]
-    fn atajo_legible() {
+    fn readable_shortcut() {
         assert_eq!(pretty("<Primary><Super>v"), "Ctrl+Super+V");
         assert_eq!(pretty("<Super>v"), "Super+V");
         assert_eq!(pretty("<Alt><Shift>F5"), "Alt+Shift+F5");
-        assert_eq!(pretty(""), "Sin atajo");
+        assert_eq!(pretty(""), "No shortcut");
     }
 
     #[test]
-    fn comprueba_conflictos_al_cambiar() {
+    fn checks_conflicts_on_change() {
         let o = Overrides::new();
         let others = [(
-            "«show-desktop» de Cinnamon".to_string(),
+            "Cinnamon's “show-desktop”".to_string(),
             vec!["<Super>d".to_string()],
         )];
         assert!(check_binding("--clipboard", "<Super><Alt>v", &others, &o).is_ok());
@@ -577,25 +572,25 @@ mod tests {
                 .unwrap_err()
                 .contains("show-desktop")
         );
-        // Choca con otro atajo de la propia Canela (emoji = Ctrl+Super+V).
+        // Conflicts with another of Canela's own shortcuts (emoji = Ctrl+Super+V).
         assert!(
             check_binding("--clipboard", "<Primary><Super>v", &others, &o)
                 .unwrap_err()
                 .contains("emoji")
         );
-        // Volver a poner el mismo atajo a la misma opción no es conflicto.
+        // Setting the same shortcut again for the same option is not a conflict.
         assert!(check_binding("--clipboard", "<Super>v", &others, &o).is_ok());
     }
 
     #[test]
-    fn ids_validos() {
-        assert!(valid_id("custom0") && valid_id("__dummy__") && valid_id("mi-atajo"));
+    fn valid_ids() {
+        assert!(valid_id("custom0") && valid_id("__dummy__") && valid_id("my-shortcut"));
         assert!(!valid_id("") && !valid_id("a/b") && !valid_id("custom 1"));
     }
 
     #[test]
-    fn ids_raros_se_conservan_sin_tocarlos() {
-        // "" no tiene entrada leída (no es válido): no es de Canela, se conserva tal cual.
+    fn odd_ids_are_kept_untouched() {
+        // "" has no entry read (it isn't valid): it isn't Canela's, so it is kept as is.
         let p = plan(
             &ids(&["", "custom1"]),
             &[],
@@ -608,15 +603,15 @@ mod tests {
     }
 
     #[test]
-    fn ruta_con_espacios_entre_comillas() {
+    fn path_with_spaces_is_quoted() {
         let p = plan(
             &[],
             &[],
             &[],
-            Some("/opt/mi carpeta/canela"),
+            Some("/opt/my folder/canela"),
             &Overrides::new(),
         );
-        assert_eq!(p.add[0].2, "'/opt/mi carpeta/canela' --clipboard");
+        assert_eq!(p.add[0].2, "'/opt/my folder/canela' --clipboard");
         assert!(is_ours(&p.add[0].2));
     }
 }

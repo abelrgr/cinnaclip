@@ -1,9 +1,9 @@
 ---
-description: Especifica una idea nueva y la agrega al plan con criterios
-argument-hint: "<descripción de la función>"
+description: Specifies a new idea and adds it to the plan with criteria
+argument-hint: "<description of the feature>"
 ---
 Idea: $ARGUMENTS
 
-1. Revisa `docs/REQUIREMENTS.md`, `docs/PHASES.md` y `docs/DECISIONS.md` para ver si ya existe, choca con algo o encaja en una fase.
-2. Escribe la especificación: qué hace, cómo se usa (atajo, opción, comando), casos límite y un *Criterio* verificable.
-3. Agrégala a `docs/REQUIREMENTS.md` (nuevo ID) y como tarea en la fase que corresponda de `docs/PHASES.md`. No la implementes.
+1. Check `docs/REQUIREMENTS.md`, `docs/PHASES.md` and `docs/DECISIONS.md` to see whether it already exists, conflicts with something or fits in a phase.
+2. Write the specification: what it does, how it is used (shortcut, option, command), edge cases and a verifiable *Criterion*.
+3. Add it to `docs/REQUIREMENTS.md` (new ID) and as a task in the matching phase of `docs/PHASES.md`. Don't implement it.

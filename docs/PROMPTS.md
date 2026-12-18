@@ -1,39 +1,39 @@
-# Prompts para Claude Code
+# Prompts for Claude Code
 
-Los comandos de `.claude/commands/` cubren el día a día:
+The commands in `.claude/commands/` cover day-to-day work:
 
-| Comando | Para qué |
+| Command | What for |
 |---|---|
-| `/siguiente` | Toma la siguiente tarea de la fase activa, la implementa, verifica y actualiza docs. `/siguiente 2.1` fuerza una tarea. |
-| `/retomar` | Recupera el contexto tras cerrar la sesión o perder contexto. |
-| `/verificar` | `make check` + `make e2e`, corrige lo que falle. |
-| `/nueva-funcion <descripción>` | Especifica una idea nueva y la agrega al plan con criterios. |
-| `/probar` | Compila y deja la instancia dev corriendo para probar a mano. |
+| `/siguiente` | Takes the next task of the active phase, implements it, verifies it and updates the docs. `/siguiente 2.1` forces a task. |
+| `/retomar` | Recovers the context after closing the session or losing context. |
+| `/verificar` | `make check` + `make e2e`, fixes whatever fails. |
+| `/nueva-funcion <description>` | Specifies a new idea and adds it to the plan with criteria. |
+| `/probar` | Builds and leaves the dev instance running for manual testing. |
 
-## Prompt de arranque (primera sesión en tu máquina)
-
-```
-Lee CLAUDE.md y todos los archivos de docs/. Luego:
-1. Corre `make setup` si faltan dependencias (pídeme permiso para sudo) y `make check`.
-2. Corre `make e2e` y dime si pasa en esta máquina.
-3. Resume el estado del proyecto en 5 líneas y propón cómo encarar la Fase 1
-   (validación en Cinnamon real), qué parte puedes probar tú y qué necesito probar yo a mano.
-No cambies código todavía.
-```
-
-## Prompt de sesión autónoma (varias tareas seguidas)
+## Starting prompt (first session on your machine)
 
 ```
-Trabaja en la Fase <N> de docs/PHASES.md de forma autónoma, tarea por tarea, con el flujo de /siguiente.
-Después de cada tarea: make check (y make e2e si aplica), actualiza PROGRESS.md y PHASES.md, y sigue.
-Detente y pregúntame solo si: una tarea contradice DECISIONS.md, necesitas sudo/instalar algo,
-hay que tocar mi sesión real (install.sh, atajos, gsettings), o una prueba falla 3 veces seguidas.
+Read CLAUDE.md and all the files in docs/. Then:
+1. Run `make setup` if dependencies are missing (ask me before using sudo) and `make check`.
+2. Run `make e2e` and tell me whether it passes on this machine.
+3. Summarise the state of the project in 5 lines and propose how to approach Phase 1
+   (validation on real Cinnamon), which part you can test and what I need to test by hand.
+Don't change any code yet.
 ```
 
-## Prompt para reportar un bug encontrado en uso real
+## Prompt for an autonomous session (several tasks in a row)
 
 ```
-Bug en Canela: <qué hice> → <qué esperaba> → <qué pasó>. App involucrada: <Firefox/terminal/...>.
-Reprodúcelo si se puede en scripts/e2e.sh (agrega un check que falle), arréglalo, verifica con
-make check y make e2e, y registra el caso en docs/PROGRESS.md.
+Work on Phase <N> of docs/PHASES.md autonomously, task by task, with the /siguiente flow.
+After each task: make check (and make e2e if applicable), update PROGRESS.md and PHASES.md, and go on.
+Stop and ask me only if: a task contradicts DECISIONS.md, you need sudo/to install something,
+my real session has to be touched (install.sh, shortcuts, gsettings), or a test fails 3 times in a row.
+```
+
+## Prompt to report a bug found in real use
+
+```
+Bug in Canela: <what I did> → <what I expected> → <what happened>. App involved: <Firefox/terminal/...>.
+Reproduce it in scripts/e2e.sh if possible (add a check that fails), fix it, verify with
+make check and make e2e, and record the case in docs/PROGRESS.md.
 ```

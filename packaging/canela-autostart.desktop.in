@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Canela
-Comment=Gestor de portapapeles
+Comment=Clipboard manager
+Comment[es]=Gestor de portapapeles
 Exec=@BIN@
 Icon=io.github.canela.Canela
 X-GNOME-Autostart-enabled=true

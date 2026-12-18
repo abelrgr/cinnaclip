@@ -1,12 +1,12 @@
-//! Icono en el panel (4.1): StatusNotifierItem con `ksni`. Cinnamon lo muestra con
-//! `xapp-sn-watcher`. `ksni` corre en su propio hilo: sus clics llegan como `Cmd` por un canal
-//! y se atienden en el hilo de GTK (nunca se tocan widgets desde el hilo de ksni).
+//! Panel icon (4.1): StatusNotifierItem with `ksni`. Cinnamon shows it with `xapp-sn-watcher`.
+//! `ksni` runs on its own thread: its clicks arrive as `Cmd` through a channel and are handled on
+//! the GTK thread (widgets are never touched from the ksni thread).
 use super::*;
 use ksni::MenuItem;
 use ksni::blocking::TrayMethods;
 use ksni::menu::{CheckmarkItem, StandardItem};
 
-/// Órdenes del icono, ejecutadas en el hilo de GTK.
+/// Commands from the icon, run on the GTK thread.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Cmd {
     Toggle(Mode),
@@ -27,7 +27,7 @@ impl CanelaTray {
     }
 }
 
-/// Icono simbólico (toma el color del panel); distinto en incógnito.
+/// Symbolic icon (takes the panel's color); a different one in incognito.
 pub fn icon_for(incognito: bool) -> &'static str {
     if incognito {
         "view-conceal-symbolic"
@@ -51,7 +51,7 @@ impl ksni::Tray for CanelaTray {
     }
     fn title(&self) -> String {
         if self.incognito {
-            trf!("{} (incógnito)", crate::APP_NAME)
+            trf!("{} (incognito)", crate::APP_NAME)
         } else {
             crate::APP_NAME.into()
         }
@@ -66,43 +66,43 @@ impl ksni::Tray for CanelaTray {
         ksni::ToolTip {
             title: self.title(),
             description: if self.incognito {
-                tr("Modo incógnito: no se guarda lo que copies").into()
+                tr("Incognito mode: what you copy is not saved").into()
             } else {
-                tr("Clic: historial del portapapeles").into()
+                tr("Click: clipboard history").into()
             },
             ..Default::default()
         }
     }
-    /// Clic izquierdo: abrir/cerrar el portapapeles.
+    /// Left click: open/close the clipboard.
     fn activate(&mut self, _x: i32, _y: i32) {
         self.send(Cmd::Toggle(Mode::Clipboard));
     }
     fn menu(&self) -> Vec<MenuItem<Self>> {
         vec![
-            item(tr("Portapapeles"), Cmd::Toggle(Mode::Clipboard)),
+            item(tr("Clipboard"), Cmd::Toggle(Mode::Clipboard)),
             item(tr("Emoji"), Cmd::Toggle(Mode::Emoji)),
-            item(tr("Caracteres"), Cmd::Toggle(Mode::Chars)),
+            item(tr("Characters"), Cmd::Toggle(Mode::Chars)),
             MenuItem::Separator,
             CheckmarkItem {
-                label: tr("Modo incógnito").into(),
+                label: tr("Incognito mode").into(),
                 checked: self.incognito,
                 activate: Box::new(|t: &mut Self| t.send(Cmd::Incognito)),
                 ..Default::default()
             }
             .into(),
             item(
-                tr("Limpiar historial (conserva fijados y etiquetados)"),
+                tr("Clear history (keeps pinned and tagged items)"),
                 Cmd::Clear,
             ),
             MenuItem::Separator,
-            item(tr("Preferencias…"), Cmd::Preferences),
-            item(&trf!("Salir de {}", crate::APP_NAME), Cmd::Quit),
+            item(tr("Preferences…"), Cmd::Preferences),
+            item(&trf!("Quit {}", crate::APP_NAME), Cmd::Quit),
         ]
     }
 }
 
 impl App {
-    /// Muestra u oculta el icono del panel (4.2: opción `show_tray_icon`, en caliente).
+    /// Shows or hides the panel icon (4.2: `show_tray_icon` option, hot-applied).
     pub(crate) fn set_tray(self: &Rc<Self>, on: bool) {
         let running = self.tray.borrow().as_ref().is_some_and(|h| !h.is_closed());
         if on == running {
@@ -110,9 +110,9 @@ impl App {
         }
         if !on {
             if let Some(h) = self.tray.borrow_mut().take() {
-                let _ = h.shutdown(); // no hace falta esperar: el hilo se cierra solo
+                let _ = h.shutdown(); // no need to wait: the thread closes by itself
             }
-            crate::debug!("panel: icono quitado");
+            crate::debug!("panel: icon removed");
             return;
         }
         let (tx, rx) = async_channel::unbounded();
@@ -123,11 +123,11 @@ impl App {
         match tray.spawn() {
             Ok(h) => {
                 *self.tray.borrow_mut() = Some(h);
-                crate::debug!("panel: icono registrado");
+                crate::debug!("panel: icon registered");
             }
-            // Sin StatusNotifierWatcher (otros escritorios): no es un error, solo no hay icono.
+            // No StatusNotifierWatcher (other desktops): not an error, there is just no icon.
             Err(e) => {
-                crate::debug!("panel: sin icono ({e})");
+                crate::debug!("panel: no icon ({e})");
                 return;
             }
         }
@@ -154,7 +154,7 @@ impl App {
         }
     }
 
-    /// Avisa al icono de un cambio de incógnito (cambia el icono y la casilla del menú).
+    /// Tells the icon about an incognito change (changes the icon and the menu checkbox).
     pub(crate) fn tray_incognito(&self, on: bool) {
         if let Some(h) = self.tray.borrow().as_ref() {
             h.update(|t| t.incognito = on);
@@ -167,13 +167,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn icono_distinto_en_incognito() {
+    fn different_icon_in_incognito() {
         assert_ne!(icon_for(true), icon_for(false));
         assert!(icon_for(false).ends_with("-symbolic") && icon_for(true).ends_with("-symbolic"));
     }
 
     #[test]
-    fn menu_completo() {
+    fn complete_menu() {
         let (tx, rx) = async_channel::unbounded();
         let t = CanelaTray {
             incognito: true,
@@ -185,26 +185,26 @@ mod tests {
             .filter_map(|m| match m {
                 MenuItem::Standard(s) => Some(s.label.clone()),
                 MenuItem::Checkmark(c) => {
-                    assert!(c.checked, "la casilla refleja el incógnito");
+                    assert!(c.checked, "the checkbox reflects incognito");
                     Some(c.label.clone())
                 }
                 _ => None,
             })
             .collect();
         for l in [
-            "Portapapeles",
+            "Clipboard",
             "Emoji",
-            "Caracteres",
-            "Modo incógnito",
-            "Preferencias…",
+            "Characters",
+            "Incognito mode",
+            "Preferences…",
         ] {
-            assert!(labels.iter().any(|x| x == l), "falta «{l}»");
+            assert!(labels.iter().any(|x| x == l), "missing “{l}”");
         }
         assert!(
-            labels.iter().any(|x| x.starts_with("Limpiar"))
-                && labels.iter().any(|x| x.starts_with("Salir"))
+            labels.iter().any(|x| x.starts_with("Clear"))
+                && labels.iter().any(|x| x.starts_with("Quit"))
         );
-        // Activar "Emoji" manda la orden por el canal.
+        // Activating "Emoji" sends the command through the channel.
         let mut t = t;
         if let MenuItem::Standard(s) = &menu[1] {
             (s.activate)(&mut t);

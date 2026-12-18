@@ -1,52 +1,52 @@
-//! Mapa de caracteres: bloques Unicode y búsqueda por nombre o código.
+//! Character map: Unicode blocks and search by name or code.
 use std::sync::OnceLock;
 
-/// (nombre visible, inicio, fin)
+/// (display name, start, end)
 pub const BLOCKS: &[(&str, u32, u32)] = &[
-    ("Latín básico", 0x0020, 0x007E),
-    ("Latín-1 (acentos, ñ, ¿¡)", 0x00A0, 0x00FF),
-    ("Latín extendido A", 0x0100, 0x017F),
-    ("Latín extendido B", 0x0180, 0x024F),
-    ("Alfabeto fonético (IPA)", 0x0250, 0x02AF),
-    ("Diacríticos combinables", 0x0300, 0x036F),
-    ("Griego", 0x0370, 0x03FF),
-    ("Cirílico", 0x0400, 0x04FF),
-    ("Hebreo", 0x0590, 0x05FF),
-    ("Árabe", 0x0600, 0x06FF),
+    ("Basic Latin", 0x0020, 0x007E),
+    ("Latin-1 (accents, ñ, ¿¡)", 0x00A0, 0x00FF),
+    ("Latin Extended-A", 0x0100, 0x017F),
+    ("Latin Extended-B", 0x0180, 0x024F),
+    ("Phonetic alphabet (IPA)", 0x0250, 0x02AF),
+    ("Combining diacritics", 0x0300, 0x036F),
+    ("Greek", 0x0370, 0x03FF),
+    ("Cyrillic", 0x0400, 0x04FF),
+    ("Hebrew", 0x0590, 0x05FF),
+    ("Arabic", 0x0600, 0x06FF),
     ("Devanagari", 0x0900, 0x097F),
-    ("Tailandés", 0x0E00, 0x0E7F),
-    ("Latín extendido adicional", 0x1E00, 0x1EFF),
-    ("Puntuación general", 0x2000, 0x206F),
-    ("Superíndices y subíndices", 0x2070, 0x209F),
-    ("Monedas", 0x20A0, 0x20C0),
-    ("Símbolos tipo letra (™ ℃ №)", 0x2100, 0x214F),
-    ("Formas numéricas (½ Ⅻ)", 0x2150, 0x218F),
-    ("Flechas", 0x2190, 0x21FF),
-    ("Operadores matemáticos", 0x2200, 0x22FF),
-    ("Técnicos varios (⌘ ⌫ ⏎)", 0x2300, 0x23FF),
-    ("Alfanuméricos encerrados (① ⓐ)", 0x2460, 0x24FF),
-    ("Dibujo de cajas", 0x2500, 0x257F),
-    ("Elementos de bloque", 0x2580, 0x259F),
-    ("Formas geométricas", 0x25A0, 0x25FF),
-    ("Símbolos varios (☀ ♥ ♫)", 0x2600, 0x26FF),
+    ("Thai", 0x0E00, 0x0E7F),
+    ("Latin Extended Additional", 0x1E00, 0x1EFF),
+    ("General punctuation", 0x2000, 0x206F),
+    ("Superscripts and subscripts", 0x2070, 0x209F),
+    ("Currency symbols", 0x20A0, 0x20C0),
+    ("Letterlike symbols (™ ℃ №)", 0x2100, 0x214F),
+    ("Number forms (½ Ⅻ)", 0x2150, 0x218F),
+    ("Arrows", 0x2190, 0x21FF),
+    ("Mathematical operators", 0x2200, 0x22FF),
+    ("Miscellaneous technical (⌘ ⌫ ⏎)", 0x2300, 0x23FF),
+    ("Enclosed alphanumerics (① ⓐ)", 0x2460, 0x24FF),
+    ("Box drawing", 0x2500, 0x257F),
+    ("Block elements", 0x2580, 0x259F),
+    ("Geometric shapes", 0x25A0, 0x25FF),
+    ("Miscellaneous symbols (☀ ♥ ♫)", 0x2600, 0x26FF),
     ("Dingbats (✓ ✗ ❤)", 0x2700, 0x27BF),
-    ("Flechas suplementarias A", 0x27F0, 0x27FF),
+    ("Supplemental arrows A", 0x27F0, 0x27FF),
     ("Braille", 0x2800, 0x28FF),
-    ("Flechas suplementarias B", 0x2900, 0x297F),
-    ("Matemáticos varios B", 0x2980, 0x29FF),
-    ("Símbolos y flechas varios", 0x2B00, 0x2BFF),
-    ("Puntuación suplementaria", 0x2E00, 0x2E7F),
-    ("Símbolos y puntuación CJK", 0x3000, 0x303F),
+    ("Supplemental arrows B", 0x2900, 0x297F),
+    ("Miscellaneous mathematical symbols B", 0x2980, 0x29FF),
+    ("Miscellaneous symbols and arrows", 0x2B00, 0x2BFF),
+    ("Supplemental punctuation", 0x2E00, 0x2E7F),
+    ("CJK symbols and punctuation", 0x3000, 0x303F),
     ("Hiragana", 0x3040, 0x309F),
     ("Katakana", 0x30A0, 0x30FF),
-    ("Formas de ancho completo", 0xFF00, 0xFFEF),
-    ("Alfanuméricos matemáticos (𝐀 𝔸 𝓐)", 0x1D400, 0x1D7FF),
-    ("Fichas de dominó", 0x1F030, 0x1F09F),
-    ("Naipes", 0x1F0A0, 0x1F0FF),
-    ("Símbolos y pictogramas varios", 0x1F300, 0x1F5FF),
-    ("Formas geométricas extendidas", 0x1F780, 0x1F7FF),
-    ("Flechas suplementarias C", 0x1F800, 0x1F8FF),
-    ("Símbolos para computación antigua", 0x1FB00, 0x1FBFF),
+    ("Fullwidth forms", 0xFF00, 0xFFEF),
+    ("Mathematical alphanumerics (𝐀 𝔸 𝓐)", 0x1D400, 0x1D7FF),
+    ("Domino tiles", 0x1F030, 0x1F09F),
+    ("Playing cards", 0x1F0A0, 0x1F0FF),
+    ("Miscellaneous symbols and pictographs", 0x1F300, 0x1F5FF),
+    ("Geometric shapes extended", 0x1F780, 0x1F7FF),
+    ("Supplemental arrows C", 0x1F800, 0x1F8FF),
+    ("Symbols for legacy computing", 0x1FB00, 0x1FBFF),
 ];
 
 pub fn name(c: char) -> Option<String> {
@@ -57,7 +57,7 @@ pub fn codepoint(c: char) -> String {
     format!("U+{:04X}", c as u32)
 }
 
-/// Caracteres con nombre dentro de un bloque.
+/// Named characters within a block.
 pub fn block_chars(idx: usize) -> Vec<char> {
     let (_, start, end) = BLOCKS[idx];
     (start..=end)
@@ -66,7 +66,7 @@ pub fn block_chars(idx: usize) -> Vec<char> {
         .collect()
 }
 
-/// Índice de nombres (planos 0 y 1, sin ideogramas con nombre algorítmico). Se crea al primer uso.
+/// Name index (planes 0 and 1, without ideographs with algorithmic names). Built on first use.
 fn index() -> &'static [(char, String)] {
     static INDEX: OnceLock<Vec<(char, String)>> = OnceLock::new();
     INDEX.get_or_init(|| {
@@ -82,7 +82,7 @@ fn index() -> &'static [(char, String)] {
     })
 }
 
-/// Precalienta el índice en segundo plano para que la primera búsqueda sea instantánea.
+/// Warms up the index in the background so the first search is instant.
 pub fn warm_up() {
     std::thread::spawn(|| {
         let _ = index();
@@ -100,7 +100,7 @@ fn parse_codepoint(q: &str) -> Option<char> {
     if hex.is_empty() || hex.len() > 6 || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
-    // Un número hexadecimal "puro" de 1–3 letras (ej. "add") se trata como palabra.
+    // A "bare" hexadecimal number of 1–3 letters (e.g. "add") is treated as a word.
     if hex.len() == t.len() && hex.len() < 4 {
         return None;
     }
@@ -120,7 +120,7 @@ pub fn search(query: &str, limit: usize) -> Vec<char> {
     if let (Some(c), None) = (it.next(), it.next())
         && !out.contains(&c)
     {
-        out.push(c); // se escribió el propio carácter
+        out.push(c); // the character itself was typed
     }
     let words: Vec<String> = q
         .to_uppercase()
@@ -154,26 +154,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bloques_validos() {
+    fn valid_blocks() {
         for (i, (name, start, end)) in BLOCKS.iter().enumerate() {
             assert!(start <= end, "{name}");
-            assert!(!block_chars(i).is_empty(), "bloque vacío: {name}");
+            assert!(!block_chars(i).is_empty(), "empty block: {name}");
         }
     }
 
     #[test]
-    fn codigos() {
+    fn codepoints() {
         assert_eq!(parse_codepoint("U+2192"), Some('→'));
         assert_eq!(parse_codepoint("u+00e9"), Some('é'));
         assert_eq!(parse_codepoint("0x20AC"), Some('€'));
         assert_eq!(parse_codepoint("2192"), Some('→'));
-        assert_eq!(parse_codepoint("add"), None, "palabra corta, no código");
+        assert_eq!(parse_codepoint("add"), None, "short word, not a code");
         assert_eq!(parse_codepoint("U+ZZZZ"), None);
         assert_eq!(codepoint('é'), "U+00E9");
     }
 
     #[test]
-    fn busqueda() {
+    fn searches() {
         assert_eq!(search("U+00E9", 10)[0], 'é');
         assert_eq!(search("ñ", 10)[0], 'ñ');
         assert!(search("rightwards arrow", 50).contains(&'→'));

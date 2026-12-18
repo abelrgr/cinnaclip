@@ -1,12 +1,12 @@
-//! Página Acciones de las preferencias: la lista (ordenar, editar, borrar) y el formulario de una
-//! acción. Las dos viven en la misma página, en un `gtk::Stack`: sin diálogos.
+//! Actions page of the preferences: the list (reorder, edit, delete) and the form of an action.
+//! Both live on the same page, in a `gtk::Stack`: no dialogs.
 use super::*;
 use crate::actions::{self, Action};
 
-/// Lo que hay que conservar para rehacer la lista cuando cambian las acciones.
+/// What has to be kept to rebuild the list when the actions change.
 #[derive(Clone)]
 pub(in crate::ui) struct ActionsPage {
-    /// "lista" o "form" (este se crea al abrirlo y se quita al cerrarlo).
+    /// "list" or "form" (the latter is created when opened and removed when closed).
     stack: gtk::Stack,
     list: gtk::Box,
     add: gtk::Button,
@@ -21,7 +21,7 @@ const KINDS: [Kind; 6] = [
     Kind::File,
 ];
 
-// Posición de cada botón en la fila de una acción (para devolverle el foco al rehacer la lista).
+// Position of each button in an action's row (to give it the focus back when rebuilding the list).
 const UP: usize = 0;
 const DOWN: usize = 1;
 const EDIT: usize = 2;
@@ -34,10 +34,10 @@ fn icon_button(icon: &str, tip: &str) -> gtk::Button {
     b
 }
 
-/// Resumen de una acción para la lista: dónde aparece y si se puede usar.
+/// Summary of an action for the list: where it is shown and whether it can be used.
 fn summary(a: &Action) -> String {
     let kinds = if a.kinds.is_empty() {
-        tr("cualquier elemento").to_string()
+        tr("any item").to_string()
     } else {
         a.kinds
             .iter()
@@ -45,9 +45,9 @@ fn summary(a: &Action) -> String {
             .collect::<Vec<_>>()
             .join(", ")
     };
-    let mut s = trf!("Aparece en: {}", kinds);
+    let mut s = trf!("Shown for: {}", kinds);
     if !a.matches.is_empty() {
-        s.push_str(&trf!(" · solo si el texto coincide con «{}»", a.matches));
+        s.push_str(&trf!(" · only if the text matches “{}”", a.matches));
     }
     if a.default {
         s.push_str(" · Ctrl+Enter");
@@ -55,30 +55,29 @@ fn summary(a: &Action) -> String {
     if let Some(prog) = a.command.first()
         && glib::find_program_in_path(prog).is_none()
     {
-        s.push_str(&trf!(" · no disponible: falta instalar «{}»", prog));
+        s.push_str(&trf!(" · not available: “{}” is not installed", prog));
     }
     s
 }
 
 impl App {
-    /// La página, el control que recibe el foco al abrirla y lo necesario para refrescarla.
+    /// The page, the control that gets the focus when it opens and what is needed to refresh it.
     pub(super) fn actions_page(self: &Rc<Self>) -> (gtk::Grid, gtk::Widget, ActionsPage) {
         let outer = gtk::Grid::new();
         let stack = gtk::Stack::new();
-        stack.set_vhomogeneous(false); // el formulario es más alto que la lista
+        stack.set_vhomogeneous(false); // the form is taller than the list
         stack.set_hexpand(true);
         outer.attach(&stack, 0, 0, 1, 1);
 
         let vb = gtk::Box::new(gtk::Orientation::Vertical, 10);
         for text in [
             tr(
-                "Las acciones hacen algo con un elemento del historial usando otro programa: buscar el \
-                 texto en la web, abrirlo en el editor, ordenar un JSON, convertirlo en código QR…",
+                "Actions do something with a history item using another program: search the text \
+                 on the web, open it in the editor, format a JSON, turn it into a QR code…",
             ),
             tr(
-                "Para usarlas, abre el portapapeles, haz clic derecho sobre un elemento (o pulsa \
-                 Shift+F10) y elige la acción. Las marcadas con Ctrl+Enter se ejecutan directamente \
-                 con esa tecla.",
+                "To use them, open the clipboard, right-click an item (or press Shift+F10) and \
+                 choose the action. The ones marked Ctrl+Enter run directly with that key.",
             ),
         ] {
             let l = gtk::Label::new(Some(text));
@@ -91,15 +90,13 @@ impl App {
         list.style_context().add_class("card");
         vb.pack_start(&list, false, false, 0);
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        let add = gtk::Button::with_label(tr("Agregar acción"));
-        let examples = gtk::Button::with_label(tr("Recuperar las de ejemplo"));
-        examples.set_tooltip_text(Some(tr(
-            "Vuelve a agregar las acciones de ejemplo que hayas borrado",
-        )));
+        let add = gtk::Button::with_label(tr("Add action"));
+        let examples = gtk::Button::with_label(tr("Restore the examples"));
+        examples.set_tooltip_text(Some(tr("Adds back the example actions you deleted")));
         buttons.pack_start(&add, false, false, 0);
         buttons.pack_start(&examples, false, false, 0);
         vb.pack_start(&buttons, false, false, 0);
-        stack.add_named(&vb, "lista");
+        stack.add_named(&vb, "list");
 
         let p = ActionsPage { stack, list, add };
         let page = p.clone();
@@ -118,14 +115,14 @@ impl App {
         (outer, p.add.clone().upcast(), p)
     }
 
-    /// Rehace la lista con las acciones de la configuración actual.
+    /// Rebuilds the list with the actions of the current configuration.
     pub(super) fn fill_actions(self: &Rc<Self>, p: &ActionsPage) {
         for c in p.list.children() {
             p.list.remove(&c);
         }
         let all = self.cfg.borrow().actions.clone();
         if all.is_empty() {
-            let l = gtk::Label::new(Some(tr("No hay acciones")));
+            let l = gtk::Label::new(Some(tr("No actions")));
             l.style_context().add_class("set-row");
             p.list.pack_start(&l, false, false, 0);
         }
@@ -148,12 +145,12 @@ impl App {
             }
             hb.pack_start(&text, true, true, 0);
 
-            let up = icon_button("go-up-symbolic", tr("Subir"));
+            let up = icon_button("go-up-symbolic", tr("Move up"));
             up.set_sensitive(i > 0);
-            let down = icon_button("go-down-symbolic", tr("Bajar"));
+            let down = icon_button("go-down-symbolic", tr("Move down"));
             down.set_sensitive(i < last);
-            let edit = icon_button("document-edit-symbolic", tr("Editar"));
-            let del = icon_button("user-trash-symbolic", tr("Borrar"));
+            let edit = icon_button("document-edit-symbolic", tr("Edit"));
+            let del = icon_button("user-trash-symbolic", tr("Delete"));
             for b in [&up, &down, &edit, &del] {
                 hb.pack_start(b, false, false, 0);
             }
@@ -172,7 +169,7 @@ impl App {
             edit.connect_clicked(weak!(self, app, |_| {
                 app.open_action_form(&page, Some(original.clone()))
             }));
-            // Borrar pide un segundo clic, como el resto de la app (sin diálogos).
+            // Deleting asks for a second click, like the rest of the app (no dialogs).
             let page = p.clone();
             del.connect_clicked(weak!(self, app, |b| {
                 if b.label().is_some() {
@@ -184,7 +181,7 @@ impl App {
                     page.add.grab_focus();
                 } else {
                     b.set_image(gtk::Widget::NONE);
-                    b.set_label(tr("¿Borrar?"));
+                    b.set_label(tr("Delete?"));
                     b.style_context().add_class("destructive-action");
                 }
             }));
@@ -193,7 +190,7 @@ impl App {
         p.list.show_all();
     }
 
-    /// Formulario para crear una acción o cambiar `original`.
+    /// Form to create an action or change `original`.
     fn open_action_form(self: &Rc<Self>, p: &ActionsPage, original: Option<Action>) {
         p.close_form();
         let a = original.clone().unwrap_or_else(|| Action {
@@ -206,9 +203,9 @@ impl App {
         title.set_markup(&format!(
             "<b>{}</b>",
             if original.is_some() {
-                tr("Cambiar acción")
+                tr("Change action")
             } else {
-                tr("Acción nueva")
+                tr("New action")
             }
         ));
         title.set_xalign(0.0);
@@ -217,39 +214,39 @@ impl App {
 
         let name = gtk::Entry::new();
         name.set_text(&a.name);
-        block(&g, tr("Nombre"), tr("El que verás en el menú."), &name);
+        block(&g, tr("Name"), tr("What you will see in the menu."), &name);
 
         let command = gtk::Entry::new();
         command.set_text(&actions::format_command(&a.command));
         command.style_context().add_class("mono");
         block(
             &g,
-            tr("Comando"),
+            tr("Command"),
             tr(
-                "El programa y sus argumentos. Si un argumento lleva espacios, ponlo entre comillas. \
-                 Con estos botones insertas los datos del elemento:",
+                "The program and its arguments. If an argument has spaces, put it in quotes. These \
+                 buttons insert the item's data:",
             ),
             &command,
         );
-        // Insertan la variable donde está el cursor del comando.
+        // They insert the variable at the cursor of the command.
         let vars = gtk::Box::new(gtk::Orientation::Horizontal, 4);
         for (var, label, tip) in [
-            ("{text}", tr("Texto"), tr("El texto, tal cual")),
+            ("{text}", tr("Text"), tr("The text, as is")),
             (
                 "{text_url}",
-                tr("Texto para URL"),
-                tr("El texto, codificado para ponerlo en una dirección web"),
+                tr("Text for URL"),
+                tr("The text, encoded to go in a web address"),
             ),
-            ("{path}", tr("Ruta"), tr("La ruta del archivo o la imagen")),
+            ("{path}", tr("Path"), tr("The path of the file or image")),
             (
                 "{uri}",
-                tr("Dirección"),
-                tr("El enlace, o la dirección file:// del archivo o la imagen"),
+                tr("Address"),
+                tr("The link, or the file:// address of the file or image"),
             ),
             (
                 "{file}",
-                tr("Archivo con el texto"),
-                tr("La ruta de un archivo temporal que contiene el texto"),
+                tr("File with the text"),
+                tr("The path of a temporary file containing the text"),
             ),
         ] {
             let b = gtk::Button::with_label(label);
@@ -282,8 +279,8 @@ impl App {
             .collect();
         block(
             &g,
-            tr("Aparece en"),
-            tr("Los tipos de elemento que muestran esta acción."),
+            tr("Shown for"),
+            tr("The item types that show this action."),
             &kinds,
         );
 
@@ -292,16 +289,16 @@ impl App {
         matches.style_context().add_class("mono");
         block(
             &g,
-            tr("Solo si el texto coincide con (opcional)"),
-            tr("Una expresión regular. Por ejemplo, ^[0-9]+$ la muestra solo en números."),
+            tr("Only if the text matches (optional)"),
+            tr("A regular expression. For example, ^[0-9]+$ shows it only for numbers."),
             &matches,
         );
 
         let output = gtk::ComboBoxText::new();
-        output.append(Some("none"), tr("Nada"));
-        output.append(Some("copy"), tr("Copiarlo"));
-        output.append(Some("paste"), tr("Copiarlo y pegarlo"));
-        output.append(Some("image"), tr("Pegarlo como imagen PNG"));
+        output.append(Some("none"), tr("Nothing"));
+        output.append(Some("copy"), tr("Copy it"));
+        output.append(Some("paste"), tr("Copy and paste it"));
+        output.append(Some("image"), tr("Paste it as a PNG image"));
         output.set_active_id(Some(if a.output.is_empty() {
             "none"
         } else {
@@ -309,24 +306,26 @@ impl App {
         }));
         row(
             &g,
-            tr("Qué hacer con el resultado"),
-            Some(tr("Con lo que imprime el programa al terminar.")),
+            tr("What to do with the result"),
+            Some(tr("With what the program prints when it ends.")),
             &output,
         );
         let stdin = switch(a.stdin);
         row(
             &g,
-            tr("Enviar el texto por la entrada estándar"),
-            Some(tr("Para programas que leen de ahí, como jq, sort o wc.")),
+            tr("Send the text through standard input"),
+            Some(tr(
+                "For programs that read from it, such as jq, sort or wc.",
+            )),
             &stdin,
         );
         let default = switch(a.default);
         row(
             &g,
-            tr("Ejecutar con Ctrl+Enter"),
+            tr("Run with Ctrl+Enter"),
             Some(tr(
-                "Reemplaza lo que hace Ctrl+Enter en esos elementos. Si varias coinciden, gana la \
-                 primera de la lista.",
+                "Replaces what Ctrl+Enter does for those items. If several match, the first one in \
+                 the list wins.",
             )),
             &default,
         );
@@ -340,8 +339,8 @@ impl App {
         form.pack_start(&error, false, false, 0);
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         buttons.set_halign(gtk::Align::End);
-        let cancel = gtk::Button::with_label(tr("Cancelar"));
-        let save = gtk::Button::with_label(tr("Guardar"));
+        let cancel = gtk::Button::with_label(tr("Cancel"));
+        let save = gtk::Button::with_label(tr("Save"));
         save.style_context().add_class("suggested-action");
         buttons.pack_start(&cancel, false, false, 0);
         buttons.pack_start(&save, false, false, 0);
@@ -362,7 +361,7 @@ impl App {
                     .map(|(k, _)| k.as_str().to_string())
                     .collect();
                 if on.is_empty() {
-                    return Err(tr("Marca al menos un tipo de elemento.").to_string());
+                    return Err(tr("Check at least one item type.").to_string());
                 }
                 let new = Action {
                     name: n.text().trim().to_string(),
@@ -373,7 +372,7 @@ impl App {
                     output: match output.active_id().as_deref() {
                         Some("none") => String::new(),
                         Some(o) => o.to_string(),
-                        None => a.output.clone(), // un valor escrito a mano que no conocemos
+                        None => a.output.clone(), // a value written by hand that we don't know
                     },
                     stdin: stdin.is_active(),
                 };
@@ -381,15 +380,15 @@ impl App {
             });
             match result {
                 Err(e) => {
-                    crate::debug!("acciones: no se guarda ({e})");
+                    crate::debug!("actions: not saved ({e})");
                     error.set_text(&e);
                     error.show();
-                    page.scroll(true); // el mensaje está al final del formulario
+                    page.scroll(true); // the message is at the end of the form
                 }
                 Ok(new) => {
                     let mut at = 0;
                     app.update_cfg(|cfg| {
-                        // Se busca por contenido: la lista pudo cambiar desde config.toml.
+                        // Looked up by content: the list may have changed from config.toml.
                         let old = original
                             .as_ref()
                             .and_then(|o| cfg.actions.iter().position(|x| x == o));
@@ -404,7 +403,7 @@ impl App {
                 }
             }
         }));
-        // Enter en cualquier campo guarda.
+        // Enter in any field saves.
         for e in [&name, &command, &matches] {
             let s = save.clone();
             e.connect_activate(move |_| s.clicked());
@@ -418,7 +417,7 @@ impl App {
 }
 
 impl ActionsPage {
-    /// Lleva la página al final o al principio, cuando GTK ya calculó su alto nuevo.
+    /// Takes the page to the bottom or the top, once GTK has computed its new height.
     fn scroll(&self, bottom: bool) {
         let sw = self.stack.ancestor(gtk::ScrolledWindow::static_type());
         let Some(sw) = sw.and_then(|w| w.downcast::<gtk::ScrolledWindow>().ok()) else {
@@ -431,13 +430,13 @@ impl ActionsPage {
     }
 
     fn close_form(&self) {
-        self.stack.set_visible_child_name("lista");
+        self.stack.set_visible_child_name("list");
         if let Some(f) = self.stack.child_by_name("form") {
             self.stack.remove(&f);
         }
     }
 
-    /// Foco en un botón de la fila `i` (o en el de editar, si ese quedó desactivado).
+    /// Focus on a button of row `i` (or on the edit one, if that one became disabled).
     fn focus(&self, i: usize, button: usize) {
         let Some(hb) = self
             .list
@@ -447,7 +446,7 @@ impl ActionsPage {
         else {
             return;
         };
-        let c = hb.children(); // [texto, subir, bajar, editar, borrar]
+        let c = hb.children(); // [text, up, down, edit, delete]
         match c.get(button + 1).filter(|b| b.is_sensitive()) {
             Some(b) => b.grab_focus(),
             None => c[EDIT + 1].grab_focus(),

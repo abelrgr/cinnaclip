@@ -1,5 +1,5 @@
 ---
-description: Recupera el contexto del proyecto tras cerrar la sesión
+description: Recovers the project context after closing the session
 ---
-Lee `CLAUDE.md`, `docs/PROGRESS.md` y la fase activa de `docs/PHASES.md`. Mira `git status` y `git log --oneline -10`.
-Resume en 5 líneas: dónde quedamos, qué hay sin commitear, qué falla, y cuál es la siguiente tarea. No cambies nada.
+Read `CLAUDE.md`, `docs/PROGRESS.md` and the active phase in `docs/PHASES.md`. Look at `git status` and `git log --oneline -10`.
+Summarize in 5 lines: where we left off, what is uncommitted, what is failing, and what the next task is. Don't change anything.

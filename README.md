@@ -1,179 +1,179 @@
 # Canela
 
-Gestor de portapapeles, selector de emoji y mapa de caracteres para **Linux Mint / Cinnamon**.
-Hace lo mismo que [Glyphous](https://github.com/supSugam/glyphous) (que es una extensión de GNOME Shell y no funciona en Cinnamon), pero como app nativa en **Rust + GTK3**: un solo binario de ~6 MB, ~20 MB de RAM real (PSS) y unos 35 ms en abrir.
+Clipboard manager, emoji picker and character map for **Linux Mint / Cinnamon**.
+It does the same as [Glyphous](https://github.com/supSugam/glyphous) (which is a GNOME Shell extension and doesn't work on Cinnamon), but as a native app in **Rust + GTK3**: a single ~6 MB binary, ~20 MB of real RAM (PSS) and about 35 ms to open.
 
-> "Canela" es un nombre provisional (canela = cinnamon). Para renombrarla, ver al final.
+> "Canela" is a provisional name (canela = cinnamon). To rename it, see the end.
 
-![capturas](capturas.png)
+![screenshots](capturas.png)
 
-## Instalación
+## Installation
 
 ```bash
 cd canela
-./install.sh            # compila la versión release e instala para tu usuario
+./install.sh            # builds the release version and installs it for your user
 ```
 
-El instalador (sin root, todo en tu usuario):
-- instala `build-essential pkg-config libgtk-3-dev` si faltan (pide sudo) y compila con `cargo build --release`
-- copia el binario a `~/.local/bin/canela`
-- crea la entrada de menú y el arranque automático al iniciar sesión
-- registra los atajos en Cinnamon (Configuración → Teclado → Atajos → Personalizados). Si alguna combinación ya la usa otro atajo, no la pisa: avisa para que elijas otra
-- lo deja corriendo en segundo plano
+The installer (no root, everything in your user account):
+- installs `build-essential pkg-config libgtk-3-dev` if missing (asks for sudo) and builds with `cargo build --profile dist`
+- copies the binary to `~/.local/bin/canela`
+- creates the menu entry and the autostart at login
+- registers the shortcuts in Cinnamon (System Settings → Keyboard → Shortcuts → Custom Shortcuts). If another shortcut already uses a combination, it doesn't overwrite it: it tells you so you can choose another one
+- leaves it running in the background
 
-Para compilar a mano: `sudo apt install build-essential pkg-config libgtk-3-dev` + [Rust](https://rustup.rs), luego `cargo build --release`.
+To build by hand: `sudo apt install build-essential pkg-config libgtk-3-dev` + [Rust](https://rustup.rs), then `cargo build --release`.
 
-Desinstalar: `./uninstall.sh` (o `./uninstall.sh --purge` para borrar también el historial).
+Uninstall: `./uninstall.sh` (or `./uninstall.sh --purge` to delete the history too).
 
-## Funciones
+## Features
 
-**Portapapeles**
-- Guarda texto, código, enlaces, colores, imágenes y archivos (los copiados desde Nemo).
-- Se abre junto al puntero del mouse, centrado o **junto al cursor de texto** de la app donde escribes (`open_at = "caret"`, en las apps que exponen accesibilidad).
-- Búsqueda por letras ("glphus" encuentra "glyphous") o por palabras, a elegir en Preferencias → Portapapeles; sin importar mayúsculas ni tildes. Vista previa grande manteniendo Espacio.
-- Si cierras la app de la que copiaste, lo copiado sigue disponible para pegar.
-- Sonido opcional al copiar.
-- Fijar elementos (quedan al principio; Enter al abrir sigue pegando lo último copiado), 9 etiquetas de color, filtro por tipo y solo fijados con un clic (o Ctrl+Tab y Alt), y por etiqueta (Ctrl+T).
-- Acción por defecto: abrir enlace, abrir archivo o convertir color hex ↔ rgb.
-- Modo incógnito: lo que copies no se guarda.
-- Pega automáticamente en la ventana anterior (Ctrl+V; en las terminales, la combinación que elijas: Ctrl+Shift+V, Shift+Insert o Ctrl+V).
-- Ignora lo que los gestores de contraseñas marcan como secreto.
+**Clipboard**
+- Saves text, code, links, colors, images and files (the ones copied from Nemo).
+- Opens next to the mouse pointer, centered or **next to the text cursor** of the app you are typing in (`open_at = "caret"`, in apps that expose accessibility).
+- Search by letters ("glphus" finds "glyphous") or by words, chosen in Preferences → Clipboard; case and accents don't matter. Large preview while holding Space.
+- If you close the app you copied from, what you copied can still be pasted.
+- Optional sound when copying.
+- Pin items (they stay at the top; Enter on opening still pastes the last thing copied), 9 color tags, filter by type and pinned only with one click (or Ctrl+Tab and Alt), and by tag (Ctrl+T).
+- Default action: open link, open file or convert color hex ↔ rgb.
+- Incognito mode: what you copy isn't saved.
+- Pastes automatically into the previous window (Ctrl+V; in terminals, the combination you choose: Ctrl+Shift+V, Shift+Insert or Ctrl+V).
+- Ignores what password managers mark as secret.
 
-**Emoji**: todo el set Unicode con nombres y búsqueda **en español e inglés** (sin tildes también: "corazon" → ❤️; los que más usas suben), tono de piel, recientes y **favoritos** (Ctrl+S).
+**Emoji**: the whole Unicode set with names and search **in Spanish and English** (also without accents: "corazon" → ❤️; the ones you use most move up), skin tone, recent ones and **favorites** (Ctrl+S).
 
-**Caracteres**: bloques Unicode, búsqueda por nombre (`arrow`, `euro`) o código (`U+2192`, `0x20AC`), copiar el carácter o su código. Los **5 últimos usados** quedan siempre a mano en una fila arriba (clic o Ctrl+1…5); la lista completa de recientes está en «Recientes».
+**Characters**: Unicode blocks, search by name (`arrow`, `euro`) or code (`U+2192`, `0x20AC`), copy the character or its code. The **last 5 used** are always at hand in a row at the top (click or Ctrl+1…5); the full list of recent ones is under "Recent".
 
-**Idioma**: español o inglés (`language = "auto"` sigue el idioma del sistema). Se cambia en Preferencias → General y se aplica al reiniciar Canela (botón «Reiniciar Canela» o `canela --restart`).
+**Language**: English or Spanish (`language = "auto"` follows the system language). Change it in Preferences → General; it applies when Canela restarts ("Restart Canela" button or `canela --restart`).
 
-## Icono en el panel
+## Panel icon
 
-Canela pone su icono en el panel de Cinnamon: **clic** abre el historial; el **menú** tiene Emoji, Caracteres, Modo incógnito (el icono cambia mientras está activo), Limpiar historial, Preferencias y Salir. Se quita en Preferencias → General → Icono en el panel.
+Canela puts its icon in the Cinnamon panel: a **click** opens the history; the **menu** has Emoji, Characters, Incognito mode (the icon changes while it is on), Clear history, Preferences and Quit. Turn it off in Preferences → General → Panel icon.
 
-## Atajos
+## Shortcuts
 
-| Globales (Cinnamon) | |
+| Global (Cinnamon) | |
 |---|---|
-| Super+V | Portapapeles |
+| Super+V | Clipboard |
 | Super+Ctrl+V | Emoji |
-| Super+Ctrl+C | Mapa de caracteres |
-| Super+Ctrl+Shift+V | Modo incógnito |
+| Super+Ctrl+C | Character map |
+| Super+Ctrl+Shift+V | Incognito mode |
 
-| Dentro de la ventana | |
+| Inside the window | |
 |---|---|
-| Enter | Copiar (y pegar) |
-| Shift+Enter | Pegar como texto plano (archivos e imágenes: su ruta) |
-| Espacio (mantener) | Vista previa grande (imagen o texto completo) |
-| Ctrl+Enter | Acción por defecto · en caracteres: copiar código U+XXXX |
-| ↑ ↓ RePág AvPág | Moverse |
-| Ctrl+1 … Ctrl+0 | Saltar al elemento 1–10 |
-| Ctrl+S | Fijar / quitar fijado · en emoji: favorito (★) |
-| Ctrl+` (o Ctrl+º / Ctrl+\\) | Cambiar etiqueta (con Shift, al revés) |
-| Ctrl+T | Filtrar por etiqueta |
-| Ctrl+Tab / Ctrl+Shift+Tab | Filtrar por tipo |
-| Alt (solo) | Mostrar solo fijados |
-| Supr | Borrar (Shift+Supr para fijados/etiquetados) |
-| Alt+1/2/3 · Ctrl+RePág/AvPág | Cambiar de pestaña |
-| Esc | Limpiar búsqueda / cerrar |
-| Clic derecho · Menú · Shift+F10 | Menú del elemento (con tus acciones) |
+| Enter | Copy (and paste) |
+| Shift+Enter | Paste as plain text (files and images: their path) |
+| Space (hold) | Large preview (image or full text) |
+| Ctrl+Enter | Default action · in characters: copy the U+XXXX code |
+| ↑ ↓ PgUp PgDn | Move |
+| Ctrl+1 … Ctrl+0 | Jump to item 1–10 |
+| Ctrl+S | Pin / unpin · in emoji: favorite (★) |
+| Ctrl+` (or Ctrl+º / Ctrl+\\) | Change tag (with Shift, backwards) |
+| Ctrl+T | Filter by tag |
+| Ctrl+Tab / Ctrl+Shift+Tab | Filter by type |
+| Alt (alone) | Show pinned only |
+| Del | Delete (Shift+Del for pinned/tagged items) |
+| Alt+1/2/3 · Ctrl+PgUp/PgDn | Switch tab |
+| Esc | Clear search / close |
+| Right click · Menu · Shift+F10 | Item menu (with your actions) |
 
-## Acciones personalizadas
+## Custom actions
 
-En el menú de cada elemento (clic derecho) aparecen acciones que puedes crear, cambiar, ordenar y borrar en **Preferencias → Acciones**. Las que marques para Ctrl+Enter reemplazan a la acción por defecto. También se pueden editar a mano en `config.toml`. Vienen de ejemplo: buscar en la web, abrir en el editor de texto, formatear JSON y código QR (este último necesita `sudo apt install qrencode`).
+Each item's menu (right click) shows actions that you can create, change, reorder and delete in **Preferences → Actions**. The ones you mark for Ctrl+Enter replace the default action. They can also be edited by hand in `config.toml`. Included as examples: search the web, open in the text editor, format JSON and QR code (the last one needs `sudo apt install qrencode`).
 
 ```toml
 [[actions]]
-name = "Buscar en la web"
-kinds = ["text", "code"]       # vacío = todos (text, code, link, color, image, file)
-matches = ""                   # expresión regular opcional
+name = "Search the web"
+kinds = ["text", "code"]       # empty = all (text, code, link, color, image, file)
+matches = ""                   # optional regular expression
 command = ["xdg-open", "https://www.google.com/search?q={text_url}"]
 default = false
-stdin = false                  # true: el contenido va por la entrada estándar
-output = ""                    # "copy", "paste" o "image" para usar lo que imprime el programa
+stdin = false                  # true: the content goes through standard input
+output = ""                    # "copy", "paste" or "image" to use what the program prints
 ```
 
-Variables: `{text}`, `{text_url}` (codificado para URLs), `{path}` y `{uri}` (archivos e imágenes; `{uri}` también enlaces) y `{file}` (un archivo temporal con el texto). El comando se ejecuta **sin shell**: cada elemento de `command` es un argumento, así que el contenido copiado nunca se interpreta como código. En Preferencias el comando se escribe en una línea, con comillas para los argumentos que llevan espacios, y se avisa si falta el programa.
+Variables: `{text}`, `{text_url}` (encoded for URLs), `{path}` and `{uri}` (files and images; `{uri}` also links) and `{file}` (a temporary file with the text). The command runs **without a shell**: each element of `command` is one argument, so copied content is never interpreted as code. In Preferences the command is written on one line, with quotes around arguments that contain spaces, and you are told if the program is missing.
 
-## Línea de comandos y D-Bus
+## Command line and D-Bus
 
 ```
-canela                 inicia en segundo plano
-canela --clipboard     abre/cierra el portapapeles   (-c)
-canela --emoji         abre/cierra emoji             (-e)
-canela --chars         abre/cierra caracteres        (-u)
-canela --incognito     alterna incógnito             (-i)
-canela --clear         limpia (conserva fijados/etiquetados)
-canela --clear-all     borra todo
-canela --preferences   abre las preferencias (opcional: general, portapapeles, emoji, pegado, atajos, acciones, avanzado, acerca)
-canela --config        abre la configuración
-canela --restart       reinicia Canela (p. ej. para aplicar el idioma)
+canela                 starts in the background
+canela --clipboard     opens/closes the clipboard   (-c)
+canela --emoji         opens/closes emoji           (-e)
+canela --chars         opens/closes characters      (-u)
+canela --incognito     toggles incognito            (-i)
+canela --clear         clears (keeps pinned/tagged items)
+canela --clear-all     deletes everything
+canela --preferences   opens the preferences (optional: general, clipboard, emoji, pasting, shortcuts, actions, advanced, about)
+canela --config        opens the configuration
+canela --restart       restarts Canela (e.g. to apply the language)
 canela --quit
-canela --setup-shortcuts     registra los atajos globales en Cinnamon (no pisa los que ya existen)
-canela --remove-shortcuts    quita los atajos de Canela
+canela --setup-shortcuts     registers the global shortcuts in Cinnamon (doesn't overwrite existing ones)
+canela --remove-shortcuts    removes Canela's shortcuts
 ```
 
-La primera vez que arranca (sin `~/.config/canela/config.toml`), Canela registra sola los atajos y muestra una notificación de bienvenida: con el `.deb` no hace falta ningún paso manual.
+The first time it starts (without `~/.config/canela/config.toml`), Canela registers the shortcuts by itself and shows a welcome notification: with the `.deb` no manual step is needed.
 
-Las mismas acciones están en D-Bus (`io.github.canela.Canela`, interfaz `org.gtk.Actions`): `toggle(s)`, `hide`, `incognito`, `clear-history(b)`, `preferences`, `quit`. Ejemplo:
+The same actions are on D-Bus (`io.github.canela.Canela`, interface `org.gtk.Actions`): `toggle(s)`, `hide`, `incognito`, `clear-history(b)`, `preferences`, `quit`. Example:
 
 ```bash
 gdbus call --session --dest io.github.canela.Canela --object-path /io/github/canela/Canela \
   --method org.gtk.Actions.Activate 'toggle' '[<"emoji">]' '{}'
 ```
 
-## Configuración
+## Configuration
 
-Menú ☰ → **Preferencias…** (o `canela --preferences`): General (incluye el **idioma** y si las pestañas muestran su nombre o solo el icono), Portapapeles, Emoji, Pegado, **Atajos** (cambiar los atajos globales: clic en el atajo y pulsa la combinación nueva), Acciones (crearlas, cambiarlas, ordenarlas y borrarlas), Avanzado y **Acerca de** (versión, licencia y autor; también en el menú ☰). Todo se aplica al momento, salvo el idioma (al reiniciar).
+☰ menu → **Preferences…** (or `canela --preferences`): General (includes the **language** and whether the tabs show their name or just the icon), Clipboard, Emoji, Pasting, **Shortcuts** (change the global shortcuts: click the shortcut and press the new combination), Actions (create, change, reorder and delete them), Advanced and **About** (version, license and author; also in the ☰ menu). Everything applies right away, except the language (on restart).
 
-Todo vive en `~/.config/canela/config.toml` (se crea solo): tamaño del historial, pegado automático y su demora, posición (`pointer`/`center`), tamaño de ventana, ocultar al perder el foco, tono de piel, versión máxima de emoji (según la fuente instalada), guardar imágenes, `language` (`auto`, `es`, `en`), `show_tab_labels` (nombres en las pestañas), `search_mode` (`fuzzy` por letras o `words` por palabras), la lista de terminales y cómo se pega en ellas (`terminal_paste`: `ctrl+shift+v`, `shift+insert` o `ctrl+v`; con Shift+Insert también se llena la selección primaria), las **apps excluidas** (`excluded_apps`: lo que copies desde ellas no se guarda, por clase de ventana; míralas con `xprop WM_CLASS`) y los atajos elegidos (`[shortcuts]`). Si lo editas a mano, Canela lo recarga solo; si queda con un error, conserva la configuración anterior.
+Everything lives in `~/.config/canela/config.toml` (created automatically): history size, automatic pasting and its delay, position (`pointer`/`center`/`caret`), window size, hiding when focus is lost, skin tone, highest emoji version (depending on the installed font), saving images, `language` (`auto`, `es`, `en`), `show_tab_labels` (tab names), `search_mode` (`fuzzy` by letters or `words` by words), the list of terminals and how to paste in them (`terminal_paste`: `ctrl+shift+v`, `shift+insert` or `ctrl+v`; with Shift+Insert the primary selection is filled too), the **excluded apps** (`excluded_apps`: what you copy from them isn't saved, by window class; look them up with `xprop WM_CLASS`) and the chosen shortcuts (`[shortcuts]`). If you edit it by hand, Canela reloads it by itself; if it ends up with an error, the previous configuration is kept.
 
-Datos: `~/.local/share/canela/` (`history.db` en SQLite e `images/`).
+Data: `~/.local/share/canela/` (`history.db` in SQLite and `images/`).
 
-## Desarrollo
+## Development
 
 ```bash
-make setup    # dependencias (una vez)
+make setup    # dependencies (once)
 make check    # fmt + clippy + tests
-make e2e      # prueba de punta a punta en Xvfb (no toca tu sesión)
-make focus    # comprueba en tu sesión que la ventana recibe el foco (instancia dev, no teclea)
-make paste    # pega en las apps reales instaladas (Firefox, Chrome, VS Code…) dentro de un X virtual
-make screens  # en tu sesión: la ventana se abre entera en el monitor del puntero (instancia dev)
-make themes   # contraste y capturas con cada tema de Mint instalado (claros y oscuros)
-make soak     # uso intensivo acelerado: la RAM no crece y no quedan imágenes huérfanas
-make memlog   # registra la RAM de tu Canela durante el día (resumen: scripts/mem-log.sh --report)
-make capture  # comprueba qué guarda Canela al copiar desde apps reales, dentro de un X virtual
-make dev      # instancia de desarrollo con logs; en otra terminal: make open-clip
+make e2e      # end-to-end test in Xvfb (doesn't touch your session)
+make focus    # checks in your session that the window gets the focus (dev instance, doesn't type)
+make paste    # pastes into the real installed apps (Firefox, Chrome, VS Code…) inside a virtual X
+make screens  # in your session: the window opens whole on the pointer's monitor (dev instance)
+make themes   # contrast and screenshots with every installed Mint theme (light and dark)
+make soak     # accelerated heavy use: RAM doesn't grow and no orphan images are left
+make memlog   # logs the RAM of your Canela during the day (summary: scripts/mem-log.sh --report)
+make capture  # checks what Canela saves when copying from real apps, inside a virtual X
+make dev      # development instance with logs; in another terminal: make open-clip
 ```
 
-Las compilaciones debug usan otro ID (`io.github.canela.Canela.Devel`) y otras carpetas (`~/.config/canela-dev`, `~/.local/share/canela-dev`), así que no chocan con la Canela instalada. `CANELA_DEBUG=1` activa los logs en la versión release. Guía para agentes: `CLAUDE.md` y `docs/`.
+Debug builds use another ID (`io.github.canela.Canela.Devel`) and other folders (`~/.config/canela-dev`, `~/.local/share/canela-dev`), so they don't clash with the installed Canela. `CANELA_DEBUG=1` turns on the logs in the release version. Guide for agents: `CLAUDE.md` and `docs/`.
 
-## Estructura del código
+## Code structure
 
 ```
-src/main.rs     arranque, instancia única (GApplication), CLI y acciones D-Bus
-src/ui/         ventana emergente: mod.rs (App, ventana), clipboard.rs, emoji_page.rs, chars_page.rs, keys.rs
-src/clip.rs     vigila el portapapeles y clasifica el contenido
-src/db.rs       SQLite: historial y recientes
-src/emoji.rs    datos y búsqueda de emoji (data/emoji.tsv, generado con tools/gen_emoji.py)
-src/chars.rs    bloques Unicode y búsqueda por nombre/código
-src/x11.rs      pegado con XTest, clase de la ventana activa, foco
-src/i18n.rs     idioma de la interfaz (español/inglés): tr("…") y la tabla en inglés
-packaging/      plantillas .desktop e iconos (icons/hicolor)
+src/main.rs     startup, single instance (GApplication), CLI and D-Bus actions
+src/ui/         popup window: mod.rs (App, window), clipboard.rs, emoji_page.rs, chars_page.rs, keys.rs
+src/clip.rs     watches the clipboard and classifies the content
+src/db.rs       SQLite: history and recent items
+src/emoji.rs    emoji data and search (data/emoji.tsv, generated with tools/gen_emoji.py)
+src/chars.rs    Unicode blocks and search by name/code
+src/x11.rs      pasting with XTest, class of the active window, focus
+src/i18n.rs     interface language (English/Spanish): tr("…") and the Spanish table
+packaging/      .desktop templates and icons (icons/hicolor)
 ```
 
-Decisiones: GTK3 porque es el toolkit de Cinnamon (toma el tema Mint-Y/Mint-X y permite posicionar la ventana en X11, cosa que GTK4 ya no deja); un proceso residente para que abrir sea instantáneo; las llamadas `canela --x` se reenvían a ese proceso por D-Bus.
+Decisions: GTK3 because it is Cinnamon's toolkit (it picks up the Mint-Y/Mint-X theme and allows positioning the window on X11, which GTK4 no longer does); a resident process so that opening is instant; `canela --x` calls are forwarded to that process over D-Bus.
 
-## Pendiente respecto a Glyphous
+## Still missing compared to Glyphous
 
-- Wayland nativo (Cinnamon en Wayland aún es experimental; hoy funciona por XWayland con limitaciones).
+- Native Wayland (Cinnamon on Wayland is still experimental; today it works through XWayland with limitations).
 
-## Renombrar la app
+## Renaming the app
 
-Cambia `APP_ID`, `APP_NAME` y `BIN` en `src/main.rs`, `name` en `Cargo.toml`, `APP_ID`/rutas en `install.sh` y `uninstall.sh`, y los títulos de `SHORTCUTS` en `src/shortcuts.rs`.
+Change `APP_ID`, `APP_NAME` and `BIN` in `src/main.rs`, `name` in `Cargo.toml`, `APP_ID`/paths in `install.sh` and `uninstall.sh`, and the titles of `SHORTCUTS` in `src/shortcuts.rs`.
 
-## Autor
+## Author
 
 Abel Gallo Ruiz · [abelgalloruiz.me](https://abelgalloruiz.me/) · [GitHub](https://github.com/abelrgr) · [LinkedIn](https://www.linkedin.com/in/abel-gallo-ruiz/)
 
-## Licencia de datos
+## Data license
 
-Los nombres de emoji provienen de [emojibase](https://emojibase.dev) (CLDR, licencia MIT/Unicode).
+The emoji names come from [emojibase](https://emojibase.dev) (CLDR, MIT/Unicode license).

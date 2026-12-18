@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Hace de "panel" para probar el icono de Canela (StatusNotifierItem) en el bus de prueba.
+"""Plays the "panel" to test Canela's icon (StatusNotifierItem) on the test bus.
 
-  sni.py watcher ARCHIVO      StatusNotifierWatcher falso: anota en ARCHIVO cada icono registrado
-                              ("bus ruta" por línea). Corre hasta que lo maten.
-  sni.py prop ARCHIVO NOMBRE  imprime una propiedad del icono (IconName, Title, Id…)
-  sni.py activate ARCHIVO     clic izquierdo sobre el icono
-  sni.py click ARCHIVO TEXTO  elige la entrada del menú cuya etiqueta empieza por TEXTO
-  sni.py menu ARCHIVO         imprime las etiquetas del menú (con [x] si está marcada)
+  sni.py watcher FILE      fake StatusNotifierWatcher: writes each registered icon to FILE
+                           ("bus path" per line). Runs until it is killed.
+  sni.py prop FILE NAME    prints a property of the icon (IconName, Title, Id…)
+  sni.py activate FILE     left click on the icon
+  sni.py click FILE TEXT   chooses the menu entry whose label starts with TEXT
+  sni.py menu FILE         prints the menu labels (with [x] if checked)
 """
 import sys
 
@@ -34,7 +34,7 @@ def watcher(path):
     def method(conn, sender, obj, iface, name, params, inv):
         if name == "RegisterStatusNotifierItem":
             service = params.unpack()[0]
-            # El servicio puede ser un nombre de bus (ruta por defecto) o una ruta (bus = quien llama).
+            # The service can be a bus name (default path) or a path (bus = the caller).
             bus_name, obj_path = (sender, service) if service.startswith("/") else (service, "/StatusNotifierItem")
             items.append(f"{bus_name}{obj_path}")
             with open(path, "a") as f:
@@ -59,7 +59,7 @@ def watcher(path):
 def item(path):
     lines = [l.split() for l in open(path) if l.strip()]
     if not lines:
-        sys.exit("no hay ningún icono registrado")
+        sys.exit("no icon is registered")
     return lines[-1]
 
 
@@ -104,7 +104,7 @@ def main():
             return
         target = [nid for nid, label, _ in entries if label.startswith(sys.argv[3])]
         if not target:
-            sys.exit(f"no hay ninguna entrada «{sys.argv[3]}»")
+            sys.exit(f"there is no entry '{sys.argv[3]}'")
         call(dest, get_prop(dest, obj, "Menu"), "com.canonical.dbusmenu", "Event",
              GLib.Variant("(isvu)", (target[0], "clicked", GLib.Variant("i", 0), 0)))
 

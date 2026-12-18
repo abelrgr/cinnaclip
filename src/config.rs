@@ -1,4 +1,5 @@
-//! Configuración en ~/.config/canela/config.toml (`canela-dev` en dev; se crea con valores por defecto).
+//! Configuration in ~/.config/canela/config.toml (`canela-dev` in dev; created with default
+//! values).
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -6,55 +7,56 @@ use std::path::PathBuf;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    /// Máximo de elementos en el historial (los fijados y etiquetados no cuentan).
+    /// Maximum number of items in the history (pinned and tagged ones don't count).
     pub max_history: u32,
-    /// Pegar automáticamente (Ctrl+V simulado) al elegir un elemento.
+    /// Paste automatically (simulated Ctrl+V) when an item is chosen.
     pub auto_paste: bool,
-    /// Espera antes de pegar, para que la ventana anterior recupere el foco.
+    /// Delay before pasting, so the previous window gets the focus back.
     pub paste_delay_ms: u64,
-    /// "pointer" (junto al puntero del mouse), "center" (centro del monitor) o "caret" (junto al
-    /// cursor de texto de la app activa, si expone accesibilidad; si no, junto al puntero).
+    /// "pointer" (next to the mouse pointer), "center" (center of the monitor) or "caret" (next to
+    /// the text cursor of the active app, if it exposes accessibility; otherwise, next to the
+    /// pointer).
     pub open_at: String,
     pub width: i32,
     pub height: i32,
-    /// Ocultar la ventana cuando pierde el foco.
+    /// Hide the window when it loses the focus.
     pub hide_on_focus_out: bool,
-    /// Tono de piel: 0 = amarillo, 1..5 = claro → oscuro.
+    /// Skin tone: 0 = yellow, 1..5 = light → dark.
     pub skin_tone: u8,
-    /// Versión máxima de emoji a mostrar (según la fuente instalada; Mint 22 trae 15.1).
+    /// Highest emoji version to show (depends on the installed font; Mint 22 ships 15.1).
     pub emoji_max_version: f32,
-    /// Ignorar contenido marcado como secreto por gestores de contraseñas.
+    /// Ignore content marked as secret by password managers.
     pub ignore_secrets: bool,
-    /// Textos más grandes que esto (en bytes) no se guardan.
+    /// Texts larger than this (in bytes) are not saved.
     pub max_text_bytes: usize,
-    /// Guardar imágenes copiadas.
+    /// Save copied images.
     pub save_images: bool,
-    /// Búsqueda en el historial: "fuzzy" (por letras, en orden aunque falten otras) o "words"
-    /// (cada palabra tal cual).
+    /// History search: "fuzzy" (by letters, in order even if others are missing) or "words" (each
+    /// word as is).
     pub search_mode: String,
-    /// Clases de ventana (WM_CLASS) que pegan con `terminal_paste`.
+    /// Window classes (WM_CLASS) that paste with `terminal_paste`.
     pub terminal_classes: Vec<String>,
-    /// Combinación para pegar en esas terminales: "ctrl+shift+v", "shift+insert" o "ctrl+v"
-    /// (`x11::TERMINAL_PASTE_KEYS`). Con Shift+Insert también se llena la selección primaria.
+    /// Key combination for pasting in those terminals: "ctrl+shift+v", "shift+insert" or "ctrl+v"
+    /// (`x11::TERMINAL_PASTE_KEYS`). With Shift+Insert the primary selection is filled too.
     pub terminal_paste: String,
-    /// No guardar lo que se copie mientras la ventana activa sea de estas apps (WM_CLASS, sin
-    /// distinguir mayúsculas; basta con que la contenga). Ej.: ["keepassxc", "bitwarden"].
+    /// Don't save what is copied while the active window belongs to one of these apps (WM_CLASS,
+    /// case-insensitive; containing the text is enough). E.g. ["keepassxc", "bitwarden"].
     pub excluded_apps: Vec<String>,
-    /// Acciones personalizadas (Fase 5): menú del elemento y, la marcada `default`, Ctrl+Enter.
+    /// Custom actions (Phase 5): item menu and, for the one marked `default`, Ctrl+Enter.
     pub actions: Vec<crate::actions::Action>,
-    /// Si la app de la que copiaste se cierra y el portapapeles queda vacío, volver a poner lo
-    /// último del historial (6.1).
+    /// If the app you copied from closes and the clipboard is left empty, put the latest history
+    /// item back (6.1).
     pub keep_clipboard: bool,
-    /// Sonido al guardar algo nuevo en el historial (6.6; con canberra-gtk-play).
+    /// Sound when something new is saved to the history (6.6; with canberra-gtk-play).
     pub sounds: bool,
-    /// Mostrar el icono de Canela en el panel (bandeja del sistema).
+    /// Show the Canela icon in the panel (system tray).
     pub show_tray_icon: bool,
-    /// Mostrar el nombre de cada pestaña (Portapapeles, Emoji, Caracteres) además del icono.
+    /// Show the name of each tab (Clipboard, Emoji, Characters) next to its icon.
     pub show_tab_labels: bool,
-    /// Idioma de la interfaz: "auto" (el del sistema), "es" o "en". Se aplica al reiniciar.
+    /// Interface language: "auto" (the system's), "es" or "en". Applied on restart.
     pub language: String,
-    /// Atajos globales elegidos por el usuario, por opción: {"--clipboard" = "<Super>v"}.
-    /// Lo que falte usa el atajo por defecto de `shortcuts::SHORTCUTS`.
+    /// Global shortcuts chosen by the user, per option: {"--clipboard" = "<Super>v"}. Anything
+    /// missing uses the default shortcut from `shortcuts::SHORTCUTS`.
     pub shortcuts: BTreeMap<String, String>,
 }
 
@@ -106,7 +108,7 @@ impl Default for Config {
     }
 }
 
-/// Lista escrita una por línea (o separada por comas) → minúsculas, sin vacíos ni repetidos.
+/// List written one per line (or comma-separated) → lowercase, without blanks or duplicates.
 pub fn parse_list(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for item in text.split(['\n', ',']) {
@@ -127,7 +129,7 @@ pub fn path() -> PathBuf {
 }
 
 impl Config {
-    /// Carga config.toml; si no existe, lo crea con los valores por defecto.
+    /// Loads config.toml; if it doesn't exist, creates it with the default values.
     pub fn load() -> Self {
         if !path().exists() {
             let c = Config::default();
@@ -135,27 +137,27 @@ impl Config {
             return c;
         }
         Self::try_load().unwrap_or_else(|e| {
-            eprintln!("{e}; usando valores por defecto");
+            eprintln!("{e}; using default values");
             Config::default()
         })
     }
 
-    /// Lee config.toml sin crearlo ni caer a los valores por defecto: para la recarga en caliente
-    /// (si el archivo quedó a medio escribir o con un error, se conserva la configuración actual)
-    /// y para `--setup-shortcuts` (que no debe crear el archivo y saltarse el primer arranque).
+    /// Reads config.toml without creating it or falling back to the defaults: for hot reload (if
+    /// the file was left half-written or has an error, the current configuration is kept) and for
+    /// `--setup-shortcuts` (which must not create the file and skip the first run).
     pub fn try_load() -> Result<Self, String> {
         let s = std::fs::read_to_string(path())
-            .map_err(|e| format!("no se pudo leer config.toml ({e})"))?;
+            .map_err(|e| format!("could not read config.toml ({e})"))?;
         Self::parse(&s)
     }
 
     pub fn parse(s: &str) -> Result<Self, String> {
         toml::from_str::<Config>(s)
             .map(Config::sanitized)
-            .map_err(|e| format!("config.toml inválido ({})", e.message()))
+            .map_err(|e| format!("invalid config.toml ({})", e.message()))
     }
 
-    /// Acota valores fuera de rango (escritos a mano en el TOML) a algo usable.
+    /// Clamps out-of-range values (written by hand in the TOML) to something usable.
     pub fn sanitized(mut self) -> Self {
         self.max_history = self.max_history.clamp(10, 100_000);
         self.paste_delay_ms = self.paste_delay_ms.min(5_000);
@@ -199,7 +201,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn listas_una_por_linea() {
+    fn lists_one_per_line() {
         assert_eq!(
             parse_list(" KeePassXC \n\nbitwarden, keepassxc\n"),
             vec!["keepassxc", "bitwarden"]
@@ -208,8 +210,8 @@ mod tests {
     }
 
     #[test]
-    fn valores_fuera_de_rango_se_acotan() {
-        let c = Config::parse("max_history = 0\nwidth = 5\nskin_tone = 9\nopen_at = \"arriba\"\nexcluded_apps = [\"Zenity\", \"zenity\"]").unwrap();
+    fn out_of_range_values_are_clamped() {
+        let c = Config::parse("max_history = 0\nwidth = 5\nskin_tone = 9\nopen_at = \"above\"\nexcluded_apps = [\"Zenity\", \"zenity\"]").unwrap();
         assert_eq!(c.max_history, 10);
         assert_eq!(c.width, 320);
         assert_eq!(c.skin_tone, 5);
@@ -218,7 +220,7 @@ mod tests {
     }
 
     #[test]
-    fn idioma_y_pestanas() {
+    fn language_and_tabs() {
         let c = Config::parse("").unwrap();
         assert_eq!(c.language, "auto");
         assert!(c.show_tab_labels);
@@ -249,13 +251,13 @@ mod tests {
     }
 
     #[test]
-    fn archivo_con_error_no_pisa_la_config() {
-        assert!(Config::parse("max_history = \"muchos\"").is_err());
-        assert!(Config::parse("width = 500\n[sin cerrar").is_err());
+    fn file_with_errors_does_not_replace_the_config() {
+        assert!(Config::parse("max_history = \"many\"").is_err());
+        assert!(Config::parse("width = 500\n[unclosed").is_err());
     }
 
     #[test]
-    fn atajos_elegidos_por_el_usuario() {
+    fn shortcuts_chosen_by_the_user() {
         let c = Config::parse("[shortcuts]\n\"--clipboard\" = \"<Super><Alt>v\"").unwrap();
         assert_eq!(
             c.shortcuts.get("--clipboard").map(String::as_str),
@@ -266,38 +268,38 @@ mod tests {
     }
 
     #[test]
-    fn acciones_en_toml() {
+    fn actions_in_toml() {
         let c = Config::parse(
             r#"
 [[actions]]
-name = "Buscar"
+name = "Search"
 kinds = ["text"]
 command = ["xdg-open", "https://x.org/?q={text_url}"]
 default = true
 
 [[actions]]
 name = ""
-command = ["sin-nombre"]
+command = ["no-name"]
 "#,
         )
         .unwrap();
-        assert_eq!(c.actions.len(), 1, "la que no tiene nombre se descarta");
+        assert_eq!(c.actions.len(), 1, "the one without a name is dropped");
         assert!(c.actions[0].default && !c.actions[0].stdin && c.actions[0].output.is_empty());
         assert_eq!(
             Config::parse("").unwrap().actions,
             crate::actions::defaults(),
-            "sin la clave: las de ejemplo"
+            "without the key: the sample ones"
         );
         assert!(
             Config::parse("actions = []").unwrap().actions.is_empty(),
-            "vaciarla es respetado"
+            "emptying it is respected"
         );
         let back = Config::parse(&toml::to_string_pretty(&Config::default()).unwrap()).unwrap();
         assert_eq!(back.actions, crate::actions::defaults());
     }
 
     #[test]
-    fn valores_por_defecto() {
+    fn default_values() {
         let c = Config::default();
         assert!(c.max_history > 0 && c.width > 0 && c.height > 0);
         assert!(c.skin_tone <= 5);
@@ -305,16 +307,17 @@ command = ["sin-nombre"]
     }
 
     #[test]
-    fn archivo_parcial_o_viejo_sigue_funcionando() {
-        let c: Config = toml::from_str("max_history = 50\nclave_que_ya_no_existe = 1\n").unwrap();
+    fn partial_or_old_file_still_works() {
+        let c: Config =
+            toml::from_str("max_history = 50\nkey_that_no_longer_exists = 1\n").unwrap();
         assert_eq!(c.max_history, 50);
         assert_eq!(c.width, Config::default().width);
-        let vacio: Config = toml::from_str("").unwrap();
-        assert_eq!(vacio.paste_delay_ms, Config::default().paste_delay_ms);
+        let empty: Config = toml::from_str("").unwrap();
+        assert_eq!(empty.paste_delay_ms, Config::default().paste_delay_ms);
     }
 
     #[test]
-    fn ida_y_vuelta() {
+    fn round_trip() {
         let c = Config {
             open_at: "center".into(),
             skin_tone: 4,

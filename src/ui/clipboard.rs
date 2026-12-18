@@ -1,12 +1,12 @@
-//! Pestaña Portapapeles: lista, filas, menú contextual y acciones sobre elementos.
+//! Clipboard tab: list, rows, context menu and actions on items.
 use super::*;
 
-/// ¿Existe el programa (en el PATH, o la ruta dada)?
+/// Does the program exist (in the PATH, or at the given path)?
 fn program_exists(prog: &str) -> bool {
     glib::find_program_in_path(prog).is_some()
 }
 
-/// Escribe el texto del elemento en un archivo temporal privado (para la variable {file}).
+/// Writes the item's text to a private temporary file (for the {file} variable).
 fn temp_text_file(item: &Item) -> Result<String, String> {
     let dir = glib::user_runtime_dir().join(crate::DIR_NAME);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -15,8 +15,8 @@ fn temp_text_file(item: &Item) -> Result<String, String> {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
     }
-    // Los de más de un día ya no los usa nadie (el directorio se vacía al cerrar sesión, pero una
-    // sesión puede durar semanas).
+    // Nobody uses the ones older than a day any more (the directory is emptied on logout, but a
+    // session can last for weeks).
     if let Ok(entries) = std::fs::read_dir(&dir) {
         let day = std::time::Duration::from_secs(24 * 3600);
         for e in entries.flatten() {
@@ -25,13 +25,13 @@ fn temp_text_file(item: &Item) -> Result<String, String> {
                 .ok()
                 .and_then(|m| m.modified().ok())
                 .and_then(|t| t.elapsed().ok());
-            if e.file_name().to_string_lossy().starts_with("texto-") && old.is_some_and(|o| o > day)
+            if e.file_name().to_string_lossy().starts_with("text-") && old.is_some_and(|o| o > day)
             {
                 let _ = std::fs::remove_file(e.path());
             }
         }
     }
-    let path = dir.join(format!("texto-{}.txt", crate::db::now_ms()));
+    let path = dir.join(format!("text-{}.txt", crate::db::now_ms()));
     let text =
         crate::actions::variable("{text}", item.kind, &item.content, None).unwrap_or_default();
     std::fs::write(&path, text).map_err(|e| e.to_string())?;
@@ -41,10 +41,10 @@ fn temp_text_file(item: &Item) -> Result<String, String> {
 fn ago(ms: i64) -> String {
     let s = (crate::db::now_ms() - ms) / 1000;
     match s {
-        i64::MIN..=44 => tr("ahora").into(),
-        45..=3599 => trf!("hace {} min", (s + 30) / 60),
-        3600..=86_399 => trf!("hace {} h", s / 3600),
-        _ => trf!("hace {} d", s / 86_400),
+        i64::MIN..=44 => tr("now").into(),
+        45..=3599 => trf!("{} min ago", (s + 30) / 60),
+        3600..=86_399 => trf!("{} h ago", s / 3600),
+        _ => trf!("{} d ago", s / 86_400),
     }
 }
 
@@ -60,7 +60,7 @@ fn preview(item: &Item) -> String {
         Kind::File => {
             let names: Vec<String> = item.content.lines().map(file_name).collect();
             if names.len() > 1 {
-                trf!("{} archivos: {}", names.len(), names.join(", "))
+                trf!("{} files: {}", names.len(), names.join(", "))
             } else {
                 names.join("")
             }
@@ -76,27 +76,27 @@ fn preview(item: &Item) -> String {
     }
 }
 
-/// Icono simbólico del tipo, con respaldo genérico por si el tema de iconos no lo tiene.
+/// Symbolic icon of the type, with a generic fallback in case the icon theme doesn't have it.
 fn kind_image(kind: Kind) -> gtk::Image {
     let icon = gio::ThemedIcon::from_names(&[kind.icon(), "text-x-generic-symbolic"]);
     gtk::Image::from_gicon(&icon, gtk::IconSize::Menu)
 }
 
-/// Qué fila queda elegida al rehacer la lista.
+/// Which row ends up selected when the list is rebuilt.
 #[derive(Clone, Copy)]
 pub(super) enum Keep {
-    /// Lo último copiado (la primera fila que no está fijada).
+    /// The last thing copied (the first row that isn't pinned).
     Latest,
-    /// La misma posición (p. ej. tras borrar).
+    /// The same position (e.g. after deleting).
     Index(usize),
-    /// El mismo elemento, donde haya quedado (p. ej. tras fijarlo).
+    /// The same item, wherever it ended up (e.g. after pinning it).
     Item(i64),
 }
 
-/// Lado de la ficha (icono o color) de cada fila.
+/// Side of the tile (icon or color) of each row.
 const TILE: i32 = 34;
 
-/// El icono del tipo dentro de su ficha.
+/// The type's icon inside its tile.
 fn kind_tile(kind: Kind) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     b.set_size_request(TILE, TILE);
@@ -107,7 +107,7 @@ fn kind_tile(kind: Kind) -> gtk::Box {
 }
 
 impl App {
-    // ---------------- Portapapeles ----------------
+    // ---------------- Clipboard ----------------
 
     pub fn refresh_clipboard(self: &Rc<Self>) {
         self.refresh_clipboard_keep(Keep::Latest);
@@ -116,7 +116,7 @@ impl App {
     pub(super) fn refresh_clipboard_keep(self: &Rc<Self>, keep: Keep) {
         let query = self.search.text().to_string();
         let filter = Filter {
-            query: String::new(), // la búsqueda es difusa (6.5): se ordena abajo, no en SQL
+            query: String::new(), // the search is fuzzy (6.5): it is ranked below, not in SQL
             kind: KIND_CYCLE[self.filter_kind.get()],
             tag: self.filter_tag.get(),
             pinned_only: self.pinned_only.get(),
@@ -124,7 +124,7 @@ impl App {
         let mut items = self.db.list(&filter, self.cfg.borrow().max_history + 500);
         crate::db::pinned_first(&mut items);
         if !query.trim().is_empty() {
-            // Las imágenes no tienen texto que buscar; los archivos, por su ruta legible.
+            // Images have no text to search; files are searched by their readable path.
             items.retain(|i| i.kind != Kind::Image);
             let texts: Vec<String> = items
                 .iter()
@@ -149,8 +149,8 @@ impl App {
         }
         self.list.show_all();
         let pick = match keep {
-            // Con los fijados arriba, abrir y pulsar Enter sigue pegando lo último copiado. Al
-            // buscar, la mejor coincidencia.
+            // With the pinned items on top, opening and pressing Enter still pastes the last thing
+            // copied. When searching, the best match.
             Keep::Latest if query.trim().is_empty() => items.iter().position(|i| !i.pinned),
             Keep::Latest => None,
             Keep::Index(i) => Some(i),
@@ -164,7 +164,7 @@ impl App {
         if matches!(keep, Keep::Latest) {
             self.list_scroll.vadjustment().set_value(0.0);
         }
-        // Las filas nuevas no tienen posición hasta que GTK las acomoda, en el cuadro siguiente.
+        // New rows have no position until GTK lays them out, in the next frame.
         let w = Rc::downgrade(self);
         glib::timeout_add_local_once(Duration::from_millis(50), move || {
             if let Some(app) = w.upgrade()
@@ -179,21 +179,21 @@ impl App {
 
     pub(super) fn update_clip_status(&self, message: Option<&str>) {
         let mut parts: Vec<String> = vec![];
-        // El tipo y «solo fijados» ya se ven en los botones de filtro.
+        // The type and "pinned only" can already be seen in the filter buttons.
         if let Some(t) = self.filter_tag.get() {
-            parts.push(trf!("Etiqueta: {}", tr(TAG_COLORS[t as usize].0)));
+            parts.push(trf!("Tag: {}", tr(TAG_COLORS[t as usize].0)));
         }
         if self.incognito.get() {
-            parts.push(tr("🕶 Incógnito").into());
+            parts.push(tr("🕶 Incognito").into());
         }
         let text = message.map_or_else(|| parts.join(" · "), str::to_string);
         self.clip_status.set_text(&text);
-        let child = if text.is_empty() { "teclas" } else { "texto" };
+        let child = if text.is_empty() { "keys" } else { "text" };
         self.clip_foot.set_visible_child_name(child);
     }
 
-    /// Pone los botones de filtro como el estado (que también cambian Ctrl+Tab y Alt) y deja a la
-    /// vista el activo.
+    /// Sets the filter buttons to match the state (which Ctrl+Tab and Alt also change) and keeps
+    /// the active one in view.
     fn sync_chips(&self) {
         let was = self.syncing.replace(true);
         let chip = &self.kind_chips[self.filter_kind.get()];
@@ -212,8 +212,8 @@ impl App {
         }
     }
 
-    /// Miniatura de 96×48 lógicos. Con escala N (HiDPI) se carga a 96N×48N px y se dibuja como
-    /// superficie de escala N, para que no salga estirada y borrosa.
+    /// Thumbnail of 96×48 logical pixels. At scale N (HiDPI) it is loaded at 96N×48N px and drawn
+    /// as a surface of scale N, so it doesn't come out stretched and blurry.
     pub(super) fn thumbnail(&self, item: &Item) -> Option<(Pixbuf, i32)> {
         let scale = self.window.scale_factor().max(1);
         let key = (item.id, scale);
@@ -252,7 +252,7 @@ impl App {
                 let rgba = gdk::RGBA::parse(item.content.trim()).ok();
                 da.connect_draw(move |_, cr| {
                     if let Some(c) = &rgba {
-                        // Cuadrado de esquinas redondeadas, como las demás fichas.
+                        // Square with rounded corners, like the other tiles.
                         let (q, r, n) = (std::f64::consts::FRAC_PI_2, 7.5, TILE as f64 - 0.5);
                         cr.new_sub_path();
                         cr.arc(n - r, 0.5 + r, r, -q, 0.0);
@@ -273,7 +273,7 @@ impl App {
             Kind::Image => match self.thumbnail(item) {
                 Some((p, scale)) => {
                     if let Some((_, w, h)) = Pixbuf::file_info(&item.content) {
-                        subtitle = trf!("Imagen {}×{}", w, h);
+                        subtitle = trf!("Image {}×{}", w, h);
                     }
                     let img = match p.create_surface(scale, self.window.window().as_ref()) {
                         Some(s) => gtk::Image::from_surface(Some(&s)),
@@ -322,8 +322,8 @@ impl App {
         }
         row.add(&hb);
         row.set_tooltip_text(Some(&item.content.chars().take(1500).collect::<String>()));
-        // El clic derecho se atiende en la ListBox (ver connect_signals): una fila no tiene
-        // ventana propia y nunca recibe eventos de botón.
+        // Right click is handled in the ListBox (see connect_signals): a row has no window of its
+        // own and never gets button events.
         row
     }
 
@@ -342,8 +342,8 @@ impl App {
             return;
         };
         let pop = gtk::Popover::new(Some(row));
-        // Los botones guardan una referencia al popover (para cerrarlo): ese ciclo no se libera
-        // solo. Al cerrarse se destruye (desconecta sus señales); se midió ~120 KB por apertura.
+        // The buttons keep a reference to the popover (to close it): that cycle isn't freed by
+        // itself. On close it is destroyed (disconnects its signals); ~120 KB per opening measured.
         pop.connect_closed(|p| {
             let p = p.clone();
             glib::idle_add_local_once(move || unsafe { p.destroy() });
@@ -363,7 +363,7 @@ impl App {
             b
         };
 
-        let copy = button(tr("Copiar"));
+        let copy = button(tr("Copy"));
         let w = Rc::downgrade(self);
         let p = pop.clone();
         copy.connect_clicked(move |_| {
@@ -373,9 +373,9 @@ impl App {
             }
         });
         let action_label = match item.kind {
-            Kind::Link => Some(tr("Abrir enlace")),
-            Kind::File => Some(tr("Abrir archivo")),
-            Kind::Color => Some(tr("Copiar en otro formato (hex ↔ rgb)")),
+            Kind::Link => Some(tr("Open link")),
+            Kind::File => Some(tr("Open file")),
+            Kind::Color => Some(tr("Copy in another format (hex ↔ rgb)")),
             _ => None,
         };
         let custom_default =
@@ -399,7 +399,7 @@ impl App {
                 }
             });
         }
-        // Acciones personalizadas (Fase 5) que aplican a este elemento y cuyo programa existe.
+        // Custom actions (Phase 5) that apply to this item and whose program exists.
         let actions: Vec<crate::actions::Action> =
             crate::actions::applicable(&self.cfg.borrow().actions, item.kind, &item.content)
                 .into_iter()
@@ -424,7 +424,7 @@ impl App {
             });
         }
         if matches!(item.kind, Kind::File | Kind::Image) {
-            let b = button(tr("Pegar como texto (rutas)  ·  Shift+Enter"));
+            let b = button(tr("Paste as text (paths)  ·  Shift+Enter"));
             let w = Rc::downgrade(self);
             let p = pop.clone();
             b.connect_clicked(move |_| {
@@ -434,11 +434,7 @@ impl App {
                 }
             });
         }
-        let pin = button(if item.pinned {
-            tr("Quitar fijado")
-        } else {
-            tr("Fijar")
-        });
+        let pin = button(if item.pinned { tr("Unpin") } else { tr("Pin") });
         let w = Rc::downgrade(self);
         let p = pop.clone();
         let id = item.id;
@@ -452,7 +448,7 @@ impl App {
         });
 
         let tags = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-        #[allow(clippy::needless_range_loop)] // incluye la opción extra "sin etiqueta"
+        #[allow(clippy::needless_range_loop)] // includes the extra "no tag" option
         for t in 0..=TAG_COLORS.len() {
             let (name, label) = if t < TAG_COLORS.len() {
                 let (name, color) = (TAG_COLORS[t].0, theme::tag_color(t, self.dark.get()));
@@ -461,7 +457,7 @@ impl App {
                     format!("<span foreground=\"{color}\" size=\"large\">●</span>"),
                 )
             } else {
-                (tr("Sin etiqueta"), "✕".to_string())
+                (tr("No tag"), "✕".to_string())
             };
             let b = gtk::Button::new();
             let l = gtk::Label::new(None);
@@ -489,7 +485,7 @@ impl App {
         }
         vb.pack_start(&tags, false, false, 0);
 
-        let del = button(tr("Eliminar"));
+        let del = button(tr("Delete"));
         let w = Rc::downgrade(self);
         let p = pop.clone();
         del.connect_clicked(move |_| {
@@ -555,8 +551,8 @@ impl App {
         }
     }
 
-    /// Elegir un elemento: Enter copia (y pega); Ctrl+Enter (`default_action`) ejecuta la acción
-    /// personalizada marcada `default` si hay una para este elemento, o la del tipo.
+    /// Choosing an item: Enter copies (and pastes); Ctrl+Enter (`default_action`) runs the custom
+    /// action marked `default` if there is one for this item, or the type's own.
     pub fn activate_clip(self: &Rc<Self>, index: usize, default_action: bool) {
         let Some(item) = self.items.borrow().get(index).cloned() else {
             return;
@@ -574,7 +570,7 @@ impl App {
         self.activate_builtin(&item, default_action);
     }
 
-    /// La acción propia del tipo (abrir enlace o archivo, convertir color) o, si no, copiar.
+    /// The type's own action (open link or file, convert color) or, if none, copy.
     pub(super) fn activate_builtin(self: &Rc<Self>, item: &Item, default_action: bool) {
         let item = item.clone();
         if default_action {
@@ -642,7 +638,7 @@ impl App {
         };
         if (item.pinned || item.tag.is_some()) && !force {
             self.update_clip_status(Some(tr(
-                "Está fijado o etiquetado: usa Shift+Supr para borrarlo.",
+                "It is pinned or tagged: use Shift+Del to delete it.",
             )));
             return;
         }
@@ -662,7 +658,7 @@ impl App {
         let (Some(i), Some(item)) = (self.selected_index(), self.selected_item()) else {
             return;
         };
-        let n = TAG_COLORS.len() as i32 + 1; // 9 colores + "sin etiqueta"
+        let n = TAG_COLORS.len() as i32 + 1; // 9 colors + "no tag"
         let cur = item.tag.map(|t| t as i32).unwrap_or(n - 1);
         let next = (cur + if back { -1 } else { 1 }).rem_euclid(n);
         self.db.set_tag(
@@ -676,9 +672,9 @@ impl App {
         self.refresh_clipboard_keep(Keep::Index(i));
     }
 
-    /// Ejecuta una acción personalizada (Fase 5) sobre un elemento: argumentos directos con
-    /// `gio::Subprocess`, nunca un shell. Si la acción produce salida, se espera en el bucle de GTK
-    /// (sin bloquear) y se copia, se pega o se copia como imagen según `output`.
+    /// Runs a custom action (Phase 5) on an item: direct arguments with `gio::Subprocess`, never a
+    /// shell. If the action produces output, it is awaited in the GTK loop (without blocking) and
+    /// copied, pasted or copied as an image depending on `output`.
     pub(super) fn run_action(self: &Rc<Self>, a: &crate::actions::Action, item: &Item) {
         let file = if a.uses("{file}") {
             match temp_text_file(item) {
@@ -693,7 +689,7 @@ impl App {
             Err(e) => return self.action_error(&a.name, &e),
         };
         if !program_exists(&argv[0]) {
-            return self.action_error(&a.name, &trf!("no se encontró el programa «{}»", argv[0]));
+            return self.action_error(&a.name, &trf!("program “{}” not found", argv[0]));
         }
         let input = a.input(item.kind, &item.content);
         let want = a.output.clone();
@@ -709,11 +705,11 @@ impl App {
             Ok(p) => p,
             Err(e) => return self.action_error(&a.name, &e.to_string()),
         };
-        crate::debug!("acción «{}»: {argv:?}", a.name);
+        crate::debug!("action “{}”: {argv:?}", a.name);
         self.db.touch(item.id);
         self.hide();
         if want.is_empty() && input.is_none() {
-            return; // lanzar y olvidar (gio recoge el proceso al terminar)
+            return; // launch and forget (gio reaps the process when it ends)
         }
         let app = self.clone();
         let name = a.name.clone();
@@ -722,7 +718,7 @@ impl App {
             match proc.communicate_future(stdin.as_ref()).await {
                 Err(e) => app.action_error(&name, &e.to_string()),
                 Ok(_) if !proc.is_successful() => {
-                    app.action_error(&name, tr("el programa terminó con error"));
+                    app.action_error(&name, tr("the program ended with an error"));
                 }
                 Ok((out, _)) => {
                     app.action_output(&name, &want, out.map(|b| b.to_vec()).unwrap_or_default())
@@ -746,7 +742,7 @@ impl App {
                         Self::clipboard().set_image(&p);
                         self.finish(true);
                     }
-                    None => self.action_error(name, tr("la salida no es una imagen")),
+                    None => self.action_error(name, tr("the output is not an image")),
                 }
             }
             _ => {}
@@ -754,14 +750,14 @@ impl App {
     }
 
     fn action_error(&self, name: &str, msg: &str) {
-        crate::debug!("acción «{name}»: {msg}");
-        let n = gio::Notification::new(&trf!("No se pudo ejecutar «{}»", name));
+        crate::debug!("action “{name}”: {msg}");
+        let n = gio::Notification::new(&trf!("Could not run “{}”", name));
         n.set_body(Some(msg));
-        self.gtk_app.send_notification(Some("accion"), &n);
+        self.gtk_app.send_notification(Some("action"), &n);
     }
 
-    /// Shift+Enter (6.2): pegar como texto plano. Lo guardado ya es texto, salvo los archivos (se
-    /// pegan sus rutas, una por línea) y las imágenes (la ruta del PNG guardado).
+    /// Shift+Enter (6.2): paste as plain text. What is saved is already text, except files (their
+    /// paths are pasted, one per line) and images (the path of the saved PNG).
     pub(super) fn activate_plain(self: &Rc<Self>, index: usize) {
         let Some(item) = self.items.borrow().get(index).cloned() else {
             return;
@@ -770,28 +766,28 @@ impl App {
             Kind::Image => item.content.clone(),
             k => crate::actions::variable("{text}", k, &item.content, None).unwrap_or_default(),
         };
-        // Lo pone la propia app: que no vuelva a entrar al historial como texto nuevo.
+        // The app itself sets it: it must not enter the history again as new text.
         *self.ignore_next.borrow_mut() = Some(text.clone());
         Self::clipboard().set_text(&text);
         self.db.touch(item.id);
         self.finish(true);
     }
 
-    /// Vuelve a poner en el portapapeles lo último del historial (6.1).
+    /// Puts the last history item back in the clipboard (6.1).
     pub fn restore_latest(&self) {
         if let Some(item) = self.db.list(&Filter::default(), 1).first() {
             crate::debug!(
-                "portapapeles: el dueño se fue; se restaura el último ({})",
+                "clipboard: the owner is gone; restoring the last item ({})",
                 item.kind.as_str()
             );
             self.copy_item(item);
         }
     }
 
-    /// Vista previa grande del elemento `index` (6.4): imagen a todo el ancho o el texto completo.
+    /// Large preview of the item `index` (6.4): image at full width or the complete text.
     pub(super) fn show_preview(&self, index: usize) {
         if self.preview.is_visible() {
-            return; // la tecla se repite mientras se mantiene: ya está mostrada
+            return; // the key repeats while held: it is already shown
         }
         let Some(item) = self.items.borrow().get(index).cloned() else {
             return;
@@ -811,7 +807,7 @@ impl App {
                 Some(s) => self.preview_image.set_from_surface(Some(&s)),
                 None => self.preview_image.set_from_pixbuf(Some(&p)),
             }
-            self.preview_stack.set_visible_child_name("imagen");
+            self.preview_stack.set_visible_child_name("image");
         } else {
             let text = crate::actions::variable("{text}", item.kind, &item.content, None)
                 .unwrap_or_default();
@@ -820,14 +816,14 @@ impl App {
                 b.set_text(&text);
             }
             self.preview_text.set_monospace(item.kind == Kind::Code);
-            self.preview_stack.set_visible_child_name("texto");
+            self.preview_stack.set_visible_child_name("text");
         }
         self.preview.show();
-        crate::debug!("vista previa: {}", item.kind.as_str());
+        crate::debug!("preview: {}", item.kind.as_str());
     }
 
     pub(super) fn hide_preview(&self) {
         self.preview.hide();
-        crate::debug!("vista previa: oculta");
+        crate::debug!("preview: hidden");
     }
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Tarea 1.6: uso intensivo acelerado (días de uso en minutos), en Xvfb aislado.
-#   scripts/soak-test.sh [rondas=30] [ruta-al-binario]
-# Cada ronda: 20 textos y 2 imágenes nuevas copiadas, abrir/buscar/cerrar el portapapeles, menú de
-# clic derecho, emoji y caracteres. Mide la RAM (VmRSS y RssAnon) y revisa images/: que no queden
-# PNG huérfanos (sin fila en la BD) ni filas sin PNG. Con el historial por defecto (300) el límite
-# se supera hacia la ronda 14, así que también se prueba el borrado de los más antiguos.
-# Deja target/soak/mem.csv. Falla si la RAM anónima crece en la segunda mitad o hay huérfanos.
+# Task 1.6: accelerated heavy use (days of use in minutes), in an isolated Xvfb.
+#   scripts/soak-test.sh [rounds=30] [path-to-binary]
+# Each round: 20 new texts and 2 new images copied, open/search/close the clipboard, right-click
+# menu, emoji and characters. Measures the RAM (VmRSS and RssAnon) and checks images/: no orphan
+# PNGs (without a row in the DB) and no rows without a PNG. With the default history (300) the limit
+# is exceeded around round 14, so the deletion of the oldest items is tested too.
+# Leaves target/soak/mem.csv. Fails if the anonymous RAM grows in the second half or there are orphans.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -40,10 +40,10 @@ mem() { awk '/^VmRSS/ {r=$2} /^RssAnon/ {a=$2} END {print r, a}' "/proc/$PID/sta
 q() { sqlite3 "$DB" "$1"; }
 copy() { printf '%s' "$1" | xclip -selection clipboard -i; sleep 0.3; }
 
-echo "ronda,items,imagenes_bd,pngs,huerfanos,faltantes,rss_kb,anon_kb" >"$OUT/mem.csv"
-echo "Uso intensivo: $ROUNDS rondas"
+echo "round,items,images_db,pngs,orphans,missing,rss_kb,anon_kb" >"$OUT/mem.csv"
+echo "Heavy use: $ROUNDS rounds"
 for r in $(seq 1 "$ROUNDS"); do
-  for i in $(seq 1 20); do copy "ronda $r, texto $i: $(head -c 24 /dev/urandom | base64)"; done
+  for i in $(seq 1 20); do copy "round $r, text $i: $(head -c 24 /dev/urandom | base64)"; done
   for i in 1 2; do
     convert -size 640x400 "plasma:" -seed $((r * 10 + i)) "$SB/img.png" 2>/dev/null \
       || convert -size 640x400 "xc:rgb($((r * 7 % 255)),$((i * 90)),120)" "$SB/img.png"
@@ -51,14 +51,14 @@ for r in $(seq 1 "$ROUNDS"); do
   done
   xdotool mousemove 300 120
   "$BIN" --clipboard; sleep 0.5
-  xdotool type --delay 5 "texto 1"; sleep 0.3; xdotool key Escape; sleep 0.2
+  xdotool type --delay 5 "text 1"; sleep 0.3; xdotool key Escape; sleep 0.2
   W=$(xdotool search --onlyvisible --name '^Canela$' | head -1)
-  if [ -n "$W" ]; then  # clic derecho sobre la primera fila → menú → cerrar
+  if [ -n "$W" ]; then  # right click on the first row → menu → close
     eval "$(xdotool getwindowgeometry --shell "$W")"
     xdotool mousemove $((X + 200)) $((Y + 155)) click 3; sleep 0.3; xdotool key Escape; sleep 0.2
   fi
   xdotool key Escape; sleep 0.2
-  "$BIN" --emoji; sleep 0.4; xdotool type --delay 5 "cara"; sleep 0.3; xdotool key Escape Escape; sleep 0.2
+  "$BIN" --emoji; sleep 0.4; xdotool type --delay 5 "face"; sleep 0.3; xdotool key Escape Escape; sleep 0.2
   "$BIN" --chars; sleep 0.4; xdotool type --delay 5 "arrow"; sleep 0.3; xdotool key Escape Escape; sleep 0.2
 
   items=$(q "select count(*) from items")
@@ -73,22 +73,22 @@ for r in $(seq 1 "$ROUNDS"); do
   while IFS= read -r f; do [ -n "$f" ] && [ ! -e "$f" ] && missing=$((missing + 1)); done < <(q "select content from items where kind='image'")
   read -r rss anon < <(mem)
   echo "$r,$items,$imgs,$pngs,$orphans,$missing,$rss,$anon" >>"$OUT/mem.csv"
-  printf '  ronda %2d: %3d elementos, %2d imágenes (%2d PNG, %d huérfanos, %d faltantes), RAM %d MB (propia %d MB)\n' \
+  printf '  round %2d: %3d items, %2d images (%2d PNG, %d orphans, %d missing), RAM %d MB (own %d MB)\n' \
     "$r" "$items" "$imgs" "$pngs" "$orphans" "$missing" $((rss / 1024)) $((anon / 1024))
 done
 
 "$BIN" --quit; sleep 0.3
 rm -rf "$SB"
 
-# Veredicto: en la segunda mitad (historial ya lleno y estable) la RAM propia (anónima) no debe
-# crecer más de 3 MB ni pasar de 80 MB, y no debe haber huérfanos ni faltantes. La RSS total se
-# informa pero no se exige: en Xvfb casi nadie comparte las bibliotecas y las fuentes, así que
-# las cuenta enteras (en una sesión real, el costo de Canela es su PSS: ver scripts/mem-log.sh).
+# Verdict: in the second half (history already full and stable) the own (anonymous) RAM must not
+# grow more than 3 MB or exceed 80 MB, and there must be no orphans or missing files. The total RSS
+# is reported but not enforced: in Xvfb almost nothing else shares the libraries and fonts, so
+# they count in full (in a real session, Canela's cost is its PSS: see scripts/mem-log.sh).
 awk -F, -v half=$((ROUNDS / 2)) 'NR > 1 {
     if ($1 == half) a0 = $8; last = $8; if ($7 > maxrss) maxrss = $7; if ($8 > maxanon) maxanon = $8; bad += $5 + $6 }
   END {
     grow = (last - a0) / 1024
-    printf "\nRAM propia: %.1f MB en la ronda %d → %.1f MB al final (%+.1f MB); máxima %.1f MB (RSS máx. %.0f MB)\n", a0/1024, half, last/1024, grow, maxanon/1024, maxrss/1024
+    printf "\nOwn RAM: %.1f MB in round %d → %.1f MB at the end (%+.1f MB); maximum %.1f MB (max RSS %.0f MB)\n", a0/1024, half, last/1024, grow, maxanon/1024, maxrss/1024
     ok = grow <= 3 && maxanon <= 80 * 1024 && bad == 0
-    print (ok ? "USO INTENSIVO OK" : "USO INTENSIVO: revisar target/soak/mem.csv")
+    print (ok ? "SOAK OK" : "SOAK: check target/soak/mem.csv")
     exit !ok }' "$OUT/mem.csv"

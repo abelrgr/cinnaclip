@@ -1,4 +1,4 @@
 ---
-description: Corre make check y make e2e y corrige lo que falle
+description: Runs make check and make e2e and fixes whatever fails
 ---
-Corre `make check` y luego `make e2e`. Si algo falla, encuentra la causa (lee `target/e2e/daemon.log` y las capturas de `target/e2e/`), corrígela y vuelve a correr ambos. Si una prueba falla 3 veces seguidas, detente y explica. Registra en `docs/PROGRESS.md` lo que hayas corregido.
+Run `make check` and then `make e2e`. If something fails, find the cause (read `target/e2e/daemon.log` and the screenshots in `target/e2e/`), fix it and run both again. If a test fails 3 times in a row, stop and explain. Record what you fixed in `docs/PROGRESS.md`.

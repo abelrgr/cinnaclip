@@ -1,330 +1,336 @@
-# Progreso
+# Progress
 
-> Archivo de estado para retomar el trabajo tras perder el contexto. Actualizar al final de cada sesión: lo hecho, lo pendiente y los problemas. Lo más nuevo, arriba.
+> State file to resume work after losing the context. Update at the end of each session: what was done, what is pending and the problems. Newest first.
 
-## Estado actual
+## Current state
 
-- **Fase activa:** 7 — Distribución (Fase 1 con pruebas a mano pendientes; Fases 2 a 6 hechas)
-- **Siguiente tarea:** 7.1 Release en GitHub con .deb. Pendiente a mano: 1.1, 1.2, 1.5 (cambio de tema en vivo), 1.6 (`make memlog`) y la bienvenida de 2.3; ver registro
-- **Versión:** 0.1.0
-- `make check`: ✅ (89 tests) · `make e2e`: ✅ (84 comprobaciones + 2 con escala 2×, Linux Mint 22 con Cinnamon, en Xvfb) · `make deb`: ⬜ sin verificar (falta `cargo-deb`)
+- **Active phase:** 7 — Distribution (Phase 1 with manual tests pending; Phases 2 to 6 done)
+- **Next task:** 7.1 GitHub release with the .deb. Pending by hand: 1.1, 1.2, 1.5 (live theme change), 1.6 (`make memlog`) and the welcome of 2.3; see the log
+- **Version:** 0.1.0
+- `make check`: ✅ (89 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb`: ⬜ not verified (`cargo-deb` missing)
 
-## Registro
+## Log
 
-### 2026-12-18 — No pegaba con una ventana «siempre encima» ✅
-**Hecho**
-- Lo reportó Abel en xed. El registro en su sesión mostró que la tecla iba a Brave, que tenía una ventana flotante siempre encima. Dos causas: Muffin enfoca la de más arriba al cerrarse Canela, y `activate_window` perdía la petición. Arreglado (ADR-029).
-- `scripts/return-test.sh` (Muffin en Xvfb): 5 comprobaciones, dentro de `make e2e`. El registro dice ahora qué ventana recibe la tecla.
+### 2026-12-18 — Project language: English ✅
+**Done**
+- Code, comments, tests, scripts, docs and slash commands translated (ADR-030).
+- English is the source language of the UI strings and Spanish the translation (`ES` table in `src/i18n.rs`).
+- The old `--preferences` page names still work.
 
-### 2026-12-18 — Rediseño «nativo de Mint» (ADR-026) ✅
-**Hecho**
-- Ventana: buscador arriba, pestañas subrayadas con iconos del tema, filtros por tipo y «solo fijados» con un clic, filas con ficha, teclas principales en el pie y esquinas redondeadas.
-- Preferencias: lista lateral con iconos, título por página y opciones en tarjetas agrupadas (Ventana, Sistema, Historial, Al copiar, Privacidad).
-- Contraste AA en 7 temas (`make themes`), ahora también para la fila elegida. Esquinas probadas con Muffin en Xvfb. e2e: clic en un filtro.
+### 2026-12-18 — It didn't paste with an "always on top" window ✅
+**Done**
+- Reported by Abel in xed. The log in his session showed that the key was going to Brave, which had a floating window always on top. Two causes: Muffin focuses the topmost one when Canela closes, and `activate_window` was losing the request. Fixed (ADR-029).
+- `scripts/return-test.sh` (Muffin in Xvfb): 5 checks, inside `make e2e`. The log now says which window receives the key.
 
-- Fijados al principio de la lista; al quitar el fijado, el elemento vuelve a su sitio (ADR-027).
-- Lista de bloques de Caracteres en un popover: antes ocupaba toda la pantalla con un hueco arriba (ADR-028).
+### 2026-12-18 — "Mint native" redesign (ADR-026) ✅
+**Done**
+- Window: search box at the top, underlined tabs with theme icons, filters by type and "pinned only" with one click, rows with a tile, main keys in the footer and rounded corners.
+- Preferences: side list with icons, a title per page and options in grouped cards (Window, System, History, When copying, Privacy).
+- AA contrast in 7 themes (`make themes`), now also for the selected row. Corners tested with Muffin in Xvfb. e2e: click on a filter.
 
-**Falta a mano**
-- Reinstalar y verlo en tu sesión.
+- Pinned items at the top of the list; when unpinned, the item returns to its place (ADR-027).
+- Character block list in a popover: before, it took up the whole screen with a gap at the top (ADR-028).
 
-### 2026-12-18 — Acciones editables en Preferencias ✅
-**Hecho**
-- Preferencias → Acciones (`src/ui/prefs/actions_page.rs`, ADR-025): agregar, editar, subir, bajar y borrar (dos clics), y recuperar las de ejemplo. El formulario tiene nombre, comando con botones para insertar los datos, tipos, expresión regular, resultado, entrada estándar y Ctrl+Enter. Valida antes de guardar y dice qué falta.
-- `actions.rs`: `parse_command`, `format_command` y `validate`, con tests (ida y vuelta con comillas, barras y saltos de línea).
-- e2e: crear una acción con el teclado, rechazo sin nombre, editar sin cambios y borrar.
+**Manual checks pending**
+- Reinstall and see it in your session.
 
-### 2026-12-18 — 7.3 Icono propio y «Acerca de» ✅
-**Hecho**
-- **Icono** (ADR-024): un portapapeles color canela con una rama enrollada en el papel. Tres SVG en `packaging/icons/hicolor`: color, 16 px y simbólico para el panel. Lo usan las ventanas, el panel, los `.desktop`, `install.sh`, `uninstall.sh` y el `.deb`. Si no está instalado, se usa el genérico (`ui/icons.rs`).
-- Revisado a 16–128 px sobre fondo claro y oscuro. La copia de `install.sh` se probó en una carpeta temporal y el respaldo genérico con el binario suelto. El e2e instala los iconos en su HOME de prueba.
-- **Acerca de**: página nueva en Preferencias (`--preferences acerca`) y entrada en el menú ☰. Muestra versión, licencia, y el nombre y los enlaces del autor (https://abelgalloruiz.me/). Check en e2e.
+### 2026-12-18 — Actions editable in Preferences ✅
+**Done**
+- Preferences → Actions (`src/ui/prefs/actions_page.rs`, ADR-025): add, edit, move up, move down and delete (two clicks), and restore the example ones. The form has name, command with buttons to insert the data, types, regular expression, result, standard input and Ctrl+Enter. It validates before saving and says what is missing.
+- `actions.rs`: `parse_command`, `format_command` and `validate`, with tests (round trip with quotes, backslashes and newlines).
+- e2e: create an action with the keyboard, rejection without a name, edit without changes and delete.
 
-**Falta a mano**
-- Reinstalar con `./install.sh` y ver el icono en el panel, el menú de Cinnamon y las notificaciones. Los `assets` del `.deb` están sin probar (falta `cargo-deb`).
-- Abrir los enlaces de «Acerca de».
+### 2026-12-18 — 7.3 Own icon and "About" ✅
+**Done**
+- **Icon** (ADR-024): a cinnamon-colored clipboard with a stick rolled up in the paper. Three SVGs in `packaging/icons/hicolor`: color, 16 px and symbolic for the panel. Used by the windows, the panel, the `.desktop` files, `install.sh`, `uninstall.sh` and the `.deb`. If it isn't installed, the generic one is used (`ui/icons.rs`).
+- Reviewed at 16–128 px on light and dark backgrounds. The copy done by `install.sh` was tested in a temporary folder and the generic fallback with the binary on its own. The e2e installs the icons in its test HOME.
+- **About**: new page in Preferences (`--preferences about`) and entry in the ☰ menu. Shows version, license, and the author's name and links (https://abelgalloruiz.me/). Check in e2e.
 
-### 2026-12-17 — Arreglos pedidos tras la Fase 6 e idioma (7.2) ✅
-**Hecho**
-- **Clic en la lista de bloques de Caracteres cerraba la ventana**: la lista desplegable toma el teclado y eso llegaba como pérdida de foco. Ahora se decide 120 ms después y no se oculta si la lista está abierta o la ventana recuperó el foco (ADR-022). Reproducido y verificado en Xvfb; check en e2e.
-- **Nombres en las pestañas**: opción `show_tab_labels` (Preferencias → General). Apagada, las pestañas muestran solo el icono y el nombre queda como tooltip. En caliente.
-- **Página Acciones** reescrita: explica qué son (con ejemplos), cómo se usan (clic derecho o Shift+F10, Ctrl+Enter), lista cada acción con dónde aparece y si está disponible o falta su programa, y deja el formato técnico al final.
-- **Idioma español/inglés** (`src/i18n.rs`, ADR-021): `language = "auto" | "es" | "en"` en Preferencias → General, con botón «Reiniciar Canela» (también `canela --restart`). ~200 textos traducidos: ventana, menús, preferencias, panel, notificaciones, ayuda de la terminal, bloques Unicode, categorías y nombres de atajos. Un test falla si un texto marcado no tiene traducción.
-- Nombres de emoji en inglés: columna nueva en `data/emoji.tsv` (al final, opcional), escrita por `tools/gen_emoji.py`. Regenerado con emojibase-data 18.0.0: mismos 1923 emoji y mismas columnas que antes, solo se agrega el nombre en inglés. Test `nombres_en_ingles`.
-- e2e: 61 → 69 (último carácter con Ctrl+1, lista de bloques abierta y cerrada, pestañas sin nombre, `--restart` con `language = en` y vuelta a `es`, ayuda en inglés). El e2e fija `LANGUAGE=es` porque los checks buscan textos en español.
+**Manual checks pending**
+- Reinstall with `./install.sh` and see the icon in the panel, the Cinnamon menu and the notifications. The `.deb` `assets` are untested (`cargo-deb` missing).
+- Open the "About" links.
 
-- **Últimos caracteres usados**: fila fija bajo la lista de bloques con los 5 últimos (en cualquier bloque y al buscar). Clic o Ctrl+1…5 los copia y pega; el tooltip da el código y el nombre. Check en e2e.
+### 2026-12-17 — Fixes requested after Phase 6 and language (7.2) ✅
+**Done**
+- **Clicking the Characters block list closed the window**: the drop-down list takes the keyboard and that arrived as a focus loss. Now it is decided 120 ms later and the window doesn't hide if the list is open or the window got the focus back (ADR-022). Reproduced and verified in Xvfb; check in e2e.
+- **Tab names**: option `show_tab_labels` (Preferences → General). When off, the tabs show only the icon and the name stays as a tooltip. Live.
+- **Actions page** rewritten: it explains what they are (with examples), how they are used (right click or Shift+F10, Ctrl+Enter), lists each action with where it appears and whether it is available or its program is missing, and leaves the technical format at the end.
+- **Spanish/English language** (`src/i18n.rs`, ADR-021): `language = "auto" | "es" | "en"` in Preferences → General, with a "Restart Canela" button (also `canela --restart`). ~200 texts translated: window, menus, preferences, panel, notifications, terminal help, Unicode blocks, categories and shortcut names. A test fails if a marked text has no translation.
+- English emoji names: new column in `data/emoji.tsv` (at the end, optional), written by `tools/gen_emoji.py`. Regenerated with emojibase-data 18.0.0: same 1923 emoji and same columns as before, only the English name is added. Test `english_names`.
+- e2e: 61 → 69 (last character with Ctrl+1, block list opened and closed, tabs without a name, `--restart` with `language = en` and back to `es`, help in English). The e2e sets `LANGUAGE=es` because the checks look for text in Spanish.
 
-- **Combinación para pegar en terminales**: `terminal_paste` (`ctrl+shift+v` por defecto, `shift+insert`, `ctrl+v`), desplegable en Preferencias → Pegado. Con Shift+Insert también se pone el texto en la selección primaria, porque xterm, urxvt o kitty pegan esa con Shift+Insert. e2e: zenity como «terminal» con Shift+Insert.
+- **Last used characters**: fixed row below the block list with the last 5 (in any block and while searching). Click or Ctrl+1…5 copies and pastes them; the tooltip gives the code and the name. Check in e2e.
 
-- **Búsqueda por letras o por palabras**: `search_mode` (`fuzzy` por defecto, `words`), desplegable en Preferencias → Portapapeles. Por palabras, cada palabra tiene que estar en el texto (sin mayúsculas ni tildes) y se conserva el orden del historial. No usa nucleo: su búsqueda por subcadena (0.3.1) no encontraba palabras después de una tilde («leche» en «Un Café con Leche»). e2e: «glphus» no encuentra nada por palabras y «glyph» sí.
+- **Combination to paste in terminals**: `terminal_paste` (`ctrl+shift+v` by default, `shift+insert`, `ctrl+v`), drop-down in Preferences → Pasting. With Shift+Insert the text is also put in the primary selection, because xterm, urxvt or kitty paste that one with Shift+Insert. e2e: zenity as a "terminal" with Shift+Insert.
 
-**Falta a mano**
-- Probar Shift+Insert en tu terminal real.
-- Con el sistema en inglés (`LANG=en_US`), `language = "auto"` pone Canela en inglés: elegir «Español» en Preferencias → General si se prefiere.
+- **Search by letters or by words**: `search_mode` (`fuzzy` by default, `words`), drop-down in Preferences → Clipboard. By words, each word has to be in the text (ignoring case and accents) and the history order is kept. It doesn't use nucleo: its substring search (0.3.1) didn't find words after an accent ("leche" in "Un Café con Leche"). e2e: "glphus" finds nothing by words and "glyph" does.
+
+**Manual checks pending**
+- Try Shift+Insert in your real terminal.
+- With the system in English (`LANG=en_US`), `language = "auto"` puts Canela in English: choose "Español" in Preferences → General if preferred.
 
 
-### 2026-12-17 — Fase 6: pulido ✅
-**Hecho**
-- **6.8 Ranking de emoji** (`emoji::search`). Orden: nombre exacto › todas las palabras son etiquetas completas › el nombre empieza por la búsqueda › lo contiene › el resto. Dentro de cada grupo: tus recientes, luego los más usados (`POPULAR`, de la lista de frecuencia de Unicode de 2021), luego el nombre más corto. "corazon", "heart" → ❤️; "pulgar" → 👍; "fuego" → 🔥.
-- **6.7 Emoji favoritos**: botón ★ entre Recientes y las categorías. Ctrl+S sobre un emoji lo marca o desmarca, y la barra de estado indica si es favorito. Tabla `favorites` con la migración 2 (la 1 no se toca). Si no hay recientes, se abre en Favoritos (si hay).
-- **6.2 Shift+Enter = como texto plano**: lo guardado ya es texto, salvo los archivos (se pegan sus rutas) y las imágenes (la ruta del PNG). No vuelve a entrar al historial (`ignore_next`). También está en el menú del elemento.
-- **6.1 Conservar al cerrar la app** (ADR-019): `owner-change` con motivo DESTROY o CLOSE → 300 ms → si el portapapeles sigue vacío (csd-clipboard no lo recuperó), se restaura lo último del historial. No en incógnito. Opción `keep_clipboard` (activada por defecto), en Preferencias → Portapapeles.
-- **6.5 Búsqueda difusa** (`src/fuzzy.rs`, `nucleo-matcher`): "glphus" → glyphous, "cafe" → café, palabras en cualquier orden, a igual puntaje el más reciente; mira los primeros 4000 caracteres de cada elemento. Los archivos se comparan por su ruta legible.
-- **6.4 Vista previa grande**: Espacio mantenido (con el buscador vacío o el foco en la lista) muestra una capa sobre la lista con la imagen a todo el ancho (nítida en HiDPI) o el texto completo. Al soltar se oculta. En el portapapeles, Espacio ya no copia: copia Enter.
-- **6.6 Sonidos**: opción `sounds` (desactivada por defecto). Suena `message` del tema del sistema con `canberra-gtk-play` solo al guardar algo **nuevo**, con 150 ms entre sonidos. Lleva `--property=canberra.enable=1` para que suene aunque los sonidos de eventos del sistema estén apagados (en la máquina de Abel lo están): la opción la activa el usuario a propósito.
-- **6.3 Junto al cursor de texto** (`src/caret.rs`, ADR-020): `open_at = "caret"`.
-  - Toma el PID de la ventana activa (`_NET_WM_PID`) y busca la app de AT-SPI con ese PID; solo se le pregunta a esa, porque Cinnamon tarda más de 1 s en responder.
-  - Pide `Cache.GetItems` (el árbol entero en una llamada) y busca el control enfocado con Text; luego `CaretOffset` y `GetCharacterExtents`. La ventana se abre debajo de la línea, o encima si no cabe.
-  - Si la app no tiene Cache, recorre solo sus nodos visibles. Si falta algo o pasan 150 ms, usa el puntero.
-  - Medido en la sesión real con xed: **10–13 ms**. El primer intento, recorriendo nodo a nodo, tardaba 106 ms. `Collection.GetMatches` devuelve vacío en GTK3, así que se descartó.
-- e2e: 47 → 61 comprobaciones (14 nuevas): ranking y favoritos, Shift+Enter, vista previa de imagen y de texto, búsqueda difusa, restaurar al cerrar la app (y no restaurar con la opción apagada), sonido una sola vez, y junto al cursor de texto (con un bus AT-SPI propio y zenity con accesibilidad) con su caída al puntero. `CANBERRA_DRIVER=null` hace que los sonidos de prueba no se oigan.
+### 2026-12-17 — Phase 6: polish ✅
+**Done**
+- **6.8 Emoji ranking** (`emoji::search`). Order: exact name › all the words are complete tags › the name starts with the search › contains it › the rest. Within each group: your recent ones, then the most used (`POPULAR`, from Unicode's 2021 frequency list), then the shortest name. "corazon", "heart" → ❤️; "pulgar" → 👍; "fuego" → 🔥.
+- **6.7 Favorite emoji**: ★ button between Recent and the categories. Ctrl+S on an emoji adds or removes it, and the status bar says whether it is a favorite. Table `favorites` with migration 2 (1 isn't touched). If there are no recent ones, it opens on Favorites (if there are any).
+- **6.2 Shift+Enter = as plain text**: what is saved is already text, except files (their paths are pasted) and images (the path of the PNG). It doesn't enter the history again (`ignore_next`). It is also in the item menu.
+- **6.1 Keep when the app closes** (ADR-019): `owner-change` with reason DESTROY or CLOSE → 300 ms → if the clipboard is still empty (csd-clipboard didn't recover it), the last history item is restored. Not in incognito. Option `keep_clipboard` (on by default), in Preferences → Clipboard.
+- **6.5 Fuzzy search** (`src/fuzzy.rs`, `nucleo-matcher`): "glphus" → glyphous, "cafe" → café, words in any order, with equal scores the most recent; it looks at the first 4000 characters of each item. Files are compared by their readable path.
+- **6.4 Large preview**: holding Space (with the search box empty or the focus on the list) shows a layer over the list with the image at full width (sharp on HiDPI) or the full text. It hides on release. In the clipboard, Space no longer copies: Enter copies.
+- **6.6 Sounds**: option `sounds` (off by default). Plays `message` from the system theme with `canberra-gtk-play` only when something **new** is saved, with 150 ms between sounds. It carries `--property=canberra.enable=1` so that it plays even if the system's event sounds are off (on Abel's machine they are): the user turns the option on deliberately.
+- **6.3 Next to the text cursor** (`src/caret.rs`, ADR-020): `open_at = "caret"`.
+  - It takes the PID of the active window (`_NET_WM_PID`) and looks for the AT-SPI app with that PID; only that one is asked, because Cinnamon takes more than 1 s to answer.
+  - It requests `Cache.GetItems` (the whole tree in one call) and looks for the focused control with Text; then `CaretOffset` and `GetCharacterExtents`. The window opens below the line, or above it if it doesn't fit.
+  - If the app has no Cache, it walks only its visible nodes. If something is missing or 150 ms go by, it uses the pointer.
+  - Measured in the real session with xed: **10–13 ms**. The first attempt, walking node by node, took 106 ms. `Collection.GetMatches` returns empty in GTK3, so it was discarded.
+- e2e: 47 → 61 checks (14 new): ranking and favorites, Shift+Enter, image and text preview, fuzzy search, restoring when the app closes (and not restoring with the option off), sound only once, and next to the text cursor (with its own AT-SPI bus and zenity with accessibility) with its fallback to the pointer. `CANBERRA_DRIVER=null` keeps the test sounds from being heard.
 
-**Falta a mano**
-- Probar cada cosa en el uso real: Espacio para la vista previa, Shift+Enter con archivos de Nemo, `open_at = "caret"` en xed o en la terminal, y activar los sonidos para ver si gustan.
+**Manual checks pending**
+- Try each thing in real use: Space for the preview, Shift+Enter with files from Nemo, `open_at = "caret"` in xed or in the terminal, and turn on the sounds to see if you like them.
 
-### 2026-12-17 — Fase 5: acciones personalizadas ✅
-**Hecho**
-- **5.1** `src/actions.rs` (puro, con tests): `[[actions]]` en config.toml con `name`, `kinds`, `matches` (expresión regular, `regex-lite`), `command`, `default` y dos claves más que necesitan las acciones de ejemplo:
-  - **`stdin`:** el contenido va por la entrada estándar. No hay límite de tamaño, y un contenido que empiece por `-` no puede pasar por una opción del programa (inyección de argumentos).
-  - **`output`:** `""` (lanzar y olvidar), `"copy"`, `"paste"` o `"image"` (PNG que se copia y se pega).
-  - **Variables:** `{text}`, `{text_url}` (percent-encoding RFC 3986), `{path}`, `{uri}` y `{file}` (archivo temporal privado con el texto, en `$XDG_RUNTIME_DIR/canela/`; los de más de un día se borran).
-  - Una acción no aplica si el tipo o la expresión no coinciden, si la expresión es inválida o si usa una variable que no tiene sentido para ese tipo (p. ej. `{path}` en un texto). Si falta su programa, no se muestra.
-- Ejecución (`ui/clipboard.rs::run_action`): `gio::Subprocess` con argv, **nunca un shell** (ADR-018). Cuando hay salida, se espera en el bucle de GTK sin bloquear; si falla, aparece una notificación con el motivo.
-- **5.2** Menú del elemento: debajo de la acción propia del tipo aparecen las acciones que aplican. La marcada `default` reemplaza la acción del tipo en Ctrl+Enter, y la del tipo sigue en el menú. Preferencias → **Acciones**: lista de solo lectura (tipos, Ctrl+Enter o menú, programa que falta) y botón "Editar acciones en config.toml".
-- **5.3** Acciones de ejemplo (`actions::defaults()`, el valor por defecto de `actions`): Buscar en la web, Abrir en el editor de texto (`{file}`), Formatear JSON (`python3`, stdin, pega) y Código QR (`qrencode`, stdin, pega la imagen; no aparece mientras no esté instalado).
-- **Fallos previos encontrados y arreglados:**
-  - **El menú de clic derecho no se abría nunca (desde la 0.1.0):** se conectaba en la `ListBoxRow`, que no tiene ventana propia y no recibe eventos de botón. Ahora va en la `ListBox` con `row_at_y`. Comprobado con el binario de la 0.1.0: tampoco se abría.
-  - **Dentro de un menú, Enter activaba la fila en vez del botón:** `on_key_press` de la ventana corría antes. Ahora deja pasar las teclas si el foco está dentro de un `Popover`.
-  - Nuevo: **tecla Menú o Shift+F10** abre el menú del elemento.
-  - **Fuga del menú del elemento:** con el menú abriéndose de verdad, `make soak` subía 1,9 MB de RAM propia en 15 rondas (~120 KB por apertura). Cada `Popover` quedaba en un ciclo con sus botones, que guardan una referencia para cerrarlo. Ahora se destruye al cerrarse (`connect_closed` → `destroy` en idle), y la prueba da +0,3 MB en 15 rondas, estable en ~36 MB.
-- Tests: `actions::tests` (8) y `config::acciones_en_toml`. Total 65.
-- e2e, sección "Acciones personalizadas" (8 comprobaciones):
-  - Ctrl+Enter con stdin y salida copiada;
-  - `matches` que no coincide → la acción del tipo;
+### 2026-12-17 — Phase 5: custom actions ✅
+**Done**
+- **5.1** `src/actions.rs` (pure, with tests): `[[actions]]` in config.toml with `name`, `kinds`, `matches` (regular expression, `regex-lite`), `command`, `default` and two more keys that the example actions need:
+  - **`stdin`:** the content goes through standard input. There is no size limit, and content starting with `-` can't pass for an option of the program (argument injection).
+  - **`output`:** `""` (launch and forget), `"copy"`, `"paste"` or `"image"` (PNG that is copied and pasted).
+  - **Variables:** `{text}`, `{text_url}` (percent-encoding RFC 3986), `{path}`, `{uri}` and `{file}` (private temporary file with the text, in `$XDG_RUNTIME_DIR/canela/`; those older than one day are deleted).
+  - An action doesn't apply if the type or the expression don't match, if the expression is invalid or if it uses a variable that makes no sense for that type (e.g. `{path}` in a text). If its program is missing, it isn't shown.
+- Execution (`ui/clipboard.rs::run_action`): `gio::Subprocess` with argv, **never a shell** (ADR-018). When there is output, it is awaited in the GTK loop without blocking; if it fails, a notification appears with the reason.
+- **5.2** Item menu: below the type's own action appear the actions that apply. The one marked `default` replaces the type's action on Ctrl+Enter, and the type's one stays in the menu. Preferences → **Actions**: read-only list (types, Ctrl+Enter or menu, missing program) and an "Edit actions in config.toml" button.
+- **5.3** Example actions (`actions::defaults()`, the default value of `actions`): Search the web, Open in the text editor (`{file}`), Format JSON (`python3`, stdin, pastes) and QR code (`qrencode`, stdin, pastes the image; it doesn't appear while it isn't installed).
+- **Earlier bugs found and fixed:**
+  - **The right-click menu never opened (since 0.1.0):** it was connected on the `ListBoxRow`, which has no window of its own and doesn't receive button events. Now it is on the `ListBox` with `row_at_y`. Checked with the 0.1.0 binary: it didn't open either.
+  - **Inside a menu, Enter activated the row instead of the button:** the window's `on_key_press` ran first. Now it lets the keys through if the focus is inside a `Popover`.
+  - New: **Menu key or Shift+F10** opens the item menu.
+  - **Item menu leak:** with the menu actually opening, `make soak` went up 1.9 MB of own RAM in 15 rounds (~120 KB per opening). Each `Popover` stayed in a cycle with its buttons, which hold a reference to close it. Now it is destroyed on closing (`connect_closed` → `destroy` on idle), and the test gives +0.3 MB in 15 rounds, stable at ~36 MB.
+- Tests: `actions::tests` (8) and `config::actions_in_toml`. Total 65.
+- e2e, "Custom actions" section (8 checks):
+  - Ctrl+Enter with stdin and copied output;
+  - `matches` that doesn't match → the type's action;
   - `{file}`;
-  - **sin shell**: `$(touch …)` y `;` llegan tal cual y no se ejecuta nada;
-  - Formatear JSON;
-  - que la config por defecto trae las acciones de ejemplo;
-  - menú con el teclado (Shift+F10 → «Formatear JSON»).
-  - El e2e usa ahora un `XDG_RUNTIME_DIR` propio: en una corrida intermedia el archivo de `{file}` quedó en tu `/run/user/1000/canela/`. Se borró (solo estaba ese).
+  - **no shell**: `$(touch …)` and `;` arrive as is and nothing is executed;
+  - Format JSON;
+  - that the default config includes the example actions;
+  - menu with the keyboard (Shift+F10 → "Format JSON").
+  - The e2e now uses its own `XDG_RUNTIME_DIR`: in an intermediate run the `{file}` file ended up in your `/run/user/1000/canela/`. It was deleted (it was the only one).
 
-**Falta a mano**
-- Clic derecho en un elemento en tu Cinnamon y usar una acción; instalar `qrencode` para ver la del QR.
+**Manual checks pending**
+- Right-click an item in your Cinnamon and use an action; install `qrencode` to see the QR one.
 
-### 2026-12-17 — Fase 4: icono en el panel ✅
-**Hecho**
-- **4.1** `src/ui/tray.rs`: StatusNotifierItem con `ksni` 0.3.9 (`default-features = false`, `async-io` + `blocking`: zbus sin tokio). Cinnamon lo muestra con `xapp-sn-watcher`.
-  - Clic izquierdo: abrir/cerrar el portapapeles.
-  - Menú: Portapapeles, Emoji, Caracteres, Modo incógnito (casilla), Limpiar historial, Preferencias… y Salir.
-  - Icono simbólico `edit-paste-symbolic`; en incógnito, `view-conceal-symbolic`. El título y el tooltip cambian según el estado.
-  - `ksni` corre en su hilo: cada clic manda un `Cmd` por `async_channel`, y un `spawn_local` en el hilo de GTK lo atiende (ARCHITECTURE: nunca se tocan widgets desde otro hilo). `set_incognito` actualiza el icono con `Handle::update`, así que el atajo, la ventana y el panel están siempre de acuerdo.
-  - Sin StatusNotifierWatcher (otros escritorios), `spawn` falla y simplemente no hay icono, sin error.
-- **4.2** `show_tray_icon` (por defecto `true`), en Preferencias → General. Se aplica en caliente: `shutdown` del handle o un `spawn` nuevo.
-- **4.3** (applet nativo de Cinnamon): no hace falta, el icono SNI se ve bien con `xapp-sn-watcher`.
-- Tests: `ui::tray::tests` (icono distinto en incógnito; menú completo; un clic en "Emoji" manda la orden por el canal).
-- e2e: `scripts/e2e/sni.py` hace de panel en el bus de prueba: un StatusNotifierWatcher falso, más llamadas a las propiedades del icono, `Activate` y `com.canonical.dbusmenu` (`GetLayout` y `Event clicked` por etiqueta). Sección "Icono del panel", 10 comprobaciones:
-  - el icono se registra, con su icono normal y el menú completo;
-  - el clic abre el portapapeles;
-  - incógnito desde el menú cambia el icono, marca la casilla y no guarda, y se puede desactivar;
-  - `show_tray_icon = false/true` en caliente.
-- **En tu sesión real** (instancia dev, unos segundos): `xapp-sn-watcher` registró `io.github.canela.Canela.Devel` con `edit-paste-symbolic`; un `Activate` por D-Bus abrió la ventana, y al cerrar la instancia el icono salió de la lista.
+### 2026-12-17 — Phase 4: panel icon ✅
+**Done**
+- **4.1** `src/ui/tray.rs`: StatusNotifierItem with `ksni` 0.3.9 (`default-features = false`, `async-io` + `blocking`: zbus without tokio). Cinnamon shows it with `xapp-sn-watcher`.
+  - Left click: open/close the clipboard.
+  - Menu: Clipboard, Emoji, Characters, Incognito mode (checkbox), Clear history, Preferences… and Quit.
+  - Symbolic icon `edit-paste-symbolic`; in incognito, `view-conceal-symbolic`. The title and the tooltip change with the state.
+  - `ksni` runs in its thread: each click sends a `Cmd` through `async_channel`, and a `spawn_local` on the GTK thread handles it (ARCHITECTURE: widgets are never touched from another thread). `set_incognito` updates the icon with `Handle::update`, so the shortcut, the window and the panel always agree.
+  - Without a StatusNotifierWatcher (other desktops), `spawn` fails and there is simply no icon, without an error.
+- **4.2** `show_tray_icon` (`true` by default), in Preferences → General. Applied live: `shutdown` of the handle or a new `spawn`.
+- **4.3** (native Cinnamon applet): not needed, the SNI icon looks fine with `xapp-sn-watcher`.
+- Tests: `ui::tray::tests` (different icon in incognito; complete menu; a click on "Emoji" sends the command through the channel).
+- e2e: `scripts/e2e/sni.py` acts as the panel on the test bus: a fake StatusNotifierWatcher, plus calls to the icon's properties, `Activate` and `com.canonical.dbusmenu` (`GetLayout` and `Event clicked` by label). "Panel icon" section, 10 checks:
+  - the icon registers, with its normal icon and the complete menu;
+  - the click opens the clipboard;
+  - incognito from the menu changes the icon, ticks the checkbox and doesn't save, and can be turned off;
+  - `show_tray_icon = false/true` live.
+- **In your real session** (dev instance, a few seconds): `xapp-sn-watcher` registered `io.github.canela.Canela.Devel` with `edit-paste-symbolic`; an `Activate` over D-Bus opened the window, and when the instance closed the icon left the list.
 
-- Tamaño y memoria: `ksni` + zbus suman 54 crates. El binario sin símbolos pasa de 4,1 a 7,4 MB, y el icono suma ~0,1 MB de RAM propia y 2 hilos (medido en Xvfb con y sin panel). Para compensar: `[profile.release]` con `strip` y LTO "thin" (7,2 MB, recompila en ~10 s; lo usa `make e2e`) y un perfil nuevo `[profile.dist]` con LTO completo (6,0 MB) para `install.sh` y `make deb` (`target/dist/canela`).
+- Size and memory: `ksni` + zbus add 54 crates. The binary without symbols goes from 4.1 to 7.4 MB, and the icon adds ~0.1 MB of own RAM and 2 threads (measured in Xvfb with and without a panel). To compensate: `[profile.release]` with `strip` and "thin" LTO (7.2 MB, rebuilds in ~10 s; used by `make e2e`) and a new `[profile.dist]` with full LTO (6.0 MB) for `install.sh` and `make deb` (`target/dist/canela`).
 
-**Falta a mano**
-- Ver el icono en tu panel y usar su menú con el ratón (y probar incógnito: el icono cambia). Hace falta reinstalar (`./install.sh`): la Canela instalada todavía no tiene icono.
+**Manual checks pending**
+- See the icon in your panel and use its menu with the mouse (and try incognito: the icon changes). It needs a reinstall (`./install.sh`): the installed Canela doesn't have an icon yet.
 
-### 2026-12-17 — Fase 3: preferencias ✅
-**Hecho**
-- **Config** (`config.rs`): claves nuevas `excluded_apps` y `shortcuts` (atajo elegido por opción, p. ej. `--clipboard = "<Alt><Super>v"`).
-  - `Config::try_load`: si el archivo tiene un error, no cae a los valores por defecto.
-  - `Config::sanitized`: acota valores absurdos escritos a mano (historial ≥ 10, ancho ≥ 320, tono ≤ 5…).
-  - `parse_list`: lee listas una por línea, sin repetidos.
-- **3.2 Recarga en caliente** (`ui/prefs.rs`): un `gio::FileMonitor` vigila `config.toml` y agrupa los cambios 300 ms. Si el archivo tiene un error, se conserva la configuración actual y se anota en el log. Casi todo se lee con `cfg.borrow()` en el momento de usarse, así que basta reemplazar `cfg`; además se aplican al instante el tono del botón, el recorte del historial si bajó el límite y el tamaño y refresco de la ventana visible.
-- **3.4 Lista de exclusión** (`clip::is_excluded`): al cambiar el portapapeles, si `WM_CLASS` de la ventana activa contiene alguna entrada de `excluded_apps` (sin distinguir mayúsculas), no se guarda.
-- **3.1 Ventana de preferencias**: ventana normal con barra lateral y 6 páginas: General, Portapapeles, Emoji, Pegado, Atajos y Avanzado.
-  - Cada control guarda al momento en `config.toml` y se aplica sin reiniciar. Las listas (terminales, apps excluidas) se editan una por línea.
-  - "Restablecer" pide dos clics, sin diálogos modales, y conserva los atajos.
-  - Se abre desde ☰ → Preferencias…, con `canela --preferences [PÁGINA]` o con la acción D-Bus `preferences`. Con PÁGINA abre en esa página con el foco en su primer control, recordado al construir la ventana: `child_focus` en una página nunca mostrada elegía cualquiera, como se vio en el e2e.
-- **3.3 Atajos editables**: en la página Atajos, cada botón espera la combinación nueva (Esc cancela).
-  - Exige Ctrl, Alt o Super (`accel_from`) y se rechaza si la usa otro atajo de Cinnamon, uno personalizado ajeno u otro de Canela (`check_binding`).
-  - Lo elegido se guarda en `config.toml` y se vuelven a registrar todos (`install` es idempotente); `--setup-shortcuts` y el primer arranque lo respetan.
-  - En dev no se puede editar, salvo con el GSettings de prueba (`shortcuts::editable`).
-- Tests: config (7), clip (`apps_excluidas`), shortcuts (`atajos_elegidos_por_el_usuario`, `tecla_pulsada_a_atajo`, `atajo_legible`, `comprueba_conflictos_al_cambiar`). Total 54.
-- e2e: secciones "Configuración en vivo" y "Preferencias".
-  - Recarga con `sed -i` (reemplaza el archivo): `max_history = 10` recorta el historial.
-  - Reescritura en el sitio con `excluded_apps = ["zenity"]`: no guarda con zenity activa, sí sin ella.
-  - Config rota: se conserva la anterior.
-  - `--preferences` abre la ventana.
-  - Atajo cambiado a Super+Alt+V solo con teclado: lo comprueba en GSettings de prueba y en `config.toml`.
-  - Rechazo de Ctrl+Super+V (ya es de emoji) y cierre de la ventana.
+### 2026-12-17 — Phase 3: preferences ✅
+**Done**
+- **Config** (`config.rs`): new keys `excluded_apps` and `shortcuts` (shortcut chosen per option, e.g. `--clipboard = "<Alt><Super>v"`).
+  - `Config::try_load`: if the file has an error, it doesn't fall back to the default values.
+  - `Config::sanitized`: clamps absurd values written by hand (history ≥ 10, width ≥ 320, tone ≤ 5…).
+  - `parse_list`: reads lists one per line, without duplicates.
+- **3.2 Live reload** (`ui/prefs.rs`): a `gio::FileMonitor` watches `config.toml` and groups the changes over 300 ms. If the file has an error, the current configuration is kept and it is noted in the log. Almost everything is read with `cfg.borrow()` at the time of use, so replacing `cfg` is enough; in addition, the button tone, the trimming of the history if the limit went down, and the size and refresh of the visible window are applied instantly.
+- **3.4 Exclusion list** (`clip::is_excluded`): when the clipboard changes, if the `WM_CLASS` of the active window contains any entry of `excluded_apps` (case-insensitive), it isn't saved.
+- **3.1 Preferences window**: a normal window with a sidebar and 6 pages: General, Clipboard, Emoji, Pasting, Shortcuts and Advanced.
+  - Each control saves right away to `config.toml` and applies without restarting. The lists (terminals, excluded apps) are edited one per line.
+  - "Reset" asks for two clicks, without modal dialogs, and keeps the shortcuts.
+  - It opens from ☰ → Preferences…, with `canela --preferences [PAGE]` or with the D-Bus action `preferences`. With PAGE it opens on that page with the focus on its first control, remembered when building the window: `child_focus` on a page never shown picked any of them, as seen in the e2e.
+- **3.3 Editable shortcuts**: on the Shortcuts page, each button waits for the new combination (Esc cancels).
+  - It requires Ctrl, Alt or Super (`accel_from`) and is rejected if another Cinnamon shortcut, someone else's custom one or another of Canela's uses it (`check_binding`).
+  - The choice is saved in `config.toml` and all of them are registered again (`install` is idempotent); `--setup-shortcuts` and the first run respect it.
+  - In dev it can't be edited, except with the test GSettings (`shortcuts::editable`).
+- Tests: config (7), clip (`excluded_apps`), shortcuts (`shortcuts_chosen_by_the_user`, `pressed_key_to_shortcut`, `readable_shortcut`, `checks_conflicts_on_change`). Total 54.
+- e2e: "Live configuration" and "Preferences" sections.
+  - Reload with `sed -i` (replaces the file): `max_history = 10` trims the history.
+  - In-place rewrite with `excluded_apps = ["zenity"]`: it doesn't save with zenity active, it does without it.
+  - Broken config: the previous one is kept.
+  - `--preferences` opens the window.
+  - Shortcut changed to Super+Alt+V with the keyboard only: checked in the test GSettings and in `config.toml`.
+  - Rejection of Ctrl+Super+V (already emoji's) and closing the window.
 
-**Límite conocido**
-- Con una combinación que Cinnamon ya tiene asignada como atajo global, Cinnamon la intercepta antes de que llegue a la ventana de preferencias: no se puede capturar. Primero hay que liberarla en Configuración → Teclado. Pasa igual en cualquier app.
+**Known limit**
+- With a combination that Cinnamon already has assigned as a global shortcut, Cinnamon intercepts it before it reaches the preferences window: it can't be captured. It has to be freed first in System Settings → Keyboard. The same happens in any app.
 
-**Falta a mano**
-- En Cinnamon real: cambiar un atajo desde Preferencias → Atajos y comprobar que funciona al momento y que aparece en Configuración → Teclado → Atajos → Personalizados.
+**Manual checks pending**
+- On real Cinnamon: change a shortcut from Preferences → Shortcuts and check that it works right away and that it appears in System Settings → Keyboard → Shortcuts → Custom Shortcuts.
 
-### 2026-12-17 — Fase 2: atajos nativos, conflictos y primer arranque ✅
-**Hecho**
-- **2.1** `src/shortcuts.rs`: registra y quita los atajos personalizados de Cinnamon con `gio::Settings`, sin Python. Antes de abrir nada comprueba que existan los esquemas (`SettingsSchemaSource::lookup`), porque `Settings::new` aborta el proceso si falta. Lo puro va aparte con tests (`plan`, `normalize`, `is_ours`, `valid_id`): qué entradas viejas borrar, qué `customN` libres usar, el `custom-list` final y la desinstalación.
-  - CLI: `canela --setup-shortcuts [RUTA]` y `canela --remove-shortcuts`. Corren antes de crear la `gtk::Application`, así que no necesitan la instancia ni la pantalla.
-  - `install.sh` y `uninstall.sh` usan el binario. `packaging/shortcuts.py` se borró. `is_ours` también reconoce las entradas que creó el viejo script.
-  - Robustez: un id inválido en `custom-list` (vacío o con `/`) hacía abortar a GLib al abrir la ruta. Ahora se conserva en la lista sin abrirlo. Se encontró con el e2e.
-- **2.2** Conflictos: antes de registrar se leen todos los atajos de tipo `as` de `org.cinnamon.desktop.keybindings`, `.wm`, `.media-keys` y `org.cinnamon.muffin.keybindings`, más los personalizados ajenos. Se comparan normalizados (`<Primary><Super>V` = `<Super><Control>v`). Si choca, ese atajo no se registra y se avisa con quién choca; los demás sí se registran.
-- **2.3** Primer arranque (no existe `config.toml`): una compilación **release** registra los atajos con la ruta del propio binario y muestra la notificación "Canela está lista", con los atajos o con los que quedaron en conflicto. En dev nunca se registran atajos, porque apuntarían a `target/debug` y reemplazarían a los de la instalada.
-- e2e: sección "Atajos" (8 comprobaciones en release, 7 en dev) en **GSettings de prueba**: `GSETTINGS_BACKEND=keyfile` en el HOME temporal, nunca el dconf real. Cubre el primer arranque, Super+V, el conflicto con un atajo personalizado ajeno y con uno de Cinnamon (`show-desktop`), la idempotencia, que el ajeno no se toque y `--remove-shortcuts`. Todos los scripts en Xvfb fijan ahora `GSETTINGS_BACKEND=keyfile`. La CI instala `cinnamon-desktop-data` (los esquemas) para correr esta parte.
+### 2026-12-17 — Phase 2: native shortcuts, conflicts and first run ✅
+**Done**
+- **2.1** `src/shortcuts.rs`: registers and removes the Cinnamon custom shortcuts with `gio::Settings`, without Python. Before opening anything it checks that the schemas exist (`SettingsSchemaSource::lookup`), because `Settings::new` aborts the process if one is missing. The pure part is separate, with tests (`plan`, `normalize`, `is_ours`, `valid_id`): which old entries to delete, which free `customN` to use, the final `custom-list` and the uninstall.
+  - CLI: `canela --setup-shortcuts [PATH]` and `canela --remove-shortcuts`. They run before creating the `gtk::Application`, so they need neither the instance nor the display.
+  - `install.sh` and `uninstall.sh` use the binary. `packaging/shortcuts.py` was deleted. `is_ours` also recognizes the entries created by the old script.
+  - Robustness: an invalid id in `custom-list` (empty or with `/`) made GLib abort when opening the path. Now it is kept in the list without opening it. Found with the e2e.
+- **2.2** Conflicts: before registering, all the shortcuts of type `as` in `org.cinnamon.desktop.keybindings`, `.wm`, `.media-keys` and `org.cinnamon.muffin.keybindings` are read, plus other people's custom ones. They are compared normalized (`<Primary><Super>V` = `<Super><Control>v`). If there is a conflict, that shortcut isn't registered and it says what it conflicts with; the others are registered.
+- **2.3** First run (no `config.toml`): a **release** build registers the shortcuts with the path of the binary itself and shows the "Canela is ready" notification, with the shortcuts or with the ones that were in conflict. In dev, shortcuts are never registered, because they would point to `target/debug` and replace the installed one's.
+- e2e: "Shortcuts" section (8 checks in release, 7 in dev) on **test GSettings**: `GSETTINGS_BACKEND=keyfile` in the temporary HOME, never the real dconf. It covers the first run, Super+V, the conflict with someone else's custom shortcut and with a Cinnamon one (`show-desktop`), idempotence, that the foreign one isn't touched and `--remove-shortcuts`. All the Xvfb scripts now set `GSETTINGS_BACKEND=keyfile`. The CI installs `cinnamon-desktop-data` (the schemas) to run this part.
 
-**Falta a mano**
-- Ver la notificación de bienvenida en Cinnamon real: con el `.deb`, o moviendo temporalmente `~/.config/canela/config.toml`.
+**Manual checks pending**
+- See the welcome notification on real Cinnamon: with the `.deb`, or by temporarily moving `~/.config/canela/config.toml`.
 
-### 2026-12-17 — 1.6 Uso prolongado (parcial)
-**Hecho**
-- `scripts/soak-test.sh` / `make soak` (Xvfb): 30 rondas de 20 textos + 2 imágenes nuevas, con abrir, buscar y cerrar, menú de clic derecho, emoji y caracteres. Mide la RAM y revisa `images/` contra la BD.
-  - **RAM propia (anónima):** 28 → 35 MB mientras se llena el historial (filas y miniaturas). Desde la ronda 14 (300 elementos, el límite) queda estable: +0,4 MB entre las rondas 15 y 30. ~~El menú de clic derecho no pierde memoria~~: **falso**, el menú nunca llegaba a abrirse (ver Fase 5). Con el menú arreglado había una fuga de ~120 KB por apertura, ya corregida.
-  - **`images/`:** el borrado de los más antiguos elimina también sus PNG, que se quedan en 28. 0 PNG huérfanos y 0 filas sin PNG en las 30 rondas.
-  - La RSS en Xvfb llega a 124 MB porque cuenta enteras las bibliotecas y fuentes compartidas, ya que casi no hay otros procesos. No se usa como criterio.
-- Medida de memoria aclarada: en la sesión real la Canela instalada tiene RSS 57 MB, pero su costo real (PSS) es ≈ 20 MB y su memoria propia 13 MB. Lo demás son GTK, librsvg y fuentes, compartidas con el escritorio. El criterio "< 80 MB" de NF-02 se mide como PSS.
-- `scripts/mem-log.sh` / `make memlog`: registra cada 5 min el RSS, PSS y RAM propia de la Canela instalada, más la cantidad de elementos e imágenes y el tamaño de `images/`, en `target/mem/real.csv`. Resumen con `scripts/mem-log.sh --report`. Solo lee `/proc` y cuenta filas (BD en solo lectura).
-- Sin cambios en el código de la app.
+### 2026-12-17 — 1.6 Prolonged use (partial)
+**Done**
+- `scripts/soak-test.sh` / `make soak` (Xvfb): 30 rounds of 20 texts + 2 new images, with open, search and close, right-click menu, emoji and characters. It measures the RAM and checks `images/` against the DB.
+  - **Own RAM (anonymous):** 28 → 35 MB while the history fills up (rows and thumbnails). From round 14 (300 items, the limit) it stays stable: +0.4 MB between rounds 15 and 30. ~~The right-click menu doesn't leak memory~~: **false**, the menu never actually opened (see Phase 5). With the menu fixed there was a leak of ~120 KB per opening, now corrected.
+  - **`images/`:** deleting the oldest items also removes their PNGs, which stay at 28. 0 orphan PNGs and 0 rows without a PNG in the 30 rounds.
+  - The RSS in Xvfb reaches 124 MB because it counts shared libraries and fonts in full, since there are hardly any other processes. It isn't used as a criterion.
+- Memory measure clarified: in the real session the installed Canela has an RSS of 57 MB, but its real cost (PSS) is ≈ 20 MB and its own memory 13 MB. The rest is GTK, librsvg and fonts, shared with the desktop. The "< 80 MB" criterion of NF-02 is measured as PSS.
+- `scripts/mem-log.sh` / `make memlog`: logs every 5 min the RSS, PSS and own RAM of the installed Canela, plus the number of items and images and the size of `images/`, in `target/mem/real.csv`. Summary with `scripts/mem-log.sh --report`. It only reads `/proc` and counts rows (DB read-only).
+- No changes in the app code.
 
-**Falta para cerrar 1.6 (Abel)**
-- Dejar `make memlog` corriendo un día de uso normal y luego `scripts/mem-log.sh --report`: PSS < 80 MB y sin crecimiento sostenido.
+**Missing to close 1.6 (Abel)**
+- Leave `make memlog` running for a day of normal use and then `scripts/mem-log.sh --report`: PSS < 80 MB and no sustained growth.
 
-**Nota**
-- El tamaño de `images/` está acotado por `max_history` (300), salvo las imágenes fijadas o etiquetadas, que no se borran nunca. Con capturas de pantalla grandes (1–3 MB cada una) puede ocupar varios cientos de MB: es lo esperado.
+**Note**
+- The size of `images/` is bounded by `max_history` (300), except for pinned or tagged images, which are never deleted. With large screenshots (1–3 MB each) it can take up several hundred MB: that is expected.
 
-### 2026-12-17 — 1.5 Tema oscuro ✅
-**Hecho**
-- `scripts/themes/contrast.py`: mide el contraste WCAG con los colores reales de cada tema (`theme_base_color`, `theme_selected_bg_color`…). Aplica las opacidades del CSS y la paleta de etiquetas, leídas de `src/ui/mod.rs`.
-- `scripts/themes-test.sh` / `make themes` (Xvfb, `settings.ini` con el tema y los iconos Mint-Y-Sand): mide el contraste y deja capturas de las 3 pestañas por tema, más `target/themes/resumen.png`. Probados Mint-Y, Mint-Y-Dark, **Mint-Y-Dark-Aqua (el de Abel)**, Mint-X, Mint-L-Dark, Mint-L-Darker y Adwaita-dark: **7/7 AA**.
-- Problemas encontrados y corregidos:
-  - **Etiquetas:** con un solo color por etiqueta, en temas oscuros fallaban rojo, morado y marrón (≈2,3–2,9:1), y en claros naranja, amarillo, verde y gris (hasta 1,37:1). Ahora `TAG_COLORS` tiene una variante para fondo claro y otra para fondo oscuro, las dos ≥ 3:1. `ui/theme.rs` elige según la luminancia de `theme_base_color` y genera el CSS de `.tag-N`. El menú de etiquetas usa el mismo color. Si cambia `gtk-theme-name` o `gtk-application-prefer-dark-theme`, se vuelve a aplicar (ADR-015).
-  - **Fila seleccionada:** el subtítulo (opacidad 0,75) y el número (0,55) bajaban a 1,6–2,4:1 sobre el color de acento. Ahora van con opacidad 1, igual que el texto del tema.
-  - **Icono de código:** `text-x-script-symbolic` no existe en Mint-Y ni en Adwaita, y GTK caía a un icono de color. Ahora usa `utilities-terminal-symbolic`, con respaldo `text-x-generic-symbolic`.
-- Tests: `theme::tests` comprueba las 9 etiquetas contra los fondos reales de los temas claros y oscuros, la detección de tema oscuro y el CSS generado.
+### 2026-12-17 — 1.5 Dark theme ✅
+**Done**
+- `scripts/themes/contrast.py`: measures the WCAG contrast with the real colors of each theme (`theme_base_color`, `theme_selected_bg_color`…). It applies the CSS opacities and the tag palette, read from `src/ui/mod.rs`.
+- `scripts/themes-test.sh` / `make themes` (Xvfb, `settings.ini` with the theme and the Mint-Y-Sand icons): measures the contrast and leaves screenshots of the 3 tabs per theme, plus `target/themes/summary.png`. Tested Mint-Y, Mint-Y-Dark, **Mint-Y-Dark-Aqua (Abel's)**, Mint-X, Mint-L-Dark, Mint-L-Darker and Adwaita-dark: **7/7 AA**.
+- Problems found and fixed:
+  - **Tags:** with a single color per tag, red, purple and brown failed in dark themes (≈2.3–2.9:1), and orange, yellow, green and gray in light ones (down to 1.37:1). Now `TAG_COLORS` has one variant for light backgrounds and another for dark backgrounds, both ≥ 3:1. `ui/theme.rs` chooses by the luminance of `theme_base_color` and generates the `.tag-N` CSS. The tag menu uses the same color. If `gtk-theme-name` or `gtk-application-prefer-dark-theme` changes, it is applied again (ADR-015).
+  - **Selected row:** the subtitle (opacity 0.75) and the number (0.55) dropped to 1.6–2.4:1 on the accent color. Now they have opacity 1, like the theme's text.
+  - **Code icon:** `text-x-script-symbolic` exists neither in Mint-Y nor in Adwaita, and GTK fell back to a color icon. Now it uses `utilities-terminal-symbolic`, with `text-x-generic-symbolic` as fallback.
+- Tests: `theme::tests` checks the 9 tags against the real backgrounds of the light and dark themes, dark theme detection and the generated CSS.
 
-**Límite (del tema, no de Canela)**
-- El texto de la fila seleccionada (blanco sobre el acento) da 2,2–3,05:1 en los temas Mint. Lo define el tema y es igual en todas las apps de Mint; Canela no lo cambia (ADR-015).
+**Limit (of the theme, not of Canela)**
+- The text of the selected row (white on the accent) gives 2.2–3.05:1 in the Mint themes. The theme defines it and it is the same in all Mint apps; Canela doesn't change it (ADR-015).
 
-**Falta a mano**
-- Cambiar de tema en Configuración → Temas con Canela abierta: las franjas de etiqueta deben pasar a la paleta clara u oscura sin reiniciar. En Xvfb no hay `xsettings` para probarlo.
+**Manual checks pending**
+- Switch themes in System Settings → Themes with Canela open: the tag strips must move to the light or dark palette without restarting. In Xvfb there is no `xsettings` to test it.
 
-### 2026-12-17 — 1.4 Multimonitor y HiDPI ✅
-**Hecho**
-- La posición de la ventana pasa a una función pura, `ui::place`, con tests que usan la disposición real de Abel: 1366×768+0+259, 1920×1080+1366+81 y 1920×1080+3286+0. Se prueba que la ventana nunca se salga del monitor, ni siquiera desde las 4 esquinas de cada uno.
-- `ui::nearest_rect`: si el puntero cae en un hueco entre monitores, se elige el monitor más cercano. Antes `gdk::Display::monitor_at_point` devolvía uno cualquiera; con xdotool se vio abrir en el monitor del extremo opuesto. Con un ratón físico no pasa, porque Muffin no deja el puntero en los huecos.
-- `scripts/screens-test.sh` / `make screens`: en la sesión real, con la instancia dev, lleva el puntero al centro y a las 4 esquinas de cada monitor, más los huecos. En cada punto abre Canela y comprueba que la ventana quede entera en el monitor del puntero. Al final devuelve el puntero a su sitio, sin clics ni teclas. Resultado: **18/18**, siempre por encima del panel (respeta el área de trabajo).
-- HiDPI: las miniaturas de imagen salían borrosas con escala 2, porque eran 96×48 px estirados. Ahora se cargan a 96N×48N px y se dibujan como superficie de cairo con escala N (`GdkPixbufExt::create_surface`); la caché va por (id, escala).
-- `scripts/hidpi-test.sh` (dentro de `make e2e` y la CI): Xvfb con `GDK_SCALE=2`. Comprueba el tamaño físico de la ventana y deja capturas en `target/hidpi/`. La ventana pide 447 px lógicos de ancho (la cabecera no entra en 440), así que GTK la ensancha un poco; no se corta nada.
+### 2026-12-17 — 1.4 Multi-monitor and HiDPI ✅
+**Done**
+- The window position moves to a pure function, `ui::place`, with tests that use Abel's real layout: 1366×768+0+259, 1920×1080+1366+81 and 1920×1080+3286+0. It is tested that the window never leaves the monitor, not even from the 4 corners of each one.
+- `ui::nearest_rect`: if the pointer falls in a gap between monitors, the nearest monitor is chosen. Before, `gdk::Display::monitor_at_point` returned any of them; with xdotool it was seen opening on the monitor at the opposite end. With a physical mouse it doesn't happen, because Muffin doesn't leave the pointer in the gaps.
+- `scripts/screens-test.sh` / `make screens`: in the real session, with the dev instance, it takes the pointer to the center and the 4 corners of each monitor, plus the gaps. At each point it opens Canela and checks that the window is whole on the pointer's monitor. At the end it returns the pointer to its place, without clicks or keys. Result: **18/18**, always above the panel (it respects the work area).
+- HiDPI: the image thumbnails came out blurry at scale 2, because they were 96×48 px stretched. Now they are loaded at 96N×48N px and drawn as a cairo surface with scale N (`GdkPixbufExt::create_surface`); the cache is keyed by (id, scale).
+- `scripts/hidpi-test.sh` (inside `make e2e` and the CI): Xvfb with `GDK_SCALE=2`. It checks the physical size of the window and leaves screenshots in `target/hidpi/`. The window asks for 447 logical px of width (the header doesn't fit in 440), so GTK widens it a little; nothing is cut off.
 
-**Limitaciones**
-- Xvfb no sirve para simular varios monitores: ignora `xrandr --setmonitor` y con Xinerama solo aparece uno. Por eso la prueba multimonitor corre en la sesión real.
-- No hay un monitor HiDPI real; la escala 2× solo se probó en Xvfb.
-- La Canela instalada no tiene estos arreglos hasta reinstalarla (`./install.sh`).
+**Limitations**
+- Xvfb can't simulate several monitors: it ignores `xrandr --setmonitor` and with Xinerama only one appears. That is why the multi-monitor test runs in the real session.
+- There is no real HiDPI monitor; the 2× scale was only tested in Xvfb.
+- The installed Canela doesn't have these fixes until it is reinstalled (`./install.sh`).
 
-### 2026-12-17 — Atajo del portapapeles: Super+V
-- Pedido de Abel: el portapapeles pasa de Super+Shift+V a **Super+V** (como Win+V en Windows). Antes se comprobó que Super+V no estaba asignado en Cinnamon (`gsettings list-recursively`) ni en los atajos personalizados.
-- Cambiado en `packaging/shortcuts.py`, `install.sh`, README, ARCHITECTURE y REQUIREMENTS. Emoji, caracteres e incógnito siguen igual.
-- Quien ya tenga Canela instalada debe volver a registrar los atajos: `canela --setup-shortcuts` (o `./install.sh`).
+### 2026-12-17 — Clipboard shortcut: Super+V
+- Requested by Abel: the clipboard moves from Super+Shift+V to **Super+V** (like Win+V on Windows). Beforehand it was checked that Super+V wasn't assigned in Cinnamon (`gsettings list-recursively`) nor in the custom shortcuts.
+- Changed in `packaging/shortcuts.py`, `install.sh`, README, ARCHITECTURE and REQUIREMENTS. Emoji, characters and incognito stay the same.
+- Anyone who already has Canela installed must register the shortcuts again: `canela --setup-shortcuts` (or `./install.sh`).
 
-### 2026-12-17 — 1.3 Captura real ✅
-**Hecho**
-- `scripts/capture-test.sh` / `make capture` (Xvfb aislado, perfiles temporales, sin red): copia desde apps reales y mira qué guardó Canela en la BD de prueba. Resultado 4/4, estable en 2 corridas:
-  - gnome-screenshot `-c` → imagen 1280×800. gnome-screenshot termina en cuanto copia y deja la imagen al gestor del portapapeles (`SAVE_TARGETS`); sin él la imagen se pierde antes de que Canela la lea. En Cinnamon ese gestor es `csd-clipboard` (en tu sesión es el dueño de `CLIPBOARD_MANAGER`), así que la prueba lo arranca también.
-  - Firefox, clic derecho → Copy Image → imagen 200×120. Firefox ofrece `text/html` + `image/*` sin `text/plain`, así que se guarda como imagen (correcto).
-  - Nemo, 2 archivos (uno con espacio y ñ) + Ctrl+C → un elemento de tipo archivo con las 2 URIs.
-  - OnlyOffice (en lugar de LibreOffice), texto en negrita → texto.
-- Gestores de contraseñas en `make e2e` (ahora 12 comprobaciones): `scripts/e2e/copy-secret.py` copia como KeePassXC (con `x-kde-passwordManagerHint`) y no se guarda; el control sin la pista sí se guarda. Necesita `python3-gi` (agregado a `make setup` y a la CI).
-- Sin cambios en el código de la app.
+### 2026-12-17 — 1.3 Real capture ✅
+**Done**
+- `scripts/capture-test.sh` / `make capture` (isolated Xvfb, temporary profiles, no network): copies from real apps and looks at what Canela saved in the test DB. Result 4/4, stable in 2 runs:
+  - gnome-screenshot `-c` → 1280×800 image. gnome-screenshot exits as soon as it copies and leaves the image to the clipboard manager (`SAVE_TARGETS`); without one the image is lost before Canela reads it. In Cinnamon that manager is `csd-clipboard` (in your session it owns `CLIPBOARD_MANAGER`), so the test starts it too.
+  - Firefox, right click → Copy Image → 200×120 image. Firefox offers `text/html` + `image/*` without `text/plain`, so it is saved as an image (correct).
+  - Nemo, 2 files (one with a space and ñ) + Ctrl+C → one item of type file with the 2 URIs.
+  - OnlyOffice (instead of LibreOffice), bold text → text.
+- Password managers in `make e2e` (now 12 checks): `scripts/e2e/copy-secret.py` copies like KeePassXC (with `x-kde-passwordManagerHint`) and it isn't saved; the control without the hint is saved. Needs `python3-gi` (added to `make setup` and to the CI).
+- No changes in the app code.
 
-**Pruebas a mano (Abel, Cinnamon real)**
-- ~~**Flameshot**~~ ✓ a mano (2026-12-17, Cinnamon real, Flameshot 12.1): la captura copiada (targets de Qt: `application/x-qt-image`, `image/png`…) se guardó como imagen, y al elegirla en Canela se pegó bien. No se automatizó: Flameshot es instancia única por usuario y la orden de la prueba podía llegar al Flameshot de la sesión.
-- ~~**KeePassXC real**~~ ✓ a mano (KeePassXC 2.8.0, Flatpak): la copia trae `x-kde-passwordManagerHint` y Canela no la guardó; al vencer el tiempo, KeePassXC vacía el portapapeles (`targets = []`) y no pasa nada.
-- LibreOffice no está instalado; el texto con formato se cubrió con OnlyOffice.
+**Manual tests (Abel, real Cinnamon)**
+- ~~**Flameshot**~~ ✓ by hand (2026-12-17, real Cinnamon, Flameshot 12.1): the copied screenshot (Qt targets: `application/x-qt-image`, `image/png`…) was saved as an image, and when chosen in Canela it pasted fine. It wasn't automated: Flameshot is single-instance per user and the test's command could reach the session's Flameshot.
+- ~~**Real KeePassXC**~~ ✓ by hand (KeePassXC 2.8.0, Flatpak): the copy carries `x-kde-passwordManagerHint` and Canela didn't save it; when the time runs out, KeePassXC empties the clipboard (`targets = []`) and nothing happens.
+- LibreOffice isn't installed; formatted text was covered with OnlyOffice.
 
-**Problemas conocidos nuevos**
-- Sin gestor del portapapeles (otros escritorios), lo que copian las apps que terminan enseguida (gnome-screenshot) no llega al historial. En Cinnamon no pasa. Relacionado con ADR-009 / tarea 6.1: Canela podría hacer de `CLIPBOARD_MANAGER` si hace falta fuera de Cinnamon.
+**New known problems**
+- Without a clipboard manager (other desktops), what is copied by apps that exit right away (gnome-screenshot) doesn't reach the history. It doesn't happen in Cinnamon. Related to ADR-009 / task 6.1: Canela could act as `CLIPBOARD_MANAGER` if needed outside Cinnamon.
 
-### 2026-12-17 — 1.2 Pegado real (parcial)
-**Hecho**
-- `scripts/paste-test.sh` / `make paste`: en Xvfb + Openbox con bus propio, abre las apps reales instaladas con HOME y perfiles temporales y sin red (proxy a 127.0.0.1:9), copia un texto con ñ, tildes y emoji (o una imagen, o un archivo), lo elige en Canela con Enter y lee el resultado real: archivo guardado (xed, VS Code), título de la página (Firefox, Chrome), bytes recibidos (gnome-terminal) o archivo copiado (Nemo).
-- Resultado: **8/8**, estable en 2 corridas seguidas. Luego se agregó OnlyOffice (Flatpak, `--unshare=network`; se lee con Ctrl+A/Ctrl+C dentro del X virtual): texto e imagen ✓. El script solo cierra la instancia de OnlyOffice que abrió, nunca las tuyas. No hizo falta cambiar `paste_delay_ms` (120 ms) ni `terminal_classes`. Tabla abajo.
-- No corre en CI (necesita esas apps instaladas).
+### 2026-12-17 — 1.2 Real pasting (partial)
+**Done**
+- `scripts/paste-test.sh` / `make paste`: in Xvfb + Openbox with its own bus, it opens the real installed apps with temporary HOME and profiles and no network (proxy to 127.0.0.1:9), copies a text with ñ, accents and emoji (or an image, or a file), chooses it in Canela with Enter and reads the real result: saved file (xed, VS Code), page title (Firefox, Chrome), bytes received (gnome-terminal) or copied file (Nemo).
+- Result: **8/8**, stable in 2 runs in a row. Then OnlyOffice was added (Flatpak, `--unshare=network`; read with Ctrl+A/Ctrl+C inside the virtual X): text and image ✓. The script only closes the OnlyOffice instance it opened, never yours. There was no need to change `paste_delay_ms` (120 ms) or `terminal_classes`. Table below.
+- It doesn't run in CI (it needs those apps installed).
 
-**Falta para cerrar 1.2**
-- LibreOffice Writer y Tilix: no están instalados en esta máquina (OnlyOffice cubre el caso de un procesador de textos). `paste-test.sh` no tiene prueba para ellos todavía.
-- A mano en Cinnamon real (Abel): pegar con Super+V → Enter en Firefox, LibreOffice, una terminal y VS Code (editor y terminal integrada). Es lo único que el X virtual no cubre: que Muffin devuelva el foco a la app antes de los 120 ms.
+**Missing to close 1.2**
+- LibreOffice Writer and Tilix: they aren't installed on this machine (OnlyOffice covers the word processor case). `paste-test.sh` has no test for them yet.
+- By hand on real Cinnamon (Abel): paste with Super+V → Enter in Firefox, LibreOffice, a terminal and VS Code (editor and integrated terminal). It is the only thing the virtual X doesn't cover: that Muffin returns the focus to the app before the 120 ms.
 
-### 2026-12-17 — 1.1 Foco con Muffin (parcial)
-**Hecho**
-- `scripts/focus-test.sh` / `make focus`: en la sesión real, con la instancia dev, activa cada app abierta, abre Canela y comprueba ventana activa (`_NET_ACTIVE_WINDOW`), foco de teclado y que no tenga `_NET_WM_STATE_DEMANDS_ATTENTION` (la notificación "está lista"). No envía teclas.
-- Resultado: **60/60 con foco** (20 × Nemo, gnome-terminal, xed). Control negativo: al activar otra ventana, Canela se oculta y el detector lo ve (además confirma `hide_on_focus_out` en Muffin).
-- No hizo falta cambiar código: ADR-007 (`present_with_time` + `_NET_ACTIVE_WINDOW` con fuente pager) funciona en Muffin.
+### 2026-12-17 — 1.1 Focus with Muffin (partial)
+**Done**
+- `scripts/focus-test.sh` / `make focus`: in the real session, with the dev instance, it activates each open app, opens Canela and checks the active window (`_NET_ACTIVE_WINDOW`), the keyboard focus and that it doesn't have `_NET_WM_STATE_DEMANDS_ATTENTION` (the "is ready" notification). It doesn't send keys.
+- Result: **60/60 with focus** (20 × Nemo, gnome-terminal, xed). Negative control: when another window is activated, Canela hides and the detector sees it (it also confirms `hide_on_focus_out` in Muffin).
+- No code change was needed: ADR-007 (`present_with_time` + `_NET_ACTIVE_WINDOW` with pager source) works in Muffin.
 
-**Falta para cerrar 1.1 (a mano, Abel)**
-- Probar con los **atajos reales** (Super+V, Super+Ctrl+V, Super+Ctrl+C) desde Firefox, LibreOffice, Nemo y una terminal: ~20 veces, que se pueda escribir de inmediato en el buscador y no aparezca "Canela está lista". La Canela instalada (0.1.0) tiene el mismo código de foco, así que sirve sin reinstalar.
-- `make focus` con Firefox y LibreOffice abiertos (aquí no lo estaban).
+**Missing to close 1.1 (by hand, Abel)**
+- Try with the **real shortcuts** (Super+V, Super+Ctrl+V, Super+Ctrl+C) from Firefox, LibreOffice, Nemo and a terminal: ~20 times, that you can type in the search box immediately and "Canela is ready" doesn't appear. The installed Canela (0.1.0) has the same focus code, so it works without reinstalling.
+- `make focus` with Firefox and LibreOffice open (here they weren't).
 
-### 2026-12-17 — Paso 0: reconstruir el kit de desarrollo
-El commit inicial (`0864da9`) mezclaba código de **antes** del kit con docs de **después**: no compilaba
-(`src/ui.rs` y `src/ui/mod.rs` a la vez), no tenía `Makefile`, CI, tests, instancia dev, `debug!` ni migraciones,
-y traía un binario en `bin/`. Todo lo que este archivo decía de la sesión inicial sobre esas piezas era falso.
+### 2026-12-17 — Step 0: rebuild the development kit
+The initial commit (`0864da9`) mixed code from **before** the kit with docs from **after** it: it didn't compile
+(`src/ui.rs` and `src/ui/mod.rs` at the same time), it had no `Makefile`, CI, tests, dev instance, `debug!` or migrations,
+and it included a binary in `bin/`. Everything this file said about the initial session regarding those pieces was false.
 
-**Hecho**
-- Borrado `src/ui.rs` (copia vieja de antes de dividir `ui/`). `bin/` fuera del repo y en `.gitignore`; `install.sh` ahora siempre compila.
-- 2 errores de clippy (`collapsible_if`) en `chars.rs` y `db.rs`.
-- Instancia dev (ADR-010): en debug `APP_ID = io.github.canela.Canela.Devel` y carpetas `canela-dev` (`DIR_NAME` en `main.rs`).
-- Macro `crate::debug!` + `debug_enabled()`; logs en arranque, órdenes, captura y pegado.
-- Migraciones versionadas (`MIGRATIONS` + `PRAGMA user_version`) y `Db::open_at`. La migración 1 es el esquema 0.1.0 con `IF NOT EXISTS`, así que las BD existentes se migran sin pérdida (test `migra_bd_de_la_0_1_0`).
-- 26 tests unitarios: clip (6), db (10), emoji (5), chars (3), config (3).
-- `convert_color` no convertía `#rgba` / `#rrggbbaa` (GTK3 no los entiende) aunque `is_color` los acepta: ahora sí.
-- `Makefile` (setup, check, e2e, dev, open-*, install, deb, emoji-data), `[package.metadata.deb]` en `Cargo.toml`, CI en `.github/workflows/ci.yml`, comandos en `.claude/commands/`.
-- **e2e:** fallaba 5/10 porque el historial quedaba vacío. No era la captura: en el bus de prueba
-  (`dbus-run-session`) GTK activa `xdg-desktop-portal`, que espera 25 s a `org.freedesktop.secrets`, y el script copiaba
-  a los 1,5 s, antes de que la instancia arrancara. Ahora el e2e usa un bus sin activación de servicios
-  (`scripts/e2e/session-bus.conf`, ADR-013) y espera a que exista la BD: arranque en ~100 ms, 10/10 estable.
+**Done**
+- Deleted `src/ui.rs` (old copy from before splitting `ui/`). `bin/` out of the repo and in `.gitignore`; `install.sh` now always builds.
+- 2 clippy errors (`collapsible_if`) in `chars.rs` and `db.rs`.
+- Dev instance (ADR-010): in debug `APP_ID = io.github.canela.Canela.Devel` and `canela-dev` folders (`DIR_NAME` in `main.rs`).
+- Macro `crate::debug!` + `debug_enabled()`; logs at startup, commands, capture and pasting.
+- Versioned migrations (`MIGRATIONS` + `PRAGMA user_version`) and `Db::open_at`. Migration 1 is the 0.1.0 schema with `IF NOT EXISTS`, so existing DBs are migrated without loss (test `migrates_db_from_0_1_0`).
+- 26 unit tests: clip (6), db (10), emoji (5), chars (3), config (3).
+- `convert_color` didn't convert `#rgba` / `#rrggbbaa` (GTK3 doesn't understand them) even though `is_color` accepts them: now it does.
+- `Makefile` (setup, check, e2e, dev, open-*, install, deb, emoji-data), `[package.metadata.deb]` in `Cargo.toml`, CI in `.github/workflows/ci.yml`, commands in `.claude/commands/`.
+- **e2e:** it failed 5/10 because the history ended up empty. It wasn't the capture: on the test bus
+  (`dbus-run-session`) GTK activates `xdg-desktop-portal`, which waits 25 s for `org.freedesktop.secrets`, and the script copied
+  after 1.5 s, before the instance had started. Now the e2e uses a bus without service activation
+  (`scripts/e2e/session-bus.conf`, ADR-013) and waits for the DB to exist: startup in ~100 ms, 10/10 stable.
 
-**Sin verificar**
-- La CI de GitHub no se ha ejecutado (no hay remoto configurado).
-- `make deb` (falta `cargo-deb`) e `install.sh` (toca la sesión real; no se ejecutó).
-- Las cifras de rendimiento de ARCHITECTURE/README (~35 ms, ~45 MB) vienen de la sesión anterior; no se volvieron a medir.
+**Not verified**
+- The GitHub CI hasn't been run (there is no remote configured).
+- `make deb` (`cargo-deb` missing) and `install.sh` (touches the real session; it wasn't run).
+- The performance figures in ARCHITECTURE/README (~35 ms, ~45 MB) come from the previous session; they weren't measured again.
 
-**Problemas conocidos nuevos**
-- En una sesión real el portal ya está corriendo, así que no debería haber demora; si al iniciar sesión Canela tarda
-  en responder, sospechar de la misma activación de portales (revisar en 1.1).
-- La Canela instalada en esta máquina (`~/.local/bin/canela`) es la 0.1.0 vieja y usa el mismo ID que la release nueva.
+**New known problems**
+- In a real session the portal is already running, so there should be no delay; if Canela takes long to respond
+  at login, suspect the same portal activation (review in 1.1).
+- The Canela installed on this machine (`~/.local/bin/canela`) is the old 0.1.0 and uses the same ID as the new release.
 
-### 2026-12-17 — Sesión inicial (MVP + kit de desarrollo)
-**Hecho**
-- MVP completo (Fase 0): portapapeles, emoji, caracteres, pegado automático, incógnito, D-Bus, CLI.
-- Instalador de usuario, atajos de Cinnamon (`packaging/shortcuts.py`), autostart, `.deb` con cargo-deb.
-- Instancia dev separada, `debug!`, migraciones versionadas, `Db::open_at`.
-- `ui.rs` dividido en `ui/{mod,clipboard,emoji_page,chars_page,keys}.rs`.
-- ~~Tests unitarios, Makefile, CI de GitHub~~ — no estaban en el commit; se hicieron en el Paso 0 (arriba).
+### 2026-12-17 — Initial session (MVP + development kit)
+**Done**
+- Complete MVP (Phase 0): clipboard, emoji, characters, automatic pasting, incognito, D-Bus, CLI.
+- User installer, Cinnamon shortcuts (`packaging/shortcuts.py`), autostart, `.deb` with cargo-deb.
+- Separate dev instance, `debug!`, versioned migrations, `Db::open_at`.
+- `ui.rs` split into `ui/{mod,clipboard,emoji_page,chars_page,keys}.rs`.
+- ~~Unit tests, Makefile, GitHub CI~~ — they weren't in the commit; they were done in Step 0 (above).
 - Docs: CLAUDE.md, ARCHITECTURE, EXTENDING, REQUIREMENTS, PHASES, DECISIONS, PROMPTS.
 
-**Verificado solo en Xvfb + Openbox (Ubuntu 24.04)**, no en Cinnamon real: foco, pegado, multimonitor y tema oscuro quedan para la Fase 1.
+**Verified only in Xvfb + Openbox (Ubuntu 24.04)**, not on real Cinnamon: focus, pasting, multi-monitor and dark theme are left for Phase 1.
 
-**Problemas conocidos**
-- ~~Buscar "corazon" pone 💔 antes que ❤️~~: resuelto en 6.8.
-- ~~Los cambios en `config.toml` requieren reiniciar~~: recarga en caliente desde la 3.2.
-- ~~Si la app de origen se cierra, lo copiado deja de estar en el portapapeles~~: resuelto en 6.1 (ADR-019).
-- ~~Iconos simbólicos que caen a color~~: verificado en 1.5 con Mint-Y-Sand; solo fallaba el de código (`text-x-script-symbolic` no existe en ningún tema), cambiado.
+**Known problems**
+- ~~Searching "corazon" puts 💔 before ❤️~~: solved in 6.8.
+- ~~Changes in `config.toml` require a restart~~: live reload since 3.2.
+- ~~If the source app closes, what was copied is no longer on the clipboard~~: solved in 6.1 (ADR-019).
+- ~~Symbolic icons that fall back to color~~: verified in 1.5 with Mint-Y-Sand; only the code one failed (`text-x-script-symbolic` doesn't exist in any theme), changed.
 
-## Tabla de pegado por app (Fase 1.2)
+## Pasting table by app (Phase 1.2)
 
-Automático = `make paste` (Xvfb + Openbox, apps reales con perfil temporal). A mano = en Cinnamon real (pendiente).
+Automatic = `make paste` (Xvfb + Openbox, real apps with a temporary profile). By hand = on real Cinnamon (pending).
 
-| App | Texto | Imagen | Archivos | Notas |
+| App | Text | Image | Files | Notes |
 |---|---|---|---|---|
 | Firefox | ✓ auto | ✓ auto | — | textarea / contenteditable |
 | Chrome | ✓ auto | ✓ auto | — | |
-| LibreOffice Writer | sin probar | sin probar | — | no instalado aquí; se probó OnlyOffice en su lugar |
-| OnlyOffice (Flatpak) | ✓ auto | ✓ auto | — | documento de texto; el 🌮 se pega bien pero la fuente del Flatpak lo dibuja como cuadro |
+| LibreOffice Writer | untested | untested | — | not installed here; OnlyOffice was tested instead |
+| OnlyOffice (Flatpak) | ✓ auto | ✓ auto | — | text document; the 🌮 pastes fine but the Flatpak's font draws it as a box |
 | xed | ✓ auto | — | — | |
-| gnome-terminal | ✓ auto | — | — | Ctrl+Shift+V (clase `gnome-terminal-server`) |
-| Tilix | sin probar | — | — | no instalado; la clase `tilix` ya está en `terminal_classes` |
-| VS Code | ✓ auto | — | — | editor; la terminal integrada (clase `code`) recibe Ctrl+V: probar a mano |
-| Nemo | — | sin probar | ✓ auto | pega el archivo como copia |
+| gnome-terminal | ✓ auto | — | — | Ctrl+Shift+V (class `gnome-terminal-server`) |
+| Tilix | untested | — | — | not installed; the class `tilix` is already in `terminal_classes` |
+| VS Code | ✓ auto | — | — | editor; the integrated terminal (class `code`) gets Ctrl+V: try by hand |
+| Nemo | — | untested | ✓ auto | pastes the file as a copy |

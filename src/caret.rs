@@ -1,23 +1,23 @@
-//! Posición del cursor de texto de la app activa (6.3), por accesibilidad (AT-SPI, por D-Bus):
-//! así la ventana puede abrirse donde estás escribiendo y no donde quedó el ratón.
+//! Position of the active app's text cursor (6.3), through accessibility (AT-SPI, over D-Bus): this
+//! way the window can open where you are typing and not where the mouse was left.
 //!
-//! 1. PID de la ventana activa (`_NET_WM_PID`) → la app de AT-SPI con ese PID (lo responde el
-//!    propio bus). Solo se pregunta a esa app: preguntarle a todas es lento (Cinnamon tarda >1 s).
-//! 2. Camino rápido: `Cache.GetItems` devuelve todo el árbol de la app con estados e interfaces en
-//!    una llamada; se busca el control enfocado (FOCUSED) con interfaz Text.
-//! 3. Si la app no tiene Cache: recorrido desde su ventana activa (ACTIVE), solo por nodos
-//!    visibles (SHOWING), con tope de nodos y de tiempo.
-//! 4. `CaretOffset` + `GetCharacterExtents` → rectángulo del cursor en pantalla.
+//! 1. PID of the active window (`_NET_WM_PID`) → the AT-SPI app with that PID (the bus itself
+//!    answers this). Only that app is queried: asking all of them is slow (Cinnamon takes >1 s).
+//! 2. Fast path: `Cache.GetItems` returns the app's whole tree with states and interfaces in one
+//!    call; we look for the focused control (FOCUSED) with the Text interface.
+//! 3. If the app has no Cache: a walk from its active window (ACTIVE), only through visible nodes
+//!    (SHOWING), with a limit on nodes and time.
+//! 4. `CaretOffset` + `GetCharacterExtents` → rectangle of the cursor on screen.
 //!
-//! Si algo falla o tarda, `None` y se usa el puntero. Las apps GTK3 siempre exponen AT-SPI;
-//! Firefox y Chrome solo con la accesibilidad del sistema activada.
-//! (Collection.GetMatches existe en GTK3 pero devuelve vacío incluso sin filtros: se probó.)
+//! If anything fails or takes too long, `None`, and the pointer is used. GTK3 apps always expose
+//! AT-SPI; Firefox and Chrome only with the system's accessibility turned on.
+//! (Collection.GetMatches exists in GTK3 but returns nothing even without filters: it was tried.)
 use gtk::gio;
 use gtk::glib::prelude::ToVariant;
 use gtk::glib::{self, Variant};
 use std::time::{Duration, Instant};
 
-/// Bits de `GetState` (AtspiStateType).
+/// `GetState` bits (AtspiStateType).
 const ACTIVE: u32 = 1;
 const FOCUSED: u32 = 12;
 const SHOWING: u32 = 25;
@@ -26,20 +26,20 @@ const REGISTRY: &str = "org.a11y.atspi.Registry";
 const ROOT: &str = "/org/a11y/atspi/accessible/root";
 const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
 const TEXT: &str = "org.a11y.atspi.Text";
-/// Tiempo total de la búsqueda y de cada llamada.
+/// Total time for the search, and for each call.
 const BUDGET: Duration = Duration::from_millis(150);
 const CALL_MS: i32 = 80;
 const MAX_NODES: usize = 4000;
 
-/// ¿Tiene este conjunto de estados (`au` de AT-SPI: dos palabras de 32 bits) el estado `bit`?
+/// Does this state set (AT-SPI's `au`: two 32-bit words) have the state `bit`?
 pub fn has_state(words: &[u32], bit: u32) -> bool {
     words
         .get((bit / 32) as usize)
         .is_some_and(|w| w & (1 << (bit % 32)) != 0)
 }
 
-/// Dónde abrir la ventana junto al cursor de texto `caret` (x, y, ancho, alto): justo debajo
-/// de la línea; si no cabe, justo encima; siempre dentro del área de trabajo `area`.
+/// Where to open the window next to the text cursor `caret` (x, y, width, height): right below the
+/// line; if it doesn't fit, right above; always inside the work area `area`.
 pub fn place_below(
     caret: (i32, i32, i32, i32),
     area: (i32, i32, i32, i32),
@@ -58,7 +58,7 @@ pub fn place_below(
     )
 }
 
-type Node = (String, String); // (bus, ruta)
+type Node = (String, String); // (bus, path)
 
 struct Bus {
     conn: gio::DBusConnection,
@@ -124,7 +124,7 @@ impl Bus {
             .is_some_and(|ifs| ifs.iter().any(|i| i == TEXT))
     }
 
-    /// La app de AT-SPI con este PID (pregunta al bus, no a las apps).
+    /// The AT-SPI app with this PID (asks the bus, not the apps).
     fn app_with_pid(&self, apps: &[Node], pid: u32) -> Option<Node> {
         apps.iter()
             .find(|(bus, _)| {
@@ -141,7 +141,7 @@ impl Bus {
             .cloned()
     }
 
-    /// Camino rápido: el árbol entero de la app en una llamada (interfaz Cache).
+    /// Fast path: the app's whole tree in one call (Cache interface).
     fn focused_by_cache(&self, app_bus: &str) -> Option<Node> {
         let v = self.call_on(
             app_bus,
@@ -152,7 +152,8 @@ impl Bus {
         )?;
         let items = v.child_value(0);
         for i in 0..items.n_children() {
-            // ((so) objeto, (so) app, (so) padre, i, i, as interfaces, s nombre, u rol, s desc, au estados)
+            // ((so) object, (so) app, (so) parent, i, i, as interfaces, s name, u role, s desc, au
+            // states)
             let it = items.child_value(i);
             let states = it.child_value(9).get::<Vec<u32>>().unwrap_or_default();
             if !has_state(&states, FOCUSED) {
@@ -169,7 +170,7 @@ impl Bus {
         None
     }
 
-    /// Respaldo: recorrido desde las ventanas activas de `apps`, solo por nodos visibles.
+    /// Fallback: a walk from the active windows of `apps`, only through visible nodes.
     fn focused_by_walk(&self, apps: &[Node]) -> Option<Node> {
         let frames: Vec<Node> = apps
             .iter()
@@ -182,7 +183,7 @@ impl Bus {
             while let Some(n) = stack.pop() {
                 seen += 1;
                 if seen > MAX_NODES || Instant::now() > self.deadline {
-                    crate::debug!("cursor: se acabó el tiempo ({seen} nodos)");
+                    crate::debug!("caret: out of time ({seen} nodes)");
                     return None;
                 }
                 let st = self.state(&n);
@@ -197,7 +198,7 @@ impl Bus {
         None
     }
 
-    /// Rectángulo del cursor en pantalla (x, y, ancho, alto).
+    /// Rectangle of the cursor on screen (x, y, width, height).
     fn caret(&self, node: &Node) -> Option<(i32, i32, i32, i32)> {
         let off = self
             .call(
@@ -209,7 +210,8 @@ impl Bus {
             .child_value(0)
             .as_variant()?
             .get::<i32>()?;
-        // Al final del texto no hay carácter: se mira el anterior y se pone el cursor a su derecha.
+        // At the end of the text there is no character: look at the previous one and put the cursor
+        // to its right.
         for (o, after) in [(off, false), (off - 1, true)] {
             if o < 0 {
                 continue;
@@ -229,7 +231,7 @@ impl Bus {
     }
 }
 
-/// Cursor de texto de la app activa, en coordenadas de pantalla. `None` si no se puede saber.
+/// Text cursor of the active app, in screen coordinates. `None` if it can't be determined.
 pub fn position() -> Option<(i32, i32, i32, i32)> {
     let started = Instant::now();
     let session = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE).ok()?;
@@ -267,20 +269,20 @@ pub fn position() -> Option<(i32, i32, i32, i32)> {
             Some(n) => (Some(n), "Cache"),
             None => (
                 bus.focused_by_walk(std::slice::from_ref(app)),
-                "recorrido de la app",
+                "walk of the app",
             ),
         },
-        None => (bus.focused_by_walk(&apps), "recorrido de todas"),
+        None => (bus.focused_by_walk(&apps), "walk of all apps"),
     };
     let Some(node) = node else {
         crate::debug!(
-            "cursor: no hay control de texto enfocado ({how}, {:?})",
+            "caret: no focused text control ({how}, {:?})",
             started.elapsed()
         );
         return None;
     };
     let c = bus.caret(&node);
-    crate::debug!("cursor: {c:?} ({how}, {:?})", started.elapsed());
+    crate::debug!("caret: {c:?} ({how}, {:?})", started.elapsed());
     c
 }
 
@@ -289,21 +291,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bits_de_estado() {
+    fn state_bits() {
         let st = [1 << ACTIVE | 1 << FOCUSED | 1 << SHOWING, 0];
         assert!(has_state(&st, ACTIVE) && has_state(&st, FOCUSED) && has_state(&st, SHOWING));
         assert!(!has_state(&st, 7));
-        assert!(has_state(&[0, 1 << 2], 34), "segunda palabra");
+        assert!(has_state(&[0, 1 << 2], 34), "second word");
         assert!(!has_state(&[], FOCUSED));
     }
 
     #[test]
-    fn debajo_del_cursor_o_encima_si_no_cabe() {
+    fn below_the_cursor_or_above_if_it_does_not_fit() {
         let area = (0, 0, 1920, 1040);
         assert_eq!(place_below((500, 300, 1, 18), area, (440, 540)), (500, 322));
-        // Cerca del borde inferior: encima de la línea.
+        // Near the bottom edge: above the line.
         assert_eq!(place_below((500, 900, 1, 18), area, (440, 540)), (500, 356));
-        // Cerca del borde derecho: se corre hacia dentro.
+        // Near the right edge: it shifts inwards.
         assert_eq!(
             place_below((1900, 300, 1, 18), area, (440, 540)).0,
             1920 - 440

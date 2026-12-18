@@ -1,25 +1,25 @@
-//! Pestaña Caracteres: bloques Unicode, búsqueda por nombre/código.
+//! Characters tab: Unicode blocks, search by name/code.
 use super::*;
 
-/// Cuántos caracteres recientes se muestran siempre, en la fila de arriba (Ctrl+1…5).
+/// How many recent characters are always shown, in the top row (Ctrl+1…5).
 pub(super) const RECENT_CHARS: usize = 5;
 
 impl App {
-    // ---------------- Caracteres ----------------
+    // ---------------- Characters ----------------
 
-    /// Elige un bloque (fila de `char_list`) y muestra sus caracteres.
+    /// Chooses a block (row of `char_list`) and shows its characters.
     pub(super) fn set_char_block(self: &Rc<Self>, i: usize) {
         self.char_block.set(i);
         self.show_block_name();
-        crate::debug!("caracteres: bloque {i}");
+        crate::debug!("characters: block {i}");
         if !self.search.text().is_empty() {
-            self.search.set_text(""); // dispara refresh
+            self.search.set_text(""); // triggers refresh
         } else {
             self.refresh_chars();
         }
     }
 
-    /// El botón muestra el nombre del bloque elegido.
+    /// The button shows the name of the chosen block.
     pub(super) fn show_block_name(&self) {
         let label = self
             .char_list
@@ -31,8 +31,8 @@ impl App {
         }
     }
 
-    /// Al desplegar la lista: ancho del botón, alto que quepa en la ventana y el bloque actual a
-    /// la vista y con el foco (flechas y Enter).
+    /// When the list opens: as wide as the button, a height that fits in the window, and the
+    /// current block in view and focused (arrows and Enter).
     pub(super) fn open_char_blocks(self: &Rc<Self>) {
         let Some(row) = self.char_list.row_at_index(self.char_block.get() as i32) else {
             return;
@@ -48,7 +48,7 @@ impl App {
         }
         self.char_list.select_row(Some(&row));
         glib::idle_add_local_once(move || {
-            row.grab_focus(); // ya acomodada: GTK desplaza la lista hasta ella
+            row.grab_focus(); // already laid out: GTK scrolls the list to it
         });
     }
 
@@ -71,7 +71,7 @@ impl App {
             &self.char_flow,
             &self.char_scroll,
             list.iter().map(|c| {
-                // Los diacríticos combinables se muestran sobre un círculo punteado.
+                // Combining diacritics are shown over a dotted circle.
                 let invisible = c.is_whitespace() || matches!(*c, '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{2060}'..='\u{2064}' | '\u{FEFF}');
                 let shown = if ('\u{0300}'..='\u{036F}').contains(c) {
                     format!("◌{c}")
@@ -88,7 +88,7 @@ impl App {
         self.fill_char_recents();
     }
 
-    /// Los últimos caracteres usados, siempre a mano (también dentro de un bloque o buscando).
+    /// The last characters used, always at hand (also inside a block or while searching).
     fn char_recents(&self) -> Vec<char> {
         self.db
             .recents("char")
@@ -108,7 +108,7 @@ impl App {
             row.hide();
             return;
         }
-        let title = gtk::Label::new(Some(tr("Últimos:")));
+        let title = gtk::Label::new(Some(tr("Last used:")));
         title.style_context().add_class("dim-label");
         title.set_margin_end(4);
         row.pack_start(&title, false, false, 0);
@@ -126,14 +126,14 @@ impl App {
             b.connect_clicked(weak!(self, app, |_| app.use_char(c, false)));
             row.pack_start(&b, false, false, 0);
         }
-        // `show_all` no hace nada en un widget con `no_show_all`: hijos y fila por separado.
+        // `show_all` does nothing on a widget with `no_show_all`: children and row separately.
         for c in row.children() {
             c.show_all();
         }
         row.show();
     }
 
-    /// Ctrl+1…5: el carácter reciente número `n` (desde 0).
+    /// Ctrl+1…5: the recent character number `n` (from 0).
     pub(super) fn activate_recent_char(self: &Rc<Self>, n: usize) -> bool {
         match self.char_recents().get(n) {
             Some(&c) => {
@@ -153,13 +153,13 @@ impl App {
             .map(|c| c.index() as usize);
         let text = match sel.and_then(|i| shown.get(i)) {
             Some(c) => trf!(
-                "{}   {}   {}   ·   Ctrl+Enter: copiar código",
+                "{}   {}   {}   ·   Ctrl+Enter: copy code",
                 c,
                 chars::codepoint(*c),
                 chars::name(*c).unwrap_or_default()
             ),
-            None if !self.search.text().is_empty() => tr("Sin resultados").into(),
-            None => tr("Aún no hay caracteres recientes").into(),
+            None if !self.search.text().is_empty() => tr("No results").into(),
+            None => tr("No recent characters yet").into(),
         };
         self.char_info.set_text(&text);
     }
@@ -171,7 +171,7 @@ impl App {
         self.use_char(c, codepoint);
     }
 
-    /// Copia el carácter (o su código), lo anota en recientes y pega.
+    /// Copies the character (or its code), adds it to the recents and pastes.
     fn use_char(self: &Rc<Self>, c: char, codepoint: bool) {
         let text = if codepoint {
             chars::codepoint(c)

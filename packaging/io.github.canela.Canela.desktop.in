@@ -1,10 +1,13 @@
 [Desktop Entry]
 Type=Application
 Name=Canela
-GenericName=Portapapeles y emoji
-Comment=Historial del portapapeles, selector de emoji y mapa de caracteres
+GenericName=Clipboard and emoji
+GenericName[es]=Portapapeles y emoji
+Comment=Clipboard history, emoji picker and character map
+Comment[es]=Historial del portapapeles, selector de emoji y mapa de caracteres
 Exec=@BIN@ --clipboard
 Icon=io.github.canela.Canela
 Categories=Utility;
-Keywords=clipboard;portapapeles;emoji;unicode;caracteres;
+Keywords=clipboard;emoji;unicode;characters;
+Keywords[es]=clipboard;portapapeles;emoji;unicode;caracteres;
 StartupNotify=false

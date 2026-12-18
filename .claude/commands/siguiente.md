@@ -1,10 +1,10 @@
 ---
-description: Toma la siguiente tarea de la fase activa (o la indicada), la implementa, verifica y actualiza docs
-argument-hint: "[número de tarea, ej. 2.1]"
+description: Takes the next task of the active phase (or the given one), implements it, verifies it and updates the docs
+argument-hint: "[task number, e.g. 2.1]"
 ---
-1. Lee `docs/PROGRESS.md` y la fase activa en `docs/PHASES.md`. Tarea: $ARGUMENTS si se indicó; si no, la primera `[ ]` de la fase activa.
-2. Revisa `docs/DECISIONS.md` y `docs/EXTENDING.md` para lo que toque. Si la tarea contradice una decisión, detente y pregunta.
-3. Implementa. Agrega tests unitarios para la lógica pura y un `check` en `scripts/e2e.sh` si es un flujo de usuario.
-4. `make check` (y `make e2e` si tocaste UI, portapapeles, teclado o pegado) hasta que pasen.
-5. Actualiza `docs/PROGRESS.md`, marca la tarea en `docs/PHASES.md`, y `docs/DECISIONS.md` / `README.md` si aplica.
-6. Resume qué hiciste, qué verificaste y qué queda para probar a mano.
+1. Read `docs/PROGRESS.md` and the active phase in `docs/PHASES.md`. Task: $ARGUMENTS if given; otherwise, the first `[ ]` of the active phase.
+2. Check `docs/DECISIONS.md` and `docs/EXTENDING.md` for whatever applies. If the task contradicts a decision, stop and ask.
+3. Implement it. Add unit tests for pure logic and a `check` in `scripts/e2e.sh` if it is a user flow.
+4. Run `make check` (and `make e2e` if you touched UI, clipboard, keyboard or pasting) until they pass.
+5. Update `docs/PROGRESS.md`, mark the task in `docs/PHASES.md`, and update `docs/DECISIONS.md` / `README.md` if applicable.
+6. Summarize what you did, what you verified and what is left to test by hand.

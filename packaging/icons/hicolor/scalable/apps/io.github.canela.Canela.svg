@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Canela: un portapapeles con una rama de canela (vista de frente, enrollada) en el papel. -->
+<!-- Canela: a clipboard with a cinnamon stick (seen from the end, rolled up) on the paper. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="tabla" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="board" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#c87941"/>
       <stop offset="1" stop-color="#8f4a22"/>
     </linearGradient>
   </defs>
   <rect x="16" y="18" width="96" height="104" rx="13" fill="#6b3516"/>
-  <rect x="16" y="16" width="96" height="103" rx="13" fill="url(#tabla)"/>
+  <rect x="16" y="16" width="96" height="103" rx="13" fill="url(#board)"/>
   <rect x="26" y="29" width="76" height="80" rx="6" fill="#fff5e6"/>
   <path d="M65 72 A5 5 0 0 1 75 72 A11 11 0 0 1 53 72 A17 17 0 0 1 87 72 A23 23 0 0 1 41 72" fill="none" stroke="#a5531f" stroke-width="7.5" stroke-linecap="round"/>
   <rect x="42" y="7" width="44" height="24" rx="8" fill="#5a2c12"/>

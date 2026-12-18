@@ -1,4 +1,4 @@
-//! Vigilancia del portapapeles (X11 vía GTK) y clasificación del contenido.
+//! Clipboard watching (X11 through GTK) and content classification.
 use crate::db::{self, Kind};
 use crate::ui::App;
 use gtk::prelude::*;
@@ -92,7 +92,7 @@ pub fn detect_kind(t: &str) -> Kind {
     }
 }
 
-/// Convierte #hex ↔ rgb() para la acción por defecto de los colores.
+/// Converts #hex ↔ rgb() for the default action of colors.
 pub fn convert_color(t: &str) -> Option<String> {
     let (r, g, b, a) = match hex_with_alpha(t.trim()) {
         Some(c) => c,
@@ -117,7 +117,7 @@ pub fn convert_color(t: &str) -> Option<String> {
     }
 }
 
-/// `#rgba` y `#rrggbbaa`, que `gdk::RGBA::parse` de GTK3 no entiende.
+/// `#rgba` and `#rrggbbaa`, which GTK3's `gdk::RGBA::parse` doesn't understand.
 fn hex_with_alpha(t: &str) -> Option<(u8, u8, u8, f64)> {
     let h = t.strip_prefix('#').filter(|h| h.is_ascii())?;
     let byte = |s: &str| u8::from_str_radix(s, 16).ok();
@@ -146,7 +146,7 @@ pub fn start(app: &Rc<App>) {
     let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
     let app = Rc::downgrade(app);
     clipboard.connect_local("owner-change", false, move |args| {
-        // ¿El dueño se fue (cerró la app o su ventana) en vez de llegar uno nuevo?
+        // Did the owner go away (the app or its window closed) instead of a new one arriving?
         let gone = args
             .get(1)
             .and_then(|v| v.get::<gdk::Event>().ok())
@@ -168,10 +168,11 @@ pub fn start(app: &Rc<App>) {
     });
 }
 
-/// 6.1: la app que tenía el portapapeles se cerró y se lo llevó (X11 no guarda nada solo).
-/// Si nadie lo recupera (el gestor de Cinnamon, csd-clipboard, recupera con todos sus formatos
-/// lo de las apps que lo piden), se restaura lo último del historial. No se toma la propiedad de
-/// todo lo que se copia: así no se pierden formatos ricos mientras la app sigue abierta (ADR-019).
+/// 6.1: the app that owned the clipboard closed and took it away (X11 keeps nothing by itself). If
+/// nobody recovers it (Cinnamon's manager, csd-clipboard, recovers, with all its formats, the
+/// content of the apps that ask for it), the latest history item is restored. We don't take
+/// ownership of everything that is copied: that way no rich formats are lost while the app is still
+/// open (ADR-019).
 fn owner_gone(app: &Rc<App>) {
     if !app.cfg.borrow().keep_clipboard || app.incognito.get() {
         return;
@@ -181,7 +182,7 @@ fn owner_gone(app: &Rc<App>) {
         let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
         clipboard.request_contents(&gdk::Atom::intern("TARGETS"), move |_, sd| {
             if sd.targets().is_some_and(|t| !t.is_empty()) {
-                crate::debug!("portapapeles: el dueño se fue, pero otro lo recuperó");
+                crate::debug!("clipboard: the owner went away, but another one recovered it");
                 return;
             }
             app.restore_latest();
@@ -189,7 +190,7 @@ fn owner_gone(app: &Rc<App>) {
     });
 }
 
-/// ¿La clase de la ventana activa (`WM_CLASS`, "instancia clase") es de una app excluida?
+/// Does the class of the active window (`WM_CLASS`, "instance class") belong to an excluded app?
 pub fn is_excluded(class: &str, excluded: &[String]) -> bool {
     let class = class.to_lowercase();
     excluded
@@ -199,19 +200,16 @@ pub fn is_excluded(class: &str, excluded: &[String]) -> bool {
 
 fn on_change(app: &Rc<App>) {
     if app.incognito.get() {
-        crate::debug!("portapapeles: cambio ignorado (incógnito)");
+        crate::debug!("clipboard: change ignored (incognito)");
         return;
     }
-    // Lista de exclusión (3.4): quien copia es la ventana activa en este momento.
+    // Exclusion list (3.4): whoever copies is the window that is active right now.
     let excluded = app.cfg.borrow().excluded_apps.clone();
     if !excluded.is_empty()
         && let Some(class) = crate::x11::active_window_class()
         && is_excluded(&class, &excluded)
     {
-        crate::debug!(
-            "portapapeles: cambio ignorado (app excluida: {})",
-            class.trim()
-        );
+        crate::debug!("clipboard: change ignored (excluded app: {})", class.trim());
         return;
     }
     let clipboard = gtk::Clipboard::get(&gdk::SELECTION_CLIPBOARD);
@@ -223,7 +221,7 @@ fn on_change(app: &Rc<App>) {
             .iter()
             .map(|a| a.name().to_string())
             .collect();
-        crate::debug!("portapapeles: owner-change, targets = {targets:?}");
+        crate::debug!("clipboard: owner-change, targets = {targets:?}");
         if targets.is_empty() {
             return;
         }
@@ -267,7 +265,8 @@ fn on_change(app: &Rc<App>) {
                 if text.trim().is_empty() || text.len() > app.cfg.borrow().max_text_bytes {
                     return;
                 }
-                // Lo que copiamos nosotros desde el selector de emoji/caracteres no va al historial.
+                // What we copy ourselves from the emoji/character picker doesn't go into the
+                // history.
                 if app.ignore_next.borrow_mut().take().as_deref() == Some(text) {
                     return;
                 }
@@ -279,15 +278,15 @@ fn on_change(app: &Rc<App>) {
 
 fn store(app: &Rc<App>, kind: Kind, content: &str, hash: &str) {
     crate::debug!(
-        "portapapeles: guardar {} ({} bytes)",
+        "clipboard: save {} ({} bytes)",
         kind.as_str(),
         content.len()
     );
-    // Si el hash ya existe solo se actualiza la fecha (el contenido vacío no se usa).
+    // If the hash already exists only the date is updated (the empty content is not used).
     let is_new = !app.db.exists(hash);
     if app.db.add(kind, content, hash).is_ok() {
         if is_new {
-            app.play_sound("message", crate::i18n::tr("Canela: copiado"));
+            app.play_sound("message", crate::i18n::tr("Canela: copied"));
         }
         app.db.prune(app.cfg.borrow().max_history);
         if app.window.is_visible() {
@@ -302,7 +301,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn colores() {
+    fn colors() {
         for t in [
             "#ff7800",
             "#abc",
@@ -311,7 +310,7 @@ mod tests {
             "rgb(1, 2, 3)",
             "hsla(10, 50%, 50%, 0.5)",
         ] {
-            assert!(is_color(t), "{t} debería ser color");
+            assert!(is_color(t), "{t} should be a color");
         }
         for t in [
             "#gg0000",
@@ -320,39 +319,39 @@ mod tests {
             "rgb(1, 2, 3",
             "#ff7800\n#000",
         ] {
-            assert!(!is_color(t), "{t} no debería ser color");
+            assert!(!is_color(t), "{t} should not be a color");
         }
     }
 
     #[test]
-    fn enlaces() {
+    fn links() {
         for t in [
             "https://github.com/x",
             "http://a.b",
-            "www.ejemplo.com",
+            "www.example.com",
             "mailto:a@b.c",
             "ftp://x.org",
         ] {
-            assert!(is_link(t), "{t} debería ser enlace");
+            assert!(is_link(t), "{t} should be a link");
         }
-        for t in ["https://a b", "http", "ver https://x.org", "github.com"] {
-            assert!(!is_link(t), "{t} no debería ser enlace");
+        for t in ["https://a b", "http", "see https://x.org", "github.com"] {
+            assert!(!is_link(t), "{t} should not be a link");
         }
     }
 
     #[test]
-    fn codigo() {
+    fn code() {
         assert!(is_code(
             "fn main() {\n    let x = 5;\n    println!(\"{}\", x);\n}"
         ));
         assert!(is_code("def f(x):\n    return x + 1\n"));
         assert!(is_code("let x = foo(); return x;"));
         assert!(!is_code("Hola, ¿cómo estás? Nos vemos mañana."));
-        assert!(!is_code("Lista:\n- pan\n- leche"));
+        assert!(!is_code("List:\n- bread\n- milk"));
     }
 
     #[test]
-    fn apps_excluidas() {
+    fn excluded_apps() {
         let ex = vec!["keepassxc".to_string(), "Bitwarden".to_string()];
         assert!(is_excluded("keepassxc keepassxc ", &ex));
         assert!(is_excluded("org.keepassxc.KeePassXC KeePassXC", &ex));
@@ -363,7 +362,7 @@ mod tests {
     }
 
     #[test]
-    fn tipo_detectado_por_prioridad() {
+    fn kind_detected_by_priority() {
         assert_eq!(detect_kind("#ff7800"), Kind::Color);
         assert_eq!(detect_kind("https://x.org"), Kind::Link);
         assert_eq!(detect_kind("const a = 1;\nexport default a;"), Kind::Code);
@@ -371,7 +370,7 @@ mod tests {
     }
 
     #[test]
-    fn convertir_color() {
+    fn converts_color() {
         assert_eq!(
             convert_color("#ff7800").as_deref(),
             Some("rgb(255, 120, 0)")
@@ -392,7 +391,7 @@ mod tests {
             convert_color("#ff7800ff").as_deref(),
             Some("rgb(255, 120, 0)")
         );
-        assert_eq!(convert_color("no es un color"), None);
+        assert_eq!(convert_color("not a color"), None);
         assert_eq!(convert_color("#ñañaña"), None);
     }
 }

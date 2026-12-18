@@ -1,81 +1,82 @@
-# Arquitectura
+# Architecture
 
-## Vista general
+## Overview
 
 ```
- Atajo de Cinnamon (Super+V)
-        │  ejecuta
+ Cinnamon shortcut (Super+V)
+        │  runs
         ▼
- canela --clipboard  ──D-Bus (GApplication, ~35 ms)──►  canela (proceso residente)
+ canela --clipboard  ──D-Bus (GApplication, ~35 ms)──►  canela (resident process)
                                                           │
           ┌───────────────────────────────────────────────┼───────────────────────────┐
           ▼                                               ▼                           ▼
-   clip.rs: escucha owner-change              ui/: ventana emergente          main.rs: acciones D-Bus
-   del portapapeles X11                       (3 pestañas en un Stack)        toggle/hide/incognito/...
+   clip.rs: listens to owner-change          ui/: popup window               main.rs: D-Bus actions
+   of the X11 clipboard                       (3 tabs in a Stack)             toggle/hide/incognito/...
           │                                               │
           ▼                                               ▼
-   db.rs (SQLite ~/.local/share/canela)        x11.rs: Ctrl+V simulado (XTest)
+   db.rs (SQLite ~/.local/share/canela)        x11.rs: simulated Ctrl+V (XTest)
 ```
 
-Un solo binario, dos papeles:
-- **Instancia primaria** (`canela` sin argumentos, lanzada por autostart): crea la ventana oculta al arrancar (para que abrirla sea instantáneo), vigila el portapapeles y mantiene la BD.
-- **Instancia remota** (`canela --emoji`, etc.): GApplication detecta que ya hay una primaria con el mismo `APP_ID`, le reenvía la línea de comandos por D-Bus y termina. La primaria la procesa en `handle()`.
+A single binary, two roles:
+- **Primary instance** (`canela` without arguments, launched by autostart): creates the hidden window at startup (so that opening it is instant), watches the clipboard and maintains the DB.
+- **Remote instance** (`canela --emoji`, etc.): GApplication detects that there is already a primary with the same `APP_ID`, forwards the command line to it over D-Bus and exits. The primary processes it in `handle()`.
 
-## Flujos
+## Flows
 
-### Captura del portapapeles (`clip.rs`)
-1. GTK emite `owner-change` en `CLIPBOARD` cuando otra app copia algo (XFixes).
-2. Si está en incógnito → nada.
-3. Se piden los `TARGETS` (async). Si incluye `x-kde-passwordManagerHint` y `ignore_secrets` → nada.
-4. Prioridad: `text/uri-list` o `x-special/gnome-copied-files` → **File** (solo URIs `file://`); `image/*` sin texto → **Image** (PNG en `images/`, hash de los píxeles); texto → `detect_kind` (Color › Link › Code › Text).
-5. Si el texto coincide con `ignore_next` (lo copió la propia app desde emoji/caracteres) → se descarta.
-6. `db.add` hace upsert por hash: si ya existía, solo sube la fecha (el elemento vuelve arriba). Luego `prune(max_history)`.
-7. Si la ventana está visible, se refresca en `idle`.
+### Clipboard capture (`clip.rs`)
+1. GTK emits `owner-change` on `CLIPBOARD` when another app copies something (XFixes).
+2. If in incognito → nothing.
+3. The `TARGETS` are requested (async). If they include `x-kde-passwordManagerHint` and `ignore_secrets` → nothing.
+4. Priority: `text/uri-list` or `x-special/gnome-copied-files` → **File** (only `file://` URIs); `image/*` without text → **Image** (PNG in `images/`, hash of the pixels); text → `detect_kind` (Color › Link › Code › Text).
+5. If the text matches `ignore_next` (the app itself copied it from emoji/characters) → it is discarded.
+6. `db.add` upserts by hash: if it already existed, only its date is bumped (the item goes back to the top). Then `prune(max_history)`.
+7. If the window is visible, it is refreshed on `idle`.
 
-### Abrir la ventana (`ui/mod.rs`)
-`toggle(mode)` → si ya está visible en ese modo, se oculta; si no, `show(mode)`: limpia la búsqueda, `set_mode` (pestaña + refresh) y `present()`:
-- calcula la posición (puntero o centro) y la ajusta al área de trabajo del monitor;
-- `move_` antes y después de mostrar (Muffin respeta la posición pedida);
-- `present_with_time(server_time)` + `_NET_ACTIVE_WINDOW` con fuente = pager, para que Muffin no bloquee el foco.
+### Opening the window (`ui/mod.rs`)
+`toggle(mode)` → if it is already visible in that mode, it hides; otherwise, `show(mode)`: clears the search, `set_mode` (tab + refresh) and `present()`:
+- computes the position (pointer or center) and fits it to the monitor's work area;
+- `move_` before and after showing (Muffin respects the requested position);
+- `present_with_time(server_time)` + `_NET_ACTIVE_WINDOW` with source = pager, so that Muffin doesn't block the focus.
 
-### Elegir un elemento
-`activate_clip / activate_emoji / activate_char` → poner el contenido en el portapapeles (la app pasa a ser dueña; el contenido sigue disponible mientras corra) → `finish(paste)`: oculta la ventana y, si `auto_paste`, tras `paste_delay_ms` llama a `x11::send_paste`, que mira la `WM_CLASS` de la ventana activa y manda Ctrl+V o, en las terminales, la combinación de `terminal_paste` (con Shift+Insert antes copia el texto a la selección primaria).
+### Choosing an item
+`activate_clip / activate_emoji / activate_char` → put the content on the clipboard (the app becomes the owner; the content stays available while it runs) → `finish(paste)`: hides the window and, if `auto_paste`, after `paste_delay_ms` calls `x11::send_paste`, which looks at the `WM_CLASS` of the active window and sends Ctrl+V or, in terminals, the `terminal_paste` combination (with Shift+Insert it first copies the text to the primary selection).
 
-Archivos: se publican con `x-special/gnome-copied-files` + `text/uri-list` + texto, para que Nemo los pegue como archivos.
+Files: they are published with `x-special/gnome-copied-files` + `text/uri-list` + text, so that Nemo pastes them as files.
 
-## Modelo de datos
+## Data model
 
 ```sql
 items(id, kind TEXT, content TEXT, hash TEXT UNIQUE, pinned INT, tag INT NULL, created INT /*ms*/)
 recents(kind TEXT /*'emoji'|'char'*/, value TEXT, used INT, PRIMARY KEY(kind, value))
+favorites(kind TEXT /*'emoji'*/, value TEXT, added INT, PRIMARY KEY(kind, value))
 ```
-- `content`: texto; para `file`, URIs separadas por `\n`; para `image`, ruta al PNG.
-- `hash`: FNV-1a 64 del contenido (`img-…` para imágenes). Deduplica.
-- `tag`: 0–8 (índice en `TAG_COLORS`), NULL = sin etiqueta.
-- Esquema versionado con `PRAGMA user_version` y la lista `MIGRATIONS` en `db.rs`.
-- Fijados y etiquetados no cuentan para `max_history` ni se borran con `--clear`.
+- `content`: text; for `file`, URIs separated by `\n`; for `image`, path to the PNG.
+- `hash`: FNV-1a 64 of the content (`img-…` for images). Deduplicates.
+- `tag`: 0–8 (index in `TAG_COLORS`), NULL = no tag.
+- Schema versioned with `PRAGMA user_version` and the `MIGRATIONS` list in `db.rs`.
+- Pinned and tagged items don't count towards `max_history` and are not deleted with `--clear`.
 
-## Estado y concurrencia
+## State and concurrency
 
-- Todo corre en el hilo principal de GTK. El estado vive en `Rc<App>` con `Cell/RefCell`.
-- Hilos extra: `chars::warm_up()` construye el índice de nombres Unicode (`OnceLock`) al arrancar, y el servicio del icono del panel (`ksni`), que manda las órdenes al hilo de GTK por `async_channel` (ADR-017).
-- Señales conectadas con referencias débiles (`weak!`) para evitar ciclos.
-- Si una tarea futura necesita trabajo pesado (p. ej. OCR de imágenes), hacerlo en un hilo y volver al hilo de GTK con `glib::MainContext::default().spawn_local` + `async_channel`, nunca tocando widgets desde otro hilo.
+- Everything runs on the GTK main thread. The state lives in `Rc<App>` with `Cell/RefCell`.
+- Extra threads: `chars::warm_up()` builds the Unicode name index (`OnceLock`) at startup, and the panel icon service (`ksni`), which sends commands to the GTK thread through `async_channel` (ADR-017).
+- Signals connected with weak references (`weak!`) to avoid cycles.
+- If a future task needs heavy work (e.g. OCR of images), do it in a thread and come back to the GTK thread with `glib::MainContext::default().spawn_local` + `async_channel`, never touching widgets from another thread.
 
-## Datos embebidos
+## Embedded data
 
-- `data/emoji.tsv` (≈270 KB, `include_str!`): `grupo · versión · emoji · tonos · etiqueta es · términos es+en+shortcodes · etiqueta en` (la última es opcional: sin ella, el nombre en inglés cae al español). Generado desde emojibase por `tools/gen_emoji.py`. `emoji_max_version` filtra los que la fuente del sistema aún no dibuja (Mint 22 → 15.1).
-- Nombres Unicode: crate `unicode_names2` (en inglés).
+- `data/emoji.tsv` (≈270 KB, `include_str!`): `group · version · emoji · tones · es label · es+en terms+shortcodes · en label` (the last one is optional: without it, the English name falls back to Spanish). Generated from emojibase by `tools/gen_emoji.py`. `emoji_max_version` filters out the ones the system font doesn't draw yet (Mint 22 → 15.1).
+- Unicode names: crate `unicode_names2` (in English).
 
-## Rendimiento medido (Xvfb, Ubuntu 24.04; sin volver a medir desde el Paso 0)
+## Measured performance (Xvfb, Ubuntu 24.04; not measured again since Step 0)
 
 | | |
 |---|---|
-| Binario instalado (`dist`: LTO completo, sin símbolos) | ~6 MB |
-| RAM residente | ~45 MB (12 MB anónima) |
-| `canela --clipboard` hasta la ventana | ~35 ms |
-| Tests unitarios | 26, < 0,2 s |
+| Installed binary (`dist`: full LTO, no symbols) | ~6 MB |
+| Resident RAM | ~45 MB (12 MB anonymous) |
+| `canela --clipboard` until the window shows | ~35 ms |
+| Unit tests | 26, < 0.2 s |
 
-## Dependencias
+## Dependencies
 
-`gtk 0.18` (GTK3), `gdkx11 0.18` (XID y hora del servidor X), `rusqlite` (SQLite embebido, `bundled`), `x11rb` (XTest, propiedades X), `unicode_names2`, `serde` + `toml`, `ksni` (icono del panel, sobre zbus con async-io) + `async-channel`.
+`gtk 0.18` (GTK3), `gdkx11 0.18` (XID and X server time), `rusqlite` (embedded SQLite, `bundled`), `x11rb` (XTest, X properties), `unicode_names2`, `serde` + `toml`, `ksni` (panel icon, on zbus with async-io) + `async-channel`.

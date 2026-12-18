@@ -1,27 +1,27 @@
-//! Acciones personalizadas del portapapeles (Fase 5): qué acciones aplican a un elemento y cómo
-//! queda su línea de comandos. Todo es puro (sin GTK) para poder probarlo; la ejecución está en
-//! `ui/clipboard.rs` (`run_action`), siempre con argumentos y nunca a través de un shell.
+//! Custom clipboard actions (Phase 5): which actions apply to an item and what their command line
+//! looks like. Everything is pure (no GTK) so it can be tested; they are run in `ui/clipboard.rs`
+//! (`run_action`), always with arguments and never through a shell.
 use crate::db::Kind;
 use crate::i18n::tr;
 use serde::{Deserialize, Serialize};
 
-/// Una acción de `[[actions]]` en config.toml.
+/// An action from `[[actions]]` in config.toml.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Action {
     pub name: String,
-    /// Tipos a los que aplica ("text", "code", "link", "color", "image", "file"); vacío = todos.
+    /// Kinds it applies to ("text", "code", "link", "color", "image", "file"); empty = all.
     pub kinds: Vec<String>,
-    /// Expresión regular opcional que el contenido tiene que cumplir.
+    /// Optional regular expression that the content has to match.
     pub matches: String,
-    /// Programa y argumentos. Variables: {text}, {text_url}, {path}, {uri}, {file}.
+    /// Program and arguments. Variables: {text}, {text_url}, {path}, {uri}, {file}.
     pub command: Vec<String>,
-    /// Si es la acción de Ctrl+Enter (reemplaza la acción por defecto del tipo).
+    /// Whether it is the Ctrl+Enter action (replaces the default action of the kind).
     pub default: bool,
-    /// Qué hacer con la salida: "" nada, "copy" copiarla, "paste" copiarla y pegarla,
-    /// "image" es un PNG que se copia y se pega.
+    /// What to do with the output: "" nothing, "copy" copies it, "paste" copies and pastes it,
+    /// "image" is a PNG that is copied and pasted.
     pub output: String,
-    /// Mandar el contenido por la entrada estándar en vez de como argumento.
+    /// Send the content through standard input instead of as an argument.
     pub stdin: bool,
 }
 
@@ -46,16 +46,16 @@ fn act(
     }
 }
 
-/// Nombres de las acciones de ejemplo, en español (se traducen al crearlas).
+/// Names of the sample actions, in English (translated when they are created).
 pub const DEFAULT_NAMES: [&str; 4] = [
-    "Buscar en la web",
-    "Abrir en el editor de texto",
-    "Formatear JSON",
-    "Código QR (pegarlo como imagen)",
+    "Search the web",
+    "Open in the text editor",
+    "Format JSON",
+    "QR code (paste it as an image)",
 ];
 
-/// Acciones de ejemplo (5.3). Las que necesitan un programa que no está instalado no se muestran.
-/// Sus nombres quedan en config.toml en el idioma activo al crearlas.
+/// Sample actions (5.3). Those that need a program that isn't installed are not shown. Their names
+/// stay in config.toml in the language active when they were created.
 pub fn defaults() -> Vec<Action> {
     let name = |i: usize| crate::i18n::tr(DEFAULT_NAMES[i]);
     vec![
@@ -87,7 +87,7 @@ pub fn defaults() -> Vec<Action> {
             true,
             "paste",
         ),
-        // El texto va por stdin: así un contenido que empiece por "-" no se lee como una opción.
+        // The text goes through stdin: that way content starting with "-" isn't read as an option.
         act(
             name(3),
             &["text", "link"],
@@ -99,7 +99,7 @@ pub fn defaults() -> Vec<Action> {
     ]
 }
 
-/// `%XX` → bytes (para rutas de URIs `file://`). Lo inválido se deja tal cual.
+/// `%XX` → bytes (for paths in `file://` URIs). Anything invalid is left as is.
 pub fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
@@ -120,7 +120,7 @@ pub fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Codifica para meter el texto en una URL (RFC 3986: solo quedan sin codificar A-Z a-z 0-9 - . _ ~).
+/// Encodes the text to put it in a URL (RFC 3986: only A-Z a-z 0-9 - . _ ~ stay unencoded).
 pub fn percent_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 3);
     for &c in s.as_bytes() {
@@ -133,7 +133,7 @@ pub fn percent_encode(s: &str) -> String {
     out
 }
 
-/// Valor de cada variable para un elemento. `None` = no tiene sentido para este tipo.
+/// Value of each variable for an item. `None` = makes no sense for this kind.
 pub fn variable(var: &str, kind: Kind, content: &str, file: Option<&str>) -> Option<String> {
     let first_uri = || {
         content
@@ -186,7 +186,7 @@ impl Action {
         self.command.iter().any(|a| a.contains(var))
     }
 
-    /// ¿Esta acción aplica a este elemento? (tipo, expresión regular y variables disponibles)
+    /// Does this action apply to this item? (kind, regular expression and available variables)
     pub fn applies(&self, kind: Kind, content: &str) -> bool {
         if self.command.is_empty() || self.name.trim().is_empty() {
             return false;
@@ -205,7 +205,7 @@ impl Action {
         if !self.matches.is_empty() {
             match regex_lite::Regex::new(&self.matches) {
                 Ok(re) if re.is_match(content) => {}
-                _ => return false, // no coincide, o la expresión es inválida
+                _ => return false, // no match, or the expression is invalid
             }
         }
         VARIABLES
@@ -213,8 +213,8 @@ impl Action {
             .all(|v| !self.uses(v) || variable(v, kind, content, Some("")).is_some())
     }
 
-    /// Línea de comandos con las variables reemplazadas. Cada argumento sigue siendo un argumento:
-    /// no pasa por un shell, así que un contenido con comillas, `;` o `$()` no se interpreta.
+    /// Command line with the variables replaced. Each argument is still one argument: it doesn't go
+    /// through a shell, so content with quotes, `;` or `$()` is not interpreted.
     pub fn expand(
         &self,
         kind: Kind,
@@ -228,7 +228,7 @@ impl Action {
                 for v in VARIABLES {
                     if a.contains(v) {
                         let val = variable(v, kind, content, file).ok_or_else(|| {
-                            crate::trf!("{} no aplica a un elemento de tipo {}", v, kind.label())
+                            crate::trf!("{} does not apply to an item of type {}", v, kind.label())
                         })?;
                         a = a.replace(v, &val);
                     }
@@ -238,7 +238,7 @@ impl Action {
             .collect()
     }
 
-    /// Lo que se manda por la entrada estándar (si `stdin`).
+    /// What is sent through standard input (if `stdin`).
     pub fn input(&self, kind: Kind, content: &str) -> Option<String> {
         self.stdin
             .then(|| variable("{text}", kind, content, None))
@@ -246,12 +246,12 @@ impl Action {
     }
 }
 
-/// Separa una línea de comando escrita a mano en programa y argumentos: espacios, comillas
-/// simples y dobles y `\\`, como en la terminal. Nada más es especial (`$`, `;`, `#`, `*`…), porque
-/// nunca pasa por un shell.
+/// Splits a hand-written command line into program and arguments: spaces, single and double quotes
+/// and `\\`, as in the terminal. Nothing else is special (`$`, `;`, `#`, `*`…), because it never
+/// goes through a shell.
 pub fn parse_command(line: &str) -> Result<Vec<String>, String> {
     let mut out = vec![];
-    let mut cur: Option<String> = None; // None = entre argumentos ("" entre comillas sí es uno)
+    let mut cur: Option<String> = None; // None = between arguments (a quoted "" is one)
     let mut quote: Option<char> = None;
     let mut chars = line.chars().peekable();
     while let Some(c) = chars.next() {
@@ -273,13 +273,13 @@ pub fn parse_command(line: &str) -> Result<Vec<String>, String> {
         }
     }
     if quote.is_some() {
-        return Err(tr("Falta cerrar una comilla en el comando.").into());
+        return Err(tr("A quote in the command is not closed.").into());
     }
     out.extend(cur);
     Ok(out)
 }
 
-/// Lo inverso de `parse_command`: una línea editable, con comillas solo donde hacen falta.
+/// The inverse of `parse_command`: an editable line, with quotes only where needed.
 pub fn format_command(command: &[String]) -> String {
     command
         .iter()
@@ -298,20 +298,20 @@ pub fn format_command(command: &[String]) -> String {
         .join(" ")
 }
 
-/// Comprueba una acción antes de guardarla; el error es para mostrarlo en el formulario.
+/// Checks an action before saving it; the error is meant to be shown in the form.
 pub fn validate(a: &Action) -> Result<(), String> {
     if a.name.trim().is_empty() {
-        return Err(tr("Escribe un nombre.").into());
+        return Err(tr("Enter a name.").into());
     }
     if a.command.first().is_none_or(|p| p.trim().is_empty()) {
-        return Err(tr("Escribe el comando.").into());
+        return Err(tr("Enter the command.").into());
     }
     if !a.matches.is_empty()
         && let Err(e) = regex_lite::Regex::new(&a.matches)
     {
-        return Err(crate::trf!("La expresión regular no es válida: {}", e));
+        return Err(crate::trf!("The regular expression is not valid: {}", e));
     }
-    // ¿Hay algún tipo elegido en el que se pueda mostrar? (p. ej. {path} no existe en un texto)
+    // Is there any chosen kind for which it can be shown? (e.g. {path} doesn't exist for a text)
     let any = Action {
         matches: String::new(),
         ..a.clone()
@@ -327,15 +327,14 @@ pub fn validate(a: &Action) -> Result<(), String> {
     .iter()
     .any(|(k, sample)| any.applies(*k, sample));
     if !possible {
-        return Err(tr(
-            "Nunca aparecería: ningún tipo marcado tiene los datos que usa el comando.",
-        )
-        .into());
+        return Err(
+            tr("It would never show up: no checked type has the data the command uses.").into(),
+        );
     }
     Ok(())
 }
 
-/// Acciones que aplican a un elemento, en el orden de la config.
+/// Actions that apply to an item, in config order.
 pub fn applicable<'a>(actions: &'a [Action], kind: Kind, content: &str) -> Vec<&'a Action> {
     actions
         .iter()
@@ -343,7 +342,7 @@ pub fn applicable<'a>(actions: &'a [Action], kind: Kind, content: &str) -> Vec<&
         .collect()
 }
 
-/// La acción de Ctrl+Enter para este elemento, si el usuario marcó alguna como `default`.
+/// The Ctrl+Enter action for this item, if the user marked one as `default`.
 pub fn default_for<'a>(actions: &'a [Action], kind: Kind, content: &str) -> Option<&'a Action> {
     actions
         .iter()
@@ -355,11 +354,11 @@ mod tests {
     use super::*;
 
     fn a(kinds: &[&str], matches: &str, command: &[&str]) -> Action {
-        act("Prueba", kinds, matches, command, false, "")
+        act("Test", kinds, matches, command, false, "")
     }
 
     #[test]
-    fn codifica_para_urls() {
+    fn encodes_for_urls() {
         assert_eq!(
             percent_encode("café con ñ & 100%"),
             "caf%C3%A9%20con%20%C3%B1%20%26%20100%25"
@@ -368,11 +367,15 @@ mod tests {
         assert_eq!(percent_decode("informe%20a%C3%B1o.txt"), "informe año.txt");
         assert_eq!(percent_decode("100%"), "100%");
         assert_eq!(percent_decode("%zz"), "%zz");
-        assert_eq!(percent_decode("%ñ1"), "%ñ1", "sin partir caracteres UTF-8");
+        assert_eq!(
+            percent_decode("%ñ1"),
+            "%ñ1",
+            "without splitting UTF-8 characters"
+        );
     }
 
     #[test]
-    fn linea_de_comando() {
+    fn command_line() {
         let p = |s: &str| parse_command(s).unwrap();
         assert_eq!(p("  wc   -c "), ["wc", "-c"]);
         assert_eq!(
@@ -382,14 +385,14 @@ mod tests {
         assert_eq!(
             p("echo #no $HOME ; *"),
             ["echo", "#no", "$HOME", ";", "*"],
-            "no es un shell"
+            "not a shell"
         );
         assert!(p("  ").is_empty());
-        assert!(parse_command("echo 'abierta").is_err());
+        assert!(parse_command("echo 'unclosed").is_err());
     }
 
     #[test]
-    fn comando_ida_y_vuelta() {
+    fn command_round_trip() {
         let mut all: Vec<Vec<String>> = defaults().into_iter().map(|a| a.command).collect();
         all.push(
             [
@@ -400,7 +403,7 @@ mod tests {
                 "c\\d",
                 "it's \"x\" \\",
                 "\\",
-                "dos\nlíneas",
+                "two\nlines",
             ]
             .map(String::from)
             .to_vec(),
@@ -415,18 +418,18 @@ mod tests {
     }
 
     #[test]
-    fn valida_antes_de_guardar() {
+    fn validates_before_saving() {
         for d in defaults() {
             assert_eq!(validate(&d), Ok(()), "{}", d.name);
         }
-        assert!(validate(&a(&["text"], "", &[])).is_err(), "sin comando");
+        assert!(validate(&a(&["text"], "", &[])).is_err(), "no command");
         assert!(
             validate(&a(&["text"], "([", &["echo"])).is_err(),
-            "expresión inválida"
+            "invalid expression"
         );
         assert!(
             validate(&a(&["text"], "", &["ls", "{path}"])).is_err(),
-            "un texto no tiene ruta"
+            "a text has no path"
         );
         assert!(validate(&a(&["text", "file"], "^z", &["ls", "{path}"])).is_ok());
         assert!(
@@ -439,27 +442,30 @@ mod tests {
     }
 
     #[test]
-    fn filtra_por_tipo_y_expresion() {
+    fn filters_by_kind_and_expression() {
         let x = a(&["text"], r"^\d+$", &["echo", "{text}"]);
         assert!(x.applies(Kind::Text, "12345"));
-        assert!(!x.applies(Kind::Text, "12a45"), "no cumple la expresión");
-        assert!(!x.applies(Kind::Code, "12345"), "otro tipo");
+        assert!(
+            !x.applies(Kind::Text, "12a45"),
+            "doesn't match the expression"
+        );
+        assert!(!x.applies(Kind::Code, "12345"), "another kind");
         assert!(
             a(&[], "", &["echo", "{text}"]).applies(Kind::Code, "x"),
-            "vacío = todos"
+            "empty = all"
         );
         assert!(
             !a(&[], "([", &["echo"]).applies(Kind::Text, "x"),
-            "expresión inválida: no aplica"
+            "invalid expression: doesn't apply"
         );
-        assert!(!a(&[], "", &[]).applies(Kind::Text, "x"), "sin comando");
+        assert!(!a(&[], "", &[]).applies(Kind::Text, "x"), "no command");
     }
 
     #[test]
-    fn variables_que_no_aplican() {
+    fn variables_that_do_not_apply() {
         assert!(
-            !a(&[], "", &["xdg-open", "{path}"]).applies(Kind::Text, "hola"),
-            "{{path}} solo archivos/imágenes"
+            !a(&[], "", &["xdg-open", "{path}"]).applies(Kind::Text, "hello"),
+            "{{path}} only for files/images"
         );
         assert!(a(&[], "", &["xdg-open", "{path}"]).applies(Kind::Image, "/tmp/x.png"));
         assert!(!a(&[], "", &["echo", "{text}"]).applies(Kind::Image, "/tmp/x.png"));
@@ -467,23 +473,23 @@ mod tests {
     }
 
     #[test]
-    fn reemplaza_variables_sin_shell() {
+    fn replaces_variables_without_a_shell() {
         let x = a(
             &[],
             "",
-            &["buscar", "https://e.com/?q={text_url}", "--", "{text}"],
+            &["search", "https://e.com/?q={text_url}", "--", "{text}"],
         );
         let argv = x.expand(Kind::Text, "a b; rm -rf ~ $(x)", None).unwrap();
         assert_eq!(
             argv[1],
             "https://e.com/?q=a%20b%3B%20rm%20-rf%20~%20%24%28x%29"
         );
-        assert_eq!(argv[3], "a b; rm -rf ~ $(x)", "un solo argumento, tal cual");
+        assert_eq!(argv[3], "a b; rm -rf ~ $(x)", "a single argument, as is");
         assert_eq!(argv.len(), 4);
     }
 
     #[test]
-    fn archivos_e_imagenes() {
+    fn files_and_images() {
         let uris = "file:///home/a/informe%20a%C3%B1o.txt\nfile:///home/a/b.md";
         assert_eq!(
             variable("{path}", Kind::File, uris, None).as_deref(),
@@ -498,8 +504,8 @@ mod tests {
             Some("/home/a/informe año.txt\n/home/a/b.md")
         );
         assert_eq!(
-            variable("{uri}", Kind::Image, "/tmp/mi img.png", None).as_deref(),
-            Some("file:///tmp/mi%20img.png")
+            variable("{uri}", Kind::Image, "/tmp/my img.png", None).as_deref(),
+            Some("file:///tmp/my%20img.png")
         );
         assert_eq!(
             variable("{uri}", Kind::Link, "www.x.org", None).as_deref(),
@@ -507,14 +513,14 @@ mod tests {
         );
         let x = a(&[], "", &["xed", "{file}"]);
         assert_eq!(
-            x.expand(Kind::Text, "hola", Some("/run/u/canela/t.txt"))
+            x.expand(Kind::Text, "hello", Some("/run/u/canela/t.txt"))
                 .unwrap()[1],
             "/run/u/canela/t.txt"
         );
     }
 
     #[test]
-    fn entrada_estandar() {
+    fn standard_input() {
         let mut x = a(&[], "", &["python3", "-m", "json.tool"]);
         x.stdin = true;
         assert_eq!(
@@ -523,29 +529,29 @@ mod tests {
         );
         assert!(
             !x.applies(Kind::Image, "/tmp/x.png"),
-            "una imagen no tiene texto que mandar"
+            "an image has no text to send"
         );
     }
 
     #[test]
-    fn accion_por_defecto() {
-        let mut uno = a(&["link"], "", &["echo"]);
-        uno.default = true;
-        let dos = a(&["text"], "", &["echo"]);
-        let v = vec![dos, uno];
+    fn default_action() {
+        let mut first = a(&["link"], "", &["echo"]);
+        first.default = true;
+        let second = a(&["text"], "", &["echo"]);
+        let v = vec![second, first];
         assert_eq!(
             default_for(&v, Kind::Link, "https://x.org").map(|a| a.kinds[0].as_str()),
             Some("link")
         );
         assert!(
-            default_for(&v, Kind::Text, "hola").is_none(),
-            "la de texto no está marcada"
+            default_for(&v, Kind::Text, "hello").is_none(),
+            "the text one isn't marked"
         );
-        assert_eq!(applicable(&v, Kind::Text, "hola").len(), 1);
+        assert_eq!(applicable(&v, Kind::Text, "hello").len(), 1);
     }
 
     #[test]
-    fn acciones_de_ejemplo_validas() {
+    fn sample_actions_are_valid() {
         let d = defaults();
         assert_eq!(d.len(), 4);
         assert!(
@@ -553,10 +559,13 @@ mod tests {
                 .all(|x| !x.command.is_empty() && !x.name.is_empty())
         );
         assert!(d[2].applies(Kind::Code, "{\n  \"a\": 1\n}"), "JSON");
-        assert!(!d[2].applies(Kind::Text, "hola"), "no es JSON");
+        assert!(!d[2].applies(Kind::Text, "hello"), "not JSON");
         assert!(
-            d[0].expand(Kind::Text, "hola mundo", None).unwrap()[1].ends_with("q=hola%20mundo")
+            d[0].expand(Kind::Text, "hello world", None).unwrap()[1].ends_with("q=hello%20world")
         );
-        assert!(d[3].stdin, "el QR va por stdin (nada de inyectar opciones)");
+        assert!(
+            d[3].stdin,
+            "the QR goes through stdin (no option injection)"
+        );
     }
 }

@@ -1,8 +1,8 @@
-//! Tema claro/oscuro: colores de etiqueta legibles en ambos y CSS de la ventana.
-//! Lo puro (contraste, elección de paleta, CSS) está separado para poder probarlo sin GTK.
+//! Light/dark theme: tag colors readable on both and CSS of the window.
+//! The pure part (contrast, palette choice, CSS) is separate so it can be tested without GTK.
 use super::*;
 
-/// Luminancia relativa (WCAG 2.1) de un color sRGB con componentes 0..1.
+/// Relative luminance (WCAG 2.1) of an sRGB color with components 0..1.
 pub(crate) fn luminance((r, g, b): (f64, f64, f64)) -> f64 {
     let ch = |v: f64| {
         if v <= 0.03928 {
@@ -14,7 +14,7 @@ pub(crate) fn luminance((r, g, b): (f64, f64, f64)) -> f64 {
     0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
 }
 
-/// Relación de contraste WCAG (1..21). Solo la usan los tests (y scripts/themes/contrast.py).
+/// WCAG contrast ratio (1..21). Only the tests use it (and scripts/themes/contrast.py).
 #[cfg(test)]
 pub(crate) fn contrast(a: (f64, f64, f64), b: (f64, f64, f64)) -> f64 {
     let (la, lb) = (luminance(a), luminance(b));
@@ -27,18 +27,18 @@ pub(crate) fn hex(h: &str) -> (f64, f64, f64) {
     (v(0), v(1), v(2))
 }
 
-/// ¿El fondo de la lista es oscuro? (Mint-Y-Dark ≈ 0,03; Mint-L-Dark ≈ 0,05; temas claros > 0,9)
+/// Is the list background dark? (Mint-Y-Dark ≈ 0.03; Mint-L-Dark ≈ 0.05; light themes > 0.9)
 pub(crate) fn is_dark(base: (f64, f64, f64)) -> bool {
     luminance(base) < 0.18
 }
 
-/// Color de la etiqueta `i` para un fondo claro u oscuro.
+/// Color of tag `i` for a light or dark background.
 pub(crate) fn tag_color(i: usize, dark: bool) -> &'static str {
     let (_, light, darkc) = TAG_COLORS[i];
     if dark { darkc } else { light }
 }
 
-/// CSS completo de la ventana: el fijo más los colores de etiqueta de la paleta que toca.
+/// Complete CSS of the window: the fixed part plus the tag colors of the matching palette.
 pub(crate) fn css(dark: bool) -> String {
     let mut s = String::from(CSS);
     for i in 0..TAG_COLORS.len() {
@@ -51,7 +51,7 @@ pub(crate) fn css(dark: bool) -> String {
 }
 
 impl App {
-    /// Lee el fondo de la lista del tema actual y aplica el CSS con la paleta adecuada.
+    /// Reads the list background of the current theme and applies the CSS with the right palette.
     pub(super) fn apply_theme_css(&self) {
         let ctx = self.list.style_context();
         let base = ctx
@@ -61,10 +61,10 @@ impl App {
         let dark = is_dark(base);
         self.dark.set(dark);
         let _ = self.css.load_from_data(css(dark).as_bytes());
-        crate::debug!("tema: fondo {base:?}, oscuro = {dark}");
+        crate::debug!("theme: background {base:?}, dark = {dark}");
     }
 
-    /// Volver a aplicar el CSS cuando el usuario cambia de tema con Canela abierta.
+    /// Applies the CSS again when the user switches themes with Canela open.
     pub(super) fn watch_theme(self: &Rc<Self>) {
         let Some(settings) = gtk::Settings::default() else {
             return;
@@ -73,7 +73,7 @@ impl App {
             let w = Rc::downgrade(self);
             settings.connect_notify_local(Some(prop), move |_, _| {
                 let w = w.clone();
-                // El estilo nuevo se resuelve después de la notificación.
+                // The new style is resolved after the notification.
                 glib::idle_add_local_once(move || {
                     if let Some(app) = w.upgrade() {
                         app.apply_theme_css();
@@ -89,40 +89,41 @@ impl App {
 mod tests {
     use super::*;
 
-    // Fondos de lista reales: Mint-Y / Mint-L-Darker (blanco), Mint-X, Mint-Y-Dark, Mint-L-Dark, Adwaita-dark.
-    const CLAROS: [&str; 2] = ["#ffffff", "#f7f7f7"];
-    const OSCUROS: [&str; 3] = ["#2e2e33", "#404040", "#2d2d2d"];
+    // Real list backgrounds: Mint-Y / Mint-L-Darker (white), Mint-X, Mint-Y-Dark, Mint-L-Dark,
+    // Adwaita-dark.
+    const LIGHT: [&str; 2] = ["#ffffff", "#f7f7f7"];
+    const DARK: [&str; 3] = ["#2e2e33", "#404040", "#2d2d2d"];
 
     #[test]
-    fn contraste_wcag() {
+    fn wcag_contrast() {
         assert!((contrast(hex("#000000"), hex("#ffffff")) - 21.0).abs() < 0.01);
         assert!((contrast(hex("#777777"), hex("#777777")) - 1.0).abs() < 0.01);
     }
 
     #[test]
-    fn detecta_temas_oscuros() {
-        for b in CLAROS {
+    fn detects_dark_themes() {
+        for b in LIGHT {
             assert!(!is_dark(hex(b)), "{b}");
         }
-        for b in OSCUROS {
+        for b in DARK {
             assert!(is_dark(hex(b)), "{b}");
         }
     }
 
     #[test]
-    fn etiquetas_legibles_en_claro_y_oscuro() {
+    fn tags_readable_on_light_and_dark() {
         for (i, (name, _, _)) in TAG_COLORS.iter().enumerate() {
-            for (bases, dark) in [(&CLAROS[..], false), (&OSCUROS[..], true)] {
+            for (bases, dark) in [(&LIGHT[..], false), (&DARK[..], true)] {
                 for b in bases {
                     let c = contrast(hex(tag_color(i, dark)), hex(b));
-                    assert!(c >= 3.0, "{name} sobre {b}: {c:.2}:1 (mín. 3:1)");
+                    assert!(c >= 3.0, "{name} on {b}: {c:.2}:1 (min. 3:1)");
                 }
             }
         }
     }
 
     #[test]
-    fn css_trae_las_nueve_etiquetas() {
+    fn css_has_the_nine_tags() {
         let s = css(true);
         for i in 0..TAG_COLORS.len() {
             assert!(s.contains(&format!(".tag-{i} {{ color: {};", tag_color(i, true))));

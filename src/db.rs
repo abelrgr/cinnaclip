@@ -1,4 +1,4 @@
-//! Almacenamiento SQLite: historial del portapapeles y recientes (emoji / caracteres).
+//! SQLite storage: clipboard history and recents (emoji / characters).
 use crate::i18n::tr;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
@@ -13,7 +13,7 @@ pub enum Kind {
     File,
 }
 
-/// Orden en que Ctrl+Tab recorre los tipos (None = todos).
+/// Order in which Ctrl+Tab cycles through the kinds (None = all).
 pub const KIND_CYCLE: [Option<Kind>; 7] = [
     None,
     Some(Kind::Text),
@@ -47,18 +47,19 @@ impl Kind {
     }
     pub fn label(self) -> &'static str {
         match self {
-            Kind::Text => tr("Texto"),
-            Kind::Code => tr("Código"),
-            Kind::Link => tr("Enlace"),
+            Kind::Text => tr("Text"),
+            Kind::Code => tr("Code"),
+            Kind::Link => tr("Link"),
             Kind::Color => tr("Color"),
-            Kind::Image => tr("Imagen"),
-            Kind::File => tr("Archivo"),
+            Kind::Image => tr("Image"),
+            Kind::File => tr("File"),
         }
     }
     pub fn icon(self) -> &'static str {
         match self {
             Kind::Text => "text-x-generic-symbolic",
-            // text-x-script-symbolic no existe en Mint-Y ni Adwaita: GTK caía a un icono de color.
+            // text-x-script-symbolic doesn't exist in Mint-Y or Adwaita: GTK fell back to a color
+            // icon.
             Kind::Code => "utilities-terminal-symbolic",
             Kind::Link => "insert-link-symbolic",
             Kind::Color => "applications-graphics-symbolic",
@@ -78,11 +79,10 @@ pub struct Item {
     pub created: i64,
 }
 
-/// Los fijados, al principio; dentro de cada grupo se respeta el orden (por fecha), así que al
-/// quitar el fijado el elemento vuelve a su sitio. `Db::list` no lo hace: `restore_latest` necesita
-/// lo último copiado.
+/// Pinned items first; within each group the order (by date) is kept, so an item goes back to its
+/// place when unpinned. `Db::list` doesn't do this: `restore_latest` needs the last thing copied.
 pub fn pinned_first(items: &mut [Item]) {
-    items.sort_by_key(|i| !i.pinned); // estable
+    items.sort_by_key(|i| !i.pinned); // stable
 }
 
 #[derive(Default, Clone)]
@@ -105,7 +105,7 @@ pub fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
-/// FNV-1a de 64 bits: hash estable entre versiones, suficiente para deduplicar.
+/// 64-bit FNV-1a: a hash that is stable across versions, good enough for deduplication.
 pub fn hash(bytes: &[u8]) -> String {
     let mut h: u64 = 0xcbf29ce484222325;
     for b in bytes {
@@ -115,11 +115,11 @@ pub fn hash(bytes: &[u8]) -> String {
     format!("{h:016x}")
 }
 
-/// Migraciones del esquema, en orden. `PRAGMA user_version` guarda cuántas se aplicaron.
-/// NUNCA edites ni reordenes una publicada: agrega una nueva al final (ver EXTENDING, receta 7).
-/// La 1 usa `IF NOT EXISTS` porque las BD de la 0.1.0 ya tienen estas tablas con `user_version = 0`.
+/// Schema migrations, in order. `PRAGMA user_version` stores how many have been applied. NEVER edit
+/// or reorder a published one: add a new one at the end (see EXTENDING, recipe 7). Number 1 uses
+/// `IF NOT EXISTS` because 0.1.0 databases already have these tables with `user_version = 0`.
 const MIGRATIONS: &[&str] = &[
-    // 1 — esquema inicial (0.1.0)
+    // 1 — initial schema (0.1.0)
     "CREATE TABLE IF NOT EXISTS items(
         id INTEGER PRIMARY KEY,
         kind TEXT NOT NULL,
@@ -134,7 +134,7 @@ const MIGRATIONS: &[&str] = &[
         value TEXT NOT NULL,
         used INTEGER NOT NULL,
         PRIMARY KEY(kind, value));",
-    // 2 — emoji (y en el futuro caracteres) favoritos, en el orden en que se marcaron (6.7)
+    // 2 — favorite emoji (and characters in the future), in the order they were marked (6.7)
     "CREATE TABLE IF NOT EXISTS favorites(
         kind TEXT NOT NULL,
         value TEXT NOT NULL,
@@ -142,7 +142,7 @@ const MIGRATIONS: &[&str] = &[
         PRIMARY KEY(kind, value));",
 ];
 
-/// `~/.local/share/canela` (o `canela-dev` en compilaciones debug).
+/// `~/.local/share/canela` (or `canela-dev` in debug builds).
 pub fn data_dir() -> PathBuf {
     gtk::glib::user_data_dir().join(crate::DIR_NAME)
 }
@@ -154,7 +154,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
         tx.execute_batch(sql)?;
         tx.pragma_update(None, "user_version", i + 1)?;
         tx.commit()?;
-        crate::debug!("BD: migración {} aplicada", i + 1);
+        crate::debug!("DB: migration {} applied", i + 1);
     }
     Ok(())
 }
@@ -164,7 +164,8 @@ impl Db {
         Self::open_at(&data_dir())
     }
 
-    /// Abre (o crea) `history.db` y la carpeta `images/` dentro de `dir`. Los tests usan una carpeta temporal.
+    /// Opens (or creates) `history.db` and the `images/` folder inside `dir`. Tests use a temporary
+    /// folder.
     pub fn open_at(dir: &Path) -> rusqlite::Result<Db> {
         let images_dir = dir.join("images");
         let _ = std::fs::create_dir_all(&images_dir);
@@ -174,7 +175,7 @@ impl Db {
         Ok(Db { conn, images_dir })
     }
 
-    /// Inserta o, si ya existe (mismo hash), lo sube al principio. Devuelve el id.
+    /// Inserts it or, if it already exists (same hash), moves it to the top. Returns the id.
     pub fn add(&self, kind: Kind, content: &str, hash: &str) -> rusqlite::Result<i64> {
         self.conn.execute(
             "INSERT INTO items(kind, content, hash, created) VALUES(?1, ?2, ?3, ?4)
@@ -278,7 +279,7 @@ impl Db {
         let _ = self.conn.execute("DELETE FROM items WHERE id = ?1", [id]);
     }
 
-    /// `all = false` conserva los fijados y los etiquetados.
+    /// `all = false` keeps pinned and tagged items.
     pub fn clear(&self, all: bool) {
         let cond = if all {
             "1=1"
@@ -291,7 +292,7 @@ impl Db {
             .execute(&format!("DELETE FROM items WHERE {cond}"), []);
     }
 
-    /// Borra los más antiguos que excedan `max` (sin tocar fijados/etiquetados).
+    /// Deletes the oldest items beyond `max` (leaving pinned/tagged ones alone).
     pub fn prune(&self, max: u32) {
         let cond = format!(
             "pinned = 0 AND tag IS NULL AND id NOT IN (SELECT id FROM items WHERE pinned = 0 AND tag IS NULL ORDER BY created DESC LIMIT {max})"
@@ -315,7 +316,7 @@ impl Db {
         );
     }
 
-    /// Marca o desmarca un favorito. Devuelve si quedó marcado.
+    /// Marks or unmarks a favorite. Returns whether it ended up marked.
     pub fn toggle_favorite(&self, kind: &str, value: &str) -> bool {
         let removed = self
             .conn
@@ -334,7 +335,7 @@ impl Db {
         true
     }
 
-    /// Favoritos, en el orden en que se marcaron.
+    /// Favorites, in the order they were marked.
     pub fn favorites(&self, kind: &str) -> Vec<String> {
         let Ok(mut stmt) = self
             .conn
@@ -365,7 +366,7 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};
 
-    /// Carpeta temporal propia de cada test (se borra al terminar).
+    /// Temporary folder of its own for each test (deleted at the end).
     struct TmpDir(PathBuf);
     impl TmpDir {
         fn new() -> Self {
@@ -390,14 +391,14 @@ mod tests {
     }
 
     #[test]
-    fn hash_estable() {
+    fn stable_hash() {
         assert_eq!(hash(b""), "cbf29ce484222325");
         assert_eq!(hash(b"a"), hash(b"a"));
         assert_ne!(hash(b"a"), hash(b"b"));
     }
 
     #[test]
-    fn migraciones_idempotentes() {
+    fn idempotent_migrations() {
         let d = TmpDir::new();
         drop(Db::open_at(&d.0).unwrap());
         let db = Db::open_at(&d.0).unwrap();
@@ -410,15 +411,15 @@ mod tests {
     }
 
     #[test]
-    fn migra_bd_de_la_0_1_0() {
+    fn migrates_db_from_0_1_0() {
         let d = TmpDir::new();
         std::fs::create_dir_all(&d.0).unwrap();
         {
-            // Esquema 0.1.0: mismas tablas, sin user_version.
+            // 0.1.0 schema: same tables, no user_version.
             let c = Connection::open(d.0.join("history.db")).unwrap();
             c.execute_batch(MIGRATIONS[0]).unwrap();
             c.execute(
-                "INSERT INTO items(kind, content, hash, created) VALUES('text', 'viejo', 'h', 1)",
+                "INSERT INTO items(kind, content, hash, created) VALUES('text', 'old', 'h', 1)",
                 [],
             )
             .unwrap();
@@ -426,38 +427,38 @@ mod tests {
         let db = Db::open_at(&d.0).unwrap();
         let items = db.list(&Filter::default(), 10);
         assert_eq!(items.len(), 1);
-        assert_eq!(items[0].content, "viejo");
+        assert_eq!(items[0].content, "old");
     }
 
     #[test]
-    fn deduplica_y_sube_al_principio() {
+    fn deduplicates_and_moves_to_the_top() {
         let d = TmpDir::new();
         let db = Db::open_at(&d.0).unwrap();
-        let a = add(&db, Kind::Text, "uno");
-        add(&db, Kind::Text, "dos");
+        let a = add(&db, Kind::Text, "one");
+        add(&db, Kind::Text, "two");
         std::thread::sleep(std::time::Duration::from_millis(5));
-        assert_eq!(add(&db, Kind::Text, "uno"), a);
+        assert_eq!(add(&db, Kind::Text, "one"), a);
         let items = db.list(&Filter::default(), 10);
         assert_eq!(items.len(), 2);
-        assert_eq!(items[0].content, "uno");
-        assert!(db.exists(&hash(b"dos")));
+        assert_eq!(items[0].content, "one");
+        assert!(db.exists(&hash(b"two")));
     }
 
     #[test]
-    fn busqueda_y_filtros() {
+    fn search_and_filters() {
         let d = TmpDir::new();
         let db = Db::open_at(&d.0).unwrap();
         let link = add(&db, Kind::Link, "https://x.org/100%_real");
-        add(&db, Kind::Text, "hola mundo");
-        db.add(Kind::Image, "/tmp/hola.png", "img-1").unwrap();
+        add(&db, Kind::Text, "hello world");
+        db.add(Kind::Image, "/tmp/hello.png", "img-1").unwrap();
         let q = |f: Filter| db.list(&f, 10).len();
         assert_eq!(
             q(Filter {
-                query: "hola".into(),
+                query: "hello".into(),
                 ..Default::default()
             }),
             1,
-            "las imágenes no se buscan por ruta"
+            "images are not searched by path"
         );
         assert_eq!(
             q(Filter {
@@ -465,7 +466,7 @@ mod tests {
                 ..Default::default()
             }),
             1,
-            "% y _ son literales"
+            "% and _ are literal"
         );
         assert_eq!(
             q(Filter {
@@ -507,11 +508,11 @@ mod tests {
     }
 
     #[test]
-    fn limpiar_conserva_fijados_y_etiquetados() {
+    fn clear_keeps_pinned_and_tagged() {
         let d = TmpDir::new();
         let db = Db::open_at(&d.0).unwrap();
-        let p = add(&db, Kind::Text, "fijado");
-        let t = add(&db, Kind::Text, "etiquetado");
+        let p = add(&db, Kind::Text, "pinned");
+        let t = add(&db, Kind::Text, "tagged");
         add(&db, Kind::Text, "normal");
         db.set_pinned(p, true);
         db.set_tag(t, Some(0));
@@ -522,7 +523,7 @@ mod tests {
     }
 
     #[test]
-    fn borrar_imagen_borra_el_archivo() {
+    fn deleting_an_image_deletes_the_file() {
         let d = TmpDir::new();
         let db = Db::open_at(&d.0).unwrap();
         let png = db.images_dir.join("x.png");
@@ -536,7 +537,7 @@ mod tests {
     }
 
     #[test]
-    fn fijados_primero_y_de_vuelta_a_su_sitio() {
+    fn pinned_first_and_back_to_their_place() {
         let d = TmpDir::new();
         let db = Db::open_at(&d.0).unwrap();
         let ids: Vec<i64> = (0..4)
@@ -560,17 +561,17 @@ mod tests {
         assert_eq!(
             db.list(&Filter::default(), 1)[0].content,
             "t3",
-            "lo último copiado"
+            "the last thing copied"
         );
         db.set_pinned(ids[1], false);
         assert_eq!(order(), ["t0", "t3", "t2", "t1"]);
     }
 
     #[test]
-    fn prune_respeta_fijados() {
+    fn prune_keeps_pinned() {
         let d = TmpDir::new();
         let db = Db::open_at(&d.0).unwrap();
-        let p = add(&db, Kind::Text, "fijado");
+        let p = add(&db, Kind::Text, "pinned");
         db.set_pinned(p, true);
         for i in 0..10 {
             add(&db, Kind::Text, &format!("t{i}"));
@@ -582,7 +583,7 @@ mod tests {
     }
 
     #[test]
-    fn recientes_ordenados_y_limitados() {
+    fn recents_sorted_and_limited() {
         let d = TmpDir::new();
         let db = Db::open_at(&d.0).unwrap();
         for i in 0..70 {
@@ -595,7 +596,7 @@ mod tests {
     }
 
     #[test]
-    fn favoritos() {
+    fn favorites() {
         let d = TmpDir::new();
         let db = Db::open_at(&d.0).unwrap();
         assert!(db.toggle_favorite("emoji", "🌮"));
@@ -604,24 +605,24 @@ mod tests {
         assert_eq!(
             db.favorites("emoji"),
             vec!["🌮", "❤️"],
-            "en el orden en que se marcaron"
+            "in the order they were marked"
         );
         assert!(
             !db.toggle_favorite("emoji", "🌮"),
-            "segunda vez: se desmarca"
+            "second time: it is unmarked"
         );
         assert_eq!(db.favorites("emoji"), vec!["❤️"]);
         assert_eq!(db.favorites("char"), vec!["→"]);
-        // Sobrevive a volver a abrir (migración 2 aplicada una sola vez).
+        // Survives reopening (migration 2 applied only once).
         drop(db);
         assert_eq!(Db::open_at(&d.0).unwrap().favorites("emoji"), vec!["❤️"]);
     }
 
     #[test]
-    fn kind_ida_y_vuelta() {
+    fn kind_round_trip() {
         for k in KIND_CYCLE.iter().flatten() {
             assert_eq!(Kind::parse(k.as_str()), *k);
         }
-        assert_eq!(Kind::parse("desconocido"), Kind::Text);
+        assert_eq!(Kind::parse("unknown"), Kind::Text);
     }
 }

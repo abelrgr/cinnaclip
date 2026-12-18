@@ -1,8 +1,8 @@
-//! Teclado: todos los atajos dentro de la ventana.
+//! Keyboard: all the shortcuts inside the window.
 use super::*;
 
 impl App {
-    // ---------------- Teclado ----------------
+    // ---------------- Keyboard ----------------
 
     pub(super) fn on_key_release(self: &Rc<Self>, ev: &gdk::EventKey) -> glib::Propagation {
         use gdk::keys::constants as k;
@@ -32,8 +32,9 @@ impl App {
         let shift = st.contains(gdk::ModifierType::SHIFT_MASK);
         let alt = st.contains(gdk::ModifierType::MOD1_MASK);
 
-        // Con el foco dentro de un menú (popover del elemento o ☰), las teclas son del menú:
-        // si no, Enter activaría la fila en vez del botón y nunca se podría elegir con el teclado.
+        // With the focus inside a menu (item popover or ☰), the keys belong to the menu: otherwise,
+        // Enter would activate the row instead of the button and you could never choose by
+        // keyboard.
         if self
             .window
             .focused_widget()
@@ -81,8 +82,8 @@ impl App {
         }
 
         let enter = key == k::Return || key == k::KP_Enter || key == k::ISO_Enter;
-        // 6.4: en el portapapeles, Espacio mantenido = vista previa (si no se está escribiendo una
-        // búsqueda: con el buscador vacío un espacio no sirve de nada).
+        // 6.4: in the clipboard, holding Space = preview (if no search is being typed: with the
+        // search box empty a space is useless).
         if mode == Mode::Clipboard
             && key == k::space
             && !ctrl
@@ -100,7 +101,7 @@ impl App {
                 Mode::Clipboard => {
                     if let Some(i) = self.selected_index() {
                         if shift && enter {
-                            self.activate_plain(i); // 6.2: Shift+Enter, como texto plano
+                            self.activate_plain(i); // 6.2: Shift+Enter, as plain text
                         } else {
                             self.activate_clip(i, ctrl);
                         }
@@ -122,7 +123,7 @@ impl App {
 
         match mode {
             Mode::Clipboard => {
-                // Tecla Menú o Shift+F10: menú del elemento seleccionado (como el clic derecho).
+                // Menu key or Shift+F10: menu of the selected item (like right click).
                 if key == k::Menu || (shift && key == k::F10) {
                     if let Some(row) = self.list.selected_row() {
                         self.show_row_menu(&row);
@@ -156,7 +157,7 @@ impl App {
                     return Stop;
                 }
                 if ctrl && (key == k::t || key == k::T) {
-                    // Filtra por etiqueta: ninguna → roja → … → gris → ninguna
+                    // Filters by tag: none → red → … → gray → none
                     let next = match self.filter_tag.get() {
                         None => Some(0),
                         Some(t) if (t as usize) + 1 < TAG_COLORS.len() => Some(t + 1),
@@ -227,7 +228,7 @@ impl App {
             }
         }
 
-        // Escribir con el foco en la lista lo manda al buscador.
+        // Typing with the focus on the list sends it to the search box.
         if !in_search && !ctrl && !alt {
             if key == k::BackSpace {
                 self.search.grab_focus_without_selecting();

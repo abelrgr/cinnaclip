@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Copia un texto como lo hacen KeePassXC y otros gestores de contraseñas: además del texto,
-ofrece el target `x-kde-passwordManagerHint` con el valor "secret". Sirve al portapapeles hasta
-que otro lo reemplaza o pasan unos segundos.
+"""Copies a text the way KeePassXC and other password managers do: besides the text, it offers
+the `x-kde-passwordManagerHint` target with the value "secret". Serves the clipboard until
+someone else replaces it or a few seconds go by.
 
-Uso: copy-secret.py TEXTO [--no-hint]     (--no-hint: control, copia el texto sin la pista)
+Usage: copy-secret.py TEXT [--no-hint]     (--no-hint: control, copies the text without the hint)
 """
 import sys
 
@@ -19,8 +19,8 @@ hint = "--no-hint" not in sys.argv[2:]
 CLIPBOARD = Gdk.Atom.intern("CLIPBOARD", False)
 HINT = Gdk.Atom.intern("x-kde-passwordManagerHint", False)
 
-# Gtk.Clipboard.set_with_data no está expuesta a Python: se usa la API de selecciones
-# con un widget invisible como dueño del portapapeles.
+# Gtk.Clipboard.set_with_data is not exposed to Python: use the selections API with an
+# invisible widget as the clipboard owner.
 owner = Gtk.Invisible()
 owner.realize()
 for name in ("UTF8_STRING", "text/plain;charset=utf-8", "text/plain", "STRING"):
@@ -39,6 +39,6 @@ def on_get(_widget, selection, info, _time):
 owner.connect("selection-get", on_get)
 owner.connect("selection-clear-event", lambda *_: Gtk.main_quit())
 if not Gtk.selection_owner_set(owner, CLIPBOARD, Gdk.CURRENT_TIME):
-    sys.exit("no se pudo tomar el portapapeles")
+    sys.exit("could not take the clipboard")
 GLib.timeout_add_seconds(5, Gtk.main_quit)
 Gtk.main()

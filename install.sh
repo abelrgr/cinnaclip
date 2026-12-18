@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Instalador de Canela para Linux Mint / Cinnamon (instala solo para tu usuario, sin root
-# salvo para dependencias que falten).
+# Canela installer for Linux Mint / Cinnamon (installs only for your user, without root
+# except for missing dependencies).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -8,78 +8,82 @@ APP_ID="io.github.canela.Canela"
 PREFIX="$HOME/.local"
 BIN="$PREFIX/bin/canela"
 
-echo "==> Canela: instalación"
+echo "==> Canela: installation"
 if [ "${XDG_SESSION_TYPE:-x11}" = "wayland" ]; then
-  echo "AVISO: sesión Wayland detectada. Canela está pensado para Cinnamon en X11 (el modo"
-  echo "       por defecto de Mint). En Wayland funcionará por XWayland con limitaciones."
+  echo "WARNING: Wayland session detected. Canela is designed for Cinnamon on X11 (Mint's"
+  echo "         default). On Wayland it will run through XWayland with limitations."
 fi
 
-# 1) Binario: siempre se compila desde el código (release), para no instalar un binario viejo.
-echo "==> Compilando desde el código fuente"
+# 1) Binary: always built from source (release), so that an old binary is never installed.
+echo "==> Building from source"
 missing=()
 for p in build-essential pkg-config libgtk-3-dev; do
   dpkg -s "$p" >/dev/null 2>&1 || missing+=("$p")
 done
 if [ ${#missing[@]} -gt 0 ]; then
-  echo "    Faltan paquetes: ${missing[*]}"
+  echo "    Missing packages: ${missing[*]}"
   sudo apt-get install -y "${missing[@]}"
 fi
 if ! command -v cargo >/dev/null 2>&1; then
-  echo "    Falta Rust. Instálalo con:  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
-  echo "    y vuelve a ejecutar ./install.sh"
+  echo "    Rust is missing. Install it with:  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+  echo "    and run ./install.sh again"
   exit 1
 fi
-cargo build --profile dist   # release con LTO completo (Cargo.toml)
+cargo build --profile dist   # release with full LTO (Cargo.toml)
 SRC=./target/dist/canela
 
-# Fuente de emoji a color (viene con Mint, pero por si acaso).
+# Color emoji font (comes with Mint, but just in case).
 dpkg -s fonts-noto-color-emoji >/dev/null 2>&1 || sudo apt-get install -y fonts-noto-color-emoji || true
 
 pkill -x canela 2>/dev/null || true
 install -Dm755 "$SRC" "$BIN"
-echo "==> Instalado en $BIN"
+echo "==> Installed at $BIN"
 
-# Icono (tema hicolor del usuario). El touch hace que las apps abiertas vuelvan a leer la carpeta.
+# Icon (user's hicolor theme). The touch makes open apps read the folder again.
 ICONS="$PREFIX/share/icons/hicolor"
 (cd packaging/icons/hicolor && find . -name '*.svg' -exec install -Dm644 {} "$ICONS/{}" \;)
 touch "$PREFIX/share/icons" "$ICONS"
 if [ -f "$ICONS/icon-theme.cache" ]; then gtk-update-icon-cache -qtf "$ICONS" || true; fi
 
-# 2) Entrada de menú (también la usa el sistema para las notificaciones).
+# 2) Menu entry (the system also uses it for notifications).
 install -d "$PREFIX/share/applications"
 cat > "$PREFIX/share/applications/$APP_ID.desktop" <<DESK
 [Desktop Entry]
 Type=Application
 Name=Canela
-GenericName=Portapapeles y emoji
-Comment=Historial del portapapeles, selector de emoji y mapa de caracteres
+GenericName=Clipboard and emoji
+GenericName[es]=Portapapeles y emoji
+Comment=Clipboard history, emoji picker and character map
+Comment[es]=Historial del portapapeles, selector de emoji y mapa de caracteres
 Exec=$BIN --clipboard
 Icon=$APP_ID
 Categories=Utility;
-Keywords=clipboard;portapapeles;emoji;unicode;caracteres;
+Keywords=clipboard;emoji;unicode;characters;
+Keywords[es]=clipboard;portapapeles;emoji;unicode;caracteres;
 StartupNotify=false
 DESK
 
-# 3) Arranque automático al iniciar sesión.
+# 3) Autostart at login.
 install -d "$HOME/.config/autostart"
 cat > "$HOME/.config/autostart/canela.desktop" <<DESK
 [Desktop Entry]
 Type=Application
 Name=Canela
-Comment=Gestor de portapapeles
+Comment=Clipboard manager
+Comment[es]=Gestor de portapapeles
 Exec=$BIN
 Icon=$APP_ID
 X-GNOME-Autostart-enabled=true
 NoDisplay=true
 DESK
 
-# 4) Atajos de teclado de Cinnamon.
-echo "==> Atajos de teclado:"
-"$BIN" --setup-shortcuts "$BIN" || true   # no pisa atajos que ya existan: avisa
+# 4) Cinnamon keyboard shortcuts.
+echo "==> Keyboard shortcuts:"
+"$BIN" --setup-shortcuts "$BIN" || true   # doesn't overwrite existing shortcuts: it reports them
 
-# 5) Arrancar ahora.
+# 5) Start now.
 nohup "$BIN" >/dev/null 2>&1 &
 disown || true
 echo
-echo "Listo. Canela ya está corriendo en segundo plano."
-echo "Prueba Super+V. Los atajos se cambian en Configuración del sistema → Teclado → Atajos → Personalizados."
+echo "Done. Canela is now running in the background."
+echo "Try Super+V. Change the shortcuts in System Settings → Keyboard → Shortcuts → Custom Shortcuts."
