@@ -361,8 +361,8 @@ const ES: &[(&str, &str)] = &[
     ("Could not run “{}”", "No se pudo ejecutar «{}»"),
     // ui/emoji_page.rs
     (
-        "{}  {}{}   ·   Enter: copy and paste · Ctrl+S: {}",
-        "{}  {}{}   ·   Enter: copiar y pegar · Ctrl+S: {}",
+        "{}  {}{}   ·   Enter: copy and paste · Ctrl+S: {} · right click: more",
+        "{}  {}{}   ·   Enter: copiar y pegar · Ctrl+S: {} · clic derecho: más",
     ),
     ("remove from favorites", "quitar de favoritos"),
     ("favorite", "favorito"),
@@ -374,8 +374,35 @@ const ES: &[(&str, &str)] = &[
     ("No recent emoji yet", "Aún no hay emoji recientes"),
     // ui/chars_page.rs
     (
-        "{}   {}   {}   ·   Ctrl+Enter: copy code",
-        "{}   {}   {}   ·   Ctrl+Enter: copiar código",
+        "{}   {}   {}{}   ·   Ctrl+Enter: copy code · Ctrl+S: {} · right click: more",
+        "{}   {}   {}{}   ·   Ctrl+Enter: copiar código · Ctrl+S: {} · clic derecho: más",
+    ),
+    ("Favorites", "Favoritos"),
+    (
+        "No favorites: Ctrl+S on a character to add it",
+        "Sin favoritos: Ctrl+S sobre un carácter para agregarlo",
+    ),
+    ("Paste  ·  Enter", "Pegar  ·  Enter"),
+    ("Copy without pasting", "Copiar sin pegar"),
+    ("Paste in this skin tone", "Pegar con este tono de piel"),
+    (
+        "Add to favorites  ·  Ctrl+S",
+        "Agregar a favoritos  ·  Ctrl+S",
+    ),
+    (
+        "Remove from favorites  ·  Ctrl+S",
+        "Quitar de favoritos  ·  Ctrl+S",
+    ),
+    ("Remove from recent", "Quitar de recientes"),
+    ("Paste its name", "Pegar su nombre"),
+    ("Paste its code (U+…)", "Pegar su código (U+…)"),
+    (
+        "Paste its code (U+…)  ·  Ctrl+Enter",
+        "Pegar su código (U+…)  ·  Ctrl+Enter",
+    ),
+    (
+        "Preview  ·  hold Space",
+        "Vista previa  ·  mantener Espacio",
     ),
     (
         "No recent characters yet",

@@ -7,9 +7,19 @@
 - **Active phase:** 7 — Distribution (Phase 1 with manual tests pending; Phases 2 to 6 done)
 - **Next task:** none active: use it, collect problems, and 7.7 (Abel) when there is some history. Pending by hand: 1.1, 1.2, 1.5 (live theme change), 1.6 (`make memlog`) and the welcome of 2.3; see the log
 - **Version:** 0.1.2
-- `make check`: ✅ (96 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb-test`: ✅ (12 checks in a clean Ubuntu 24.04)
+- `make check`: ✅ (97 tests) · `make e2e`: ✅ (84 checks + 2 at 2× scale, Linux Mint 22 with Cinnamon, in Xvfb) · `make deb-test`: ✅ (12 checks in a clean Ubuntu 24.04)
 
 ## Log
+
+### 2026-12-21 — Right-click menu on emoji and characters
+**Done**
+- Menu on emoji and characters (`show_emoji_menu`, `show_char_menu`; shared helpers `item_menu`, `menu_entry`, `open_menu` in `ui/mod.rs`), favorite characters (row 1 of the block list: `CHARS_FAVORITES`), `Db::remove_recent`, and "Preview" in the history menu.
+- The FlowBox has no window of its own: the right click goes through a `GestureMultiPress` kept in `App::gestures`.
+
+- `make check` 97 tests; `make e2e` 144 checks, 13 of them new; `make themes` AA.
+
+**Problems**
+- Abel's system is now Linux Mint 27 (Ubuntu 26.04 base). The upgrade removed `libgtk-3-dev` (nothing links until `make setup`), and PyGObject now loads GTK 4 unless told: the test helpers must call `gi.require_version` for Gtk and Gdk (`scripts/e2e/rich.py` didn't for Gdk).
 
 ### 2026-12-18 — Release 0.1.2
 **Done**
@@ -28,8 +38,7 @@
 - The HTML of copied text is saved and pasted with Enter; Shift+Enter pastes without it. Option `keep_formatting` in Preferences, "with formatting" in the list, and its entry in the item menu.
 - `make e2e`: 8 new checks with `scripts/e2e/rich.py`. Also checked with real Firefox and Chrome in Xvfb: bold, links, tables and accents arrive, even after closing the app they were copied from.
 
-**Manual checks pending**
-- Pasting into LibreOffice or OnlyOffice.
+- Pasting with formatting into OnlyOffice: checked by Abel. LibreOffice not tried.
 
 ### 2026-12-18 — Web page
 **Done**

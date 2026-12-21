@@ -90,7 +90,7 @@ impl App {
         let favs = self.db.favorites("emoji");
         let text = match sel.and_then(|i| shown.get(i)) {
             Some(e) => trf!(
-                "{}  {}{}   ·   Enter: copy and paste · Ctrl+S: {}",
+                "{}  {}{}   ·   Enter: copy and paste · Ctrl+S: {} · right click: more",
                 e.with_tone(self.cfg.borrow().skin_tone),
                 e.label(),
                 if favs.iter().any(|f| f == e.base) {
@@ -117,11 +117,90 @@ impl App {
         let Some(e) = self.emoji_shown.borrow().get(index).copied() else {
             return;
         };
-        let text = e.with_tone(self.cfg.borrow().skin_tone).to_string();
-        *self.ignore_next.borrow_mut() = Some(text.clone());
-        Self::clipboard().set_text(&text);
+        self.use_emoji(e, e.with_tone(self.cfg.borrow().skin_tone), true);
+    }
+
+    /// Copies `text` (the emoji, in one of its tones), adds it to the recents and, if `paste`,
+    /// pastes it.
+    fn use_emoji(self: &Rc<Self>, e: &Emoji, text: &str, paste: bool) {
         self.db.add_recent("emoji", e.base);
-        self.finish(true);
+        self.put_text(text, paste);
+    }
+
+    /// Copies a text produced by the app itself (it doesn't enter the history) and closes; if
+    /// `paste`, it pastes it too.
+    pub(super) fn put_text(&self, text: &str, paste: bool) {
+        *self.ignore_next.borrow_mut() = Some(text.to_string());
+        Self::clipboard().set_text(text);
+        self.finish(paste);
+    }
+
+    /// Menu of an emoji (right click, Menu key, Shift+F10).
+    pub(super) fn show_emoji_menu(self: &Rc<Self>, child: &gtk::FlowBoxChild) {
+        let index = child.index() as usize;
+        let Some(e) = self.emoji_shown.borrow().get(index).copied() else {
+            return;
+        };
+        let text = e.with_tone(self.cfg.borrow().skin_tone);
+        crate::debug!("menu: emoji {text}");
+        let (pop, vb) = item_menu(child);
+        let w = Rc::downgrade(self);
+        let entry = |label: &str, f: fn(&Rc<App>, &'static Emoji, &'static str)| {
+            let w = w.clone();
+            menu_entry(&vb, &pop, label, move || {
+                if let Some(app) = w.upgrade() {
+                    f(&app, e, text);
+                }
+            })
+        };
+        entry(tr("Paste  ·  Enter"), |app, e, t| {
+            app.use_emoji(e, t, true)
+        });
+        entry(tr("Copy without pasting"), |app, e, t| {
+            app.use_emoji(e, t, false)
+        });
+        // The other skin tones, for this emoji only (the general one doesn't change).
+        if e.skins.len() == 5 {
+            let tones = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+            for t in 0..=5u8 {
+                let b = gtk::Button::with_label(e.with_tone(t));
+                b.set_relief(gtk::ReliefStyle::None);
+                b.set_tooltip_text(Some(tr("Paste in this skin tone")));
+                let w = w.clone();
+                let p = pop.clone();
+                b.connect_clicked(move |_| {
+                    p.popdown();
+                    if let Some(app) = w.upgrade() {
+                        app.use_emoji(e, e.with_tone(t), true);
+                    }
+                });
+                tones.pack_start(&b, false, false, 0);
+            }
+            vb.pack_start(&tones, false, false, 0);
+        }
+        let fav = self.db.favorites("emoji").iter().any(|f| f == e.base);
+        entry(
+            if fav {
+                tr("Remove from favorites  ·  Ctrl+S")
+            } else {
+                tr("Add to favorites  ·  Ctrl+S")
+            },
+            |app, _, _| app.toggle_favorite_emoji(),
+        );
+        if self.db.recents("emoji").iter().any(|r| r == e.base) {
+            entry(tr("Remove from recent"), |app, e, _| {
+                app.db.remove_recent("emoji", e.base);
+                app.refresh_emoji();
+            });
+        }
+        entry(tr("Paste its name"), |app, e, _| {
+            app.put_text(e.label(), true)
+        });
+        entry(tr("Paste its code (U+…)"), |app, _, t| {
+            let code: Vec<String> = t.chars().map(chars::codepoint).collect();
+            app.put_text(&code.join(" "), true)
+        });
+        open_menu(&pop, &vb);
     }
 
     /// Ctrl+S in the emoji tab: mark or unmark the selected one as a favorite (6.7).

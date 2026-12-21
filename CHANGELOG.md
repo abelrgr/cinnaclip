@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Right click on emoji and characters:** a menu to paste or copy without pasting, add to or remove from favorites, remove from the recent ones and paste the name or the code (U+…). On emoji with skin tones, it pastes one in another tone without changing the general one. Also with the Menu key or Shift+F10.
+- **Favorite characters:** Ctrl+S or the menu, and the new "Favorites" entry of the block list.
+- **Preview in the history menu:** the large preview, until now only with Space held, is also in the item's menu; any key closes it.
+
 ## 0.1.2
 
 - **Text formatting:** the history now keeps bold, links, tables and the rest of the formatting, and Enter pastes with it. Shift+Enter pastes only the text. It can be turned off in Preferences → “Keep text formatting”. What was copied before updating stays as plain text.

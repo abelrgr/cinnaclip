@@ -37,6 +37,8 @@ case "$BIN" in
   *) DB="$XDG_DATA_HOME/cinnaclip/history.db"; CFG="$XDG_CONFIG_HOME/cinnaclip/config.toml" ;;
 esac
 
+# First emoji of the grid, from the corner of the window (right click in the emoji menu test).
+EMOJI_X=40 EMOJI_Y=150
 fails=0
 ok()   { echo "  ✓ $1"; }
 fail() { echo "  ✗ $1"; fails=$((fails + 1)); }
@@ -195,6 +197,29 @@ check "Ctrl+S marks the emoji as a favorite (6.7)" "$(sqlite3 "$DB" "select grou
 xdotool key ctrl+s; sleep 0.3
 check "Ctrl+S again removes it" "$(sqlite3 "$DB" "select count(*) from favorites")" "0"
 xdotool key ctrl+s; sleep 0.2; xdotool key Escape Escape; sleep 0.3
+# Emoji menu: Menu key on the selected one; the focus starts on "Paste", Tab goes to "Copy without
+# pasting".
+copy "before the menu"
+"$BIN" --emoji; sleep 0.6
+xdotool type --delay 20 "taco"; sleep 0.5; xdotool key Down; sleep 0.2; xdotool key Menu; sleep 0.5
+shot 04b-emoji-menu
+check "Menu key: emoji menu" "$(grep -c 'menu: emoji 🌮' "$OUT/daemon.log")" "1"
+xdotool key Tab Return; sleep 0.6
+check "menu: copy without pasting" "$(clip)|$(xdotool search --onlyvisible --name '^CinnaClip$' | wc -l)" "🌮|0"
+# Right click on the first emoji of a search: menu, and the tone row for one that has tones.
+"$BIN" --emoji; sleep 0.6
+xdotool type --delay 20 "thumbs up"; sleep 0.6
+EW=$(xdotool search --onlyvisible --name '^CinnaClip$' | head -1)
+eval "$(xdotool getwindowgeometry --shell "$EW")"
+xdotool mousemove $((X + EMOJI_X)) $((Y + EMOJI_Y)) click 3; sleep 0.5; shot 04c-emoji-tones
+check "right click: emoji menu" "$(grep -c 'menu: emoji 👍' "$OUT/daemon.log")" "1"
+# Paste, Copy, then the six tones: the third one is the first light tone.
+xdotool key Tab Tab Tab Return; sleep 0.6
+check "menu: paste in another skin tone (only this time)" "$(clip)|$(grep '^skin_tone' "$CFG")" "👍🏻|skin_tone = 0"
+"$BIN" --emoji; sleep 0.6; xdotool type --delay 20 "thumbs up"; sleep 0.5; xdotool key Down Menu; sleep 0.4
+xdotool key Tab Tab Tab Tab Tab Tab Tab Tab Return; sleep 0.4
+check "menu: add to favorites" "$(sqlite3 "$DB" "select count(*) from favorites where kind = 'emoji' and value = '👍'")" "1"
+xdotool key Escape Escape; sleep 0.3
 
 echo "Characters"
 "$BIN" --chars; sleep 0.7; shot 05-characters
@@ -207,12 +232,34 @@ eval "$(xdotool getwindowgeometry --shell "$CW")"
 xdotool mousemove $((X + 100)) $((Y + 112)) click 1; sleep 0.8; shot 05b-blocks
 check "click on the block list: the window stays open" "$(xdotool search --onlyvisible --name '^CinnaClip$' | grep -c "^$CW$")" "1"
 xdotool key Down Return; sleep 0.5; shot 05c-chosen-block
-check "choosing a block with the keyboard" "$(grep -c 'characters: block 3' "$OUT/daemon.log")" "1"
+check "choosing a block with the keyboard" "$(grep -c 'characters: block 4' "$OUT/daemon.log")" "1"
 check "and also after the list closes" "$(xdotool search --onlyvisible --name '^CinnaClip$' | grep -c "^$CW$")" "1"
 xdotool key Escape; sleep 0.3
 # Fixed row with the last 5 characters used: Ctrl+1 is the latest (→, from U+2192).
 "$BIN" --chars; sleep 0.7; xdotool key ctrl+1; sleep 0.5
 check "Ctrl+1 copies the last character used" "$(clip)" "→"
+# Favorite characters: Ctrl+S, and the "Favorites" row of the block list shows them.
+"$BIN" --chars; sleep 0.7
+xdotool type --delay 20 "u+20ac"; sleep 0.5; xdotool key Down ctrl+s; sleep 0.3
+check "Ctrl+S marks the character as a favorite" "$(sqlite3 "$DB" "select group_concat(value) from favorites where kind = 'char'")" "€"
+xdotool key Escape Escape; sleep 0.3
+"$BIN" --chars; sleep 0.7
+eval "$(xdotool getwindowgeometry --shell "$CW")"
+xdotool mousemove $((X + 100)) $((Y + 112)) click 1; sleep 0.8
+xdotool key Home Down Return; sleep 0.5; shot 05d-favorite-chars
+check "the Favorites row shows them" "$(grep -c 'characters: block 1' "$OUT/daemon.log")" "1"
+xdotool key Down Return; sleep 0.5
+check "and pastes from there" "$(clip)" "€"
+# Character menu (Menu key): Paste, Copy, Favorite, Remove from recent, Name, Code.
+"$BIN" --chars; sleep 0.7
+xdotool type --delay 20 "u+20ac"; sleep 0.5; xdotool key Down Menu; sleep 0.5; shot 05e-char-menu
+check "Menu key: character menu" "$(grep -c 'menu: character U+20AC' "$OUT/daemon.log")" "1"
+xdotool key Tab Tab Tab Tab Return; sleep 0.6
+check "menu: paste its name" "$(clip)" "EURO SIGN"
+"$BIN" --chars; sleep 0.7
+xdotool type --delay 20 "u+20ac"; sleep 0.5; xdotool key Down Menu; sleep 0.4; xdotool key Tab Tab Tab Return; sleep 0.4
+check "menu: remove from recent" "$(sqlite3 "$DB" "select count(*) from recents where kind = 'char' and value = '€'")" "0"
+xdotool key Escape Escape; sleep 0.3
 
 echo "Automatic pasting"
 copy "pasted ok"

@@ -75,9 +75,9 @@ Uninstall: `./uninstall.sh` (or `./uninstall.sh --purge` to delete the history t
 - Pastes automatically into the previous window (Ctrl+V; in terminals, the combination you choose: Ctrl+Shift+V, Shift+Insert or Ctrl+V).
 - Ignores what password managers mark as secret.
 
-**Emoji**: the whole Unicode set with names and search **in Spanish and English** (also without accents: "corazon" → ❤️; the ones you use most move up), skin tone, recent ones and **favorites** (Ctrl+S).
+**Emoji**: the whole Unicode set with names and search **in Spanish and English** (also without accents: "corazon" → ❤️; the ones you use most move up), skin tone, recent ones and **favorites** (Ctrl+S). Right click on an emoji: paste it in another skin tone just this once, copy it without pasting, remove it from the recent ones, or paste its name or code.
 
-**Characters**: Unicode blocks, search by name (`arrow`, `euro`) or code (`U+2192`, `0x20AC`), copy the character or its code. The **last 5 used** are always at hand in a row at the top (click or Ctrl+1…5); the full list of recent ones is under "Recent".
+**Characters**: Unicode blocks, search by name (`arrow`, `euro`) or code (`U+2192`, `0x20AC`), copy the character or its code, and **favorites** (Ctrl+S or right click). The **last 5 used** are always at hand in a row at the top (click or Ctrl+1…5); the full list of recent ones is under "Recent".
 
 **Language**: English or Spanish (`language = "auto"` follows the system language). Change it in Preferences → General; it applies when CinnaClip restarts ("Restart CinnaClip" button or `cinnaclip --restart`).
 
@@ -102,7 +102,7 @@ CinnaClip puts its icon in the Cinnamon panel: a **click** opens the history; th
 | Ctrl+Enter | Default action · in characters: copy the U+XXXX code |
 | ↑ ↓ PgUp PgDn | Move |
 | Ctrl+1 … Ctrl+0 | Jump to item 1–10 |
-| Ctrl+S | Pin / unpin · in emoji: favorite (★) |
+| Ctrl+S | Pin / unpin · in emoji and characters: favorite (★) |
 | Ctrl+` (or Ctrl+º / Ctrl+\\) | Change tag (with Shift, backwards) |
 | Ctrl+T | Filter by tag |
 | Ctrl+Tab / Ctrl+Shift+Tab | Filter by type |
@@ -110,7 +110,7 @@ CinnaClip puts its icon in the Cinnamon panel: a **click** opens the history; th
 | Del | Delete (Shift+Del for pinned/tagged items) |
 | Alt+1/2/3 · Ctrl+PgUp/PgDn | Switch tab |
 | Esc | Clear search / close |
-| Right click · Menu · Shift+F10 | Item menu (with your actions) |
+| Right click · Menu · Shift+F10 | Item menu: your actions and preview; in emoji and characters, favorites, skin tone, remove from recent, paste the name or code |
 
 ## Custom actions
 

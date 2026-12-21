@@ -74,6 +74,7 @@ make emoji-data   # regenerates data/emoji.tsv from emojibase
 - **gtk-rs 0.18 API:** event handlers return `glib::Propagation` (not `Inhibit`). `Clipboard::connect_owner_change` doesn't exist: `connect_local("owner-change", …)` is used.
 - **Signals:** use the `weak!(self, app, |args| body)` macro (in `ui/mod.rs`) to avoid creating `Rc` cycles. If the signal must return a value (`Propagation`), connect by hand with `Rc::downgrade`.
 - **Methods in `ui` submodules**: if another submodule calls them, mark them `pub(super)`.
+- **Right click on a FlowBox** (emoji, characters): it has no window of its own and gets no button events; a `gtk::GestureMultiPress`, kept alive in `App::gestures`.
 - **Never open modal dialogs or a `gtk::Menu`** in the window: they steal the focus and the window hides (`hide_on_focus_out`). Use `gtk::Popover`.
 - **Closing the window:** use `leave()` (it returns the focus to the source window, ADR-029) and not `hide()`, unless the user went to another window.
 - **Pasting with XTest:** the events have pauses of ~8 ms and a flush between each one; in a burst GTK ignores them (verified). Don't remove them.

@@ -1,6 +1,12 @@
 //! Characters tab: Unicode blocks, search by name/code.
 use super::*;
 
+/// Rows of the block list before the blocks: recent and favorites.
+pub(super) const CHARS_RECENT: usize = 0;
+pub(super) const CHARS_FAVORITES: usize = 1;
+/// Row of `chars::BLOCKS[0]` in the block list.
+pub(super) const FIRST_BLOCK: usize = 2;
+
 /// How many recent characters are always shown, in the top row (Ctrl+1…5).
 pub(super) const RECENT_CHARS: usize = 5;
 
@@ -57,14 +63,11 @@ impl App {
         let list: Vec<char> = if !q.trim().is_empty() {
             chars::search(&q, 400)
         } else {
+            let saved = |v: Vec<String>| v.iter().filter_map(|s| s.chars().next()).collect();
             match self.char_block.get() {
-                0 => self
-                    .db
-                    .recents("char")
-                    .iter()
-                    .filter_map(|s| s.chars().next())
-                    .collect(),
-                i => chars::block_chars(i - 1),
+                CHARS_RECENT => saved(self.db.recents("char")),
+                CHARS_FAVORITES => saved(self.db.favorites("char")),
+                i => chars::block_chars(i - FIRST_BLOCK),
             }
         };
         Self::fill_flow(
@@ -151,14 +154,24 @@ impl App {
             .selected_children()
             .first()
             .map(|c| c.index() as usize);
+        let fav = |c: &char| self.db.favorites("char").contains(&c.to_string());
         let text = match sel.and_then(|i| shown.get(i)) {
             Some(c) => trf!(
-                "{}   {}   {}   ·   Ctrl+Enter: copy code",
+                "{}   {}   {}{}   ·   Ctrl+Enter: copy code · Ctrl+S: {} · right click: more",
                 c,
                 chars::codepoint(*c),
-                chars::name(*c).unwrap_or_default()
+                chars::name(*c).unwrap_or_default(),
+                if fav(c) { "  ★" } else { "" },
+                if fav(c) {
+                    tr("remove from favorites")
+                } else {
+                    tr("favorite")
+                },
             ),
             None if !self.search.text().is_empty() => tr("No results").into(),
+            None if self.char_block.get() == CHARS_FAVORITES => {
+                tr("No favorites: Ctrl+S on a character to add it").into()
+            }
             None => tr("No recent characters yet").into(),
         };
         self.char_info.set_text(&text);
@@ -173,14 +186,85 @@ impl App {
 
     /// Copies the character (or its code), adds it to the recents and pastes.
     fn use_char(self: &Rc<Self>, c: char, codepoint: bool) {
+        self.use_char_with(c, codepoint, true);
+    }
+
+    fn use_char_with(self: &Rc<Self>, c: char, codepoint: bool, paste: bool) {
         let text = if codepoint {
             chars::codepoint(c)
         } else {
             c.to_string()
         };
-        *self.ignore_next.borrow_mut() = Some(text.clone());
-        Self::clipboard().set_text(&text);
         self.db.add_recent("char", &c.to_string());
-        self.finish(true);
+        self.put_text(&text, paste);
+    }
+
+    fn selected_char(&self) -> Option<char> {
+        let i = self.char_flow.selected_children().first()?.index() as usize;
+        self.char_shown.borrow().get(i).copied()
+    }
+
+    /// Ctrl+S in the characters tab: mark or unmark the selected one as a favorite.
+    pub(super) fn toggle_favorite_char(self: &Rc<Self>) {
+        let Some(c) = self.selected_char() else {
+            return;
+        };
+        self.db.toggle_favorite("char", &c.to_string());
+        if self.char_block.get() == CHARS_FAVORITES && self.search.text().is_empty() {
+            self.refresh_chars(); // in the favorites view, the removed one disappears
+        } else {
+            self.update_char_info();
+        }
+    }
+
+    /// Menu of a character (right click, Menu key, Shift+F10).
+    pub(super) fn show_char_menu(self: &Rc<Self>, child: &gtk::FlowBoxChild) {
+        let Some(c) = self
+            .char_shown
+            .borrow()
+            .get(child.index() as usize)
+            .copied()
+        else {
+            return;
+        };
+        crate::debug!("menu: character {}", chars::codepoint(c));
+        let (pop, vb) = item_menu(child);
+        let w = Rc::downgrade(self);
+        let entry = |label: &str, f: fn(&Rc<App>, char)| {
+            let w = w.clone();
+            menu_entry(&vb, &pop, label, move || {
+                if let Some(app) = w.upgrade() {
+                    f(&app, c);
+                }
+            })
+        };
+        entry(tr("Paste  ·  Enter"), |app, c| app.use_char(c, false));
+        entry(tr("Copy without pasting"), |app, c| {
+            app.use_char_with(c, false, false)
+        });
+        let s = c.to_string();
+        entry(
+            if self.db.favorites("char").contains(&s) {
+                tr("Remove from favorites  ·  Ctrl+S")
+            } else {
+                tr("Add to favorites  ·  Ctrl+S")
+            },
+            |app, _| app.toggle_favorite_char(),
+        );
+        if self.db.recents("char").contains(&s) {
+            entry(tr("Remove from recent"), |app, c| {
+                app.db.remove_recent("char", &c.to_string());
+                app.refresh_chars();
+            });
+        }
+        if chars::name(c).is_some() {
+            entry(tr("Paste its name"), |app, c| {
+                app.put_text(&chars::name(c).unwrap_or_default(), true)
+            });
+        }
+        entry(tr("Paste its code (U+…)  ·  Ctrl+Enter"), |app, c| {
+            app.use_char(c, true)
+        });
+        open_menu(&pop, &vb);
     }
 }

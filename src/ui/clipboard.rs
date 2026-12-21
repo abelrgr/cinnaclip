@@ -443,6 +443,17 @@ impl App {
                 }
             });
         }
+        if item.kind != Kind::File {
+            let b = button(tr("Preview  ·  hold Space"));
+            let w = Rc::downgrade(self);
+            let p = pop.clone();
+            b.connect_clicked(move |_| {
+                p.popdown();
+                if let Some(app) = w.upgrade() {
+                    app.show_preview(index);
+                }
+            });
+        }
         let pin = button(if item.pinned { tr("Unpin") } else { tr("Pin") });
         let w = Rc::downgrade(self);
         let p = pop.clone();

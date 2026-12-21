@@ -369,6 +369,13 @@ impl Db {
             .unwrap_or_default()
     }
 
+    pub fn remove_recent(&self, kind: &str, value: &str) {
+        let _ = self.conn.execute(
+            "DELETE FROM recents WHERE kind = ?1 AND value = ?2",
+            params![kind, value],
+        );
+    }
+
     pub fn recents(&self, kind: &str) -> Vec<String> {
         let Ok(mut stmt) = self
             .conn
@@ -617,6 +624,18 @@ mod tests {
         let items = db.list(&Filter::default(), 100);
         assert_eq!(items.len(), 4);
         assert!(items.iter().any(|i| i.pinned));
+    }
+
+    #[test]
+    fn removes_one_recent() {
+        let d = TmpDir::new();
+        let db = Db::open_at(&d.0).unwrap();
+        db.add_recent("char", "→");
+        db.add_recent("char", "€");
+        db.add_recent("emoji", "→");
+        db.remove_recent("char", "→");
+        assert_eq!(db.recents("char"), vec!["€"]);
+        assert_eq!(db.recents("emoji"), vec!["→"]);
     }
 
     #[test]

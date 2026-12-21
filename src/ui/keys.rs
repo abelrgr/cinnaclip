@@ -53,6 +53,12 @@ impl App {
         let in_search = self.search.has_focus();
         let mode = self.mode.get();
 
+        // The preview opened from the menu (or with Space) closes with any key.
+        if self.preview.is_visible() && key != k::space {
+            self.hide_preview();
+            return Stop;
+        }
+
         if key == k::Escape {
             if !self.search.text().is_empty() {
                 self.search.set_text("");
@@ -204,8 +210,28 @@ impl App {
                 {
                     return Stop;
                 }
-                if mode == Mode::Emoji && ctrl && (key == k::s || key == k::S) {
-                    self.toggle_favorite_emoji();
+                if ctrl && (key == k::s || key == k::S) {
+                    if mode == Mode::Emoji {
+                        self.toggle_favorite_emoji();
+                    } else {
+                        self.toggle_favorite_char();
+                    }
+                    return Stop;
+                }
+                // Menu key or Shift+F10: menu of the selected emoji or character.
+                if key == k::Menu || (shift && key == k::F10) {
+                    let flow = if mode == Mode::Emoji {
+                        &self.emoji_flow
+                    } else {
+                        &self.char_flow
+                    };
+                    if let Some(c) = flow.selected_children().first() {
+                        if mode == Mode::Emoji {
+                            self.show_emoji_menu(c);
+                        } else {
+                            self.show_char_menu(c);
+                        }
+                    }
                     return Stop;
                 }
                 if in_search && (key == k::Down || key == k::KP_Down) {

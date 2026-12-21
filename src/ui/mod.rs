@@ -138,6 +138,8 @@ pub struct App {
     /// Fixed row with the last characters used (`RECENT_CHARS`), above the grid.
     char_recent: gtk::Box,
     char_shown: RefCell<Vec<char>>,
+    /// Right click on the emoji and character grids (GTK3 doesn't keep them alive by itself).
+    gestures: RefCell<Vec<gtk::GestureMultiPress>>,
     char_info: gtk::Label,
 }
 
@@ -162,6 +164,54 @@ macro_rules! weak {
             }
         }
     }};
+}
+
+/// Menu of an item (right click, Menu key, Shift+F10): a popover next to `rel` with a column of
+/// buttons. It is destroyed when closed: the buttons keep a reference to it (to close it) and that
+/// cycle isn't freed by itself (~120 KB per opening measured).
+pub(super) fn item_menu(rel: &impl IsA<gtk::Widget>) -> (gtk::Popover, gtk::Box) {
+    let pop = gtk::Popover::new(Some(rel));
+    pop.connect_closed(|p| {
+        let p = p.clone();
+        glib::idle_add_local_once(move || unsafe { p.destroy() });
+    });
+    let vb = gtk::Box::new(gtk::Orientation::Vertical, 2);
+    vb.set_margin_start(6);
+    vb.set_margin_end(6);
+    vb.set_margin_top(6);
+    vb.set_margin_bottom(6);
+    pop.add(&vb);
+    (pop, vb)
+}
+
+/// Entry of `item_menu`: closes the menu and runs `f`.
+pub(super) fn menu_entry(
+    vb: &gtk::Box,
+    pop: &gtk::Popover,
+    label: &str,
+    f: impl Fn() + 'static,
+) -> gtk::Button {
+    let b = gtk::Button::with_label(label);
+    b.set_relief(gtk::ReliefStyle::None);
+    if let Some(l) = b.child().and_then(|c| c.downcast::<gtk::Label>().ok()) {
+        l.set_xalign(0.0);
+    }
+    let p = pop.clone();
+    b.connect_clicked(move |_| {
+        p.popdown();
+        f();
+    });
+    vb.pack_start(&b, false, false, 0);
+    b
+}
+
+/// Opens `pop` with the focus on its first button, so that it can be used by keyboard.
+pub(super) fn open_menu(pop: &gtk::Popover, vb: &gtk::Box) {
+    pop.show_all();
+    pop.popup();
+    if let Some(first) = vb.children().first() {
+        first.grab_focus();
+    }
 }
 
 mod chars_page;
@@ -556,7 +606,12 @@ impl App {
         // Blocks: a popover with the list, inside the window. (A GtkComboBox with such a long list
         // opens a menu as tall as the screen, with a gap at the top.)
         let char_list = gtk::ListBox::new();
-        let block_names = std::iter::once(format!("🕘 {}", tr("Recent"))).chain(
+        let block_names = [
+            format!("🕘 {}", tr("Recent")),
+            format!("★ {}", tr("Favorites")),
+        ]
+        .into_iter()
+        .chain(
             chars::BLOCKS
                 .iter()
                 .map(|(name, start, _)| format!("{}  ·  U+{start:04X}", tr(name))),
@@ -653,9 +708,10 @@ impl App {
             char_btn,
             char_btn_label,
             char_list,
-            char_block: Cell::new(2),
+            char_block: Cell::new(chars_page::FIRST_BLOCK + 1),
             char_recent,
             char_shown: RefCell::new(vec![]),
+            gestures: RefCell::new(vec![]),
             char_info,
         });
         app.apply_theme_css();
@@ -882,6 +938,28 @@ impl App {
         );
         self.emoji_flow
             .connect_selected_children_changed(weak!(self, app, |_| app.update_emoji_info()));
+        // Right click → menu of the emoji or character. With a gesture: the FlowBox has no window
+        // of its own and gets no button events.
+        for (flow, emoji) in [(&self.emoji_flow, true), (&self.char_flow, false)] {
+            let g = gtk::GestureMultiPress::new(flow);
+            g.set_button(3);
+            let w = Rc::downgrade(self);
+            let f = flow.clone();
+            g.connect_pressed(move |g, _, x, y| {
+                let (Some(app), Some(child)) = (w.upgrade(), f.child_at_pos(x as i32, y as i32))
+                else {
+                    return;
+                };
+                g.set_state(gtk::EventSequenceState::Claimed);
+                f.select_child(&child);
+                if emoji {
+                    app.show_emoji_menu(&child);
+                } else {
+                    app.show_char_menu(&child);
+                }
+            });
+            self.gestures.borrow_mut().push(g);
+        }
 
         // Characters
         self.char_list
